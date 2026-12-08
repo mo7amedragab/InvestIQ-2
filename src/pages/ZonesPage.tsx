@@ -1,0 +1,398 @@
+import React, { useState } from 'react';
+import {
+  Anchor,
+  BadgePercent,
+  Building2,
+  ExternalLink,
+  Factory,
+  FileText,
+  Globe2,
+  Info,
+  Layers,
+  Truck,
+} from 'lucide-react';
+import { motion } from 'motion/react';
+import {
+  INCENTIVES_DATA,
+  RESEARCH_SOURCES,
+  ZONES_DATA,
+} from '../data/researchData';
+import { UI_TEXT, t } from '../i18n/translations';
+import { Language, PageId, ZoneId } from '../types';
+import {
+  EASE_EXPO,
+  MotionButton,
+  SlidingTabPill,
+  StaggerCard,
+  StaggerSection,
+} from '../components/MotionPrimitives';
+
+interface ZonesPageProps {
+  lang: Language;
+  onNavigate: (page: PageId) => void;
+}
+
+const ZONE_IMAGES: Record<ZoneId, string> = {
+  sczone: '/src/assets/images/sczone_hub_aerial_1796594369360.jpg',
+  jafza: '/src/assets/images/jafza_hub_aerial_1796594369877.jpg',
+};
+
+export const ZonesPage: React.FC<ZonesPageProps> = ({ lang, onNavigate }) => {
+  const [selectedZone, setSelectedZone] = useState<ZoneId>('sczone');
+  const [imgError, setImgError] = useState<Record<ZoneId, boolean>>({
+    sczone: false,
+    jafza: false,
+  });
+  const zone = ZONES_DATA[selectedZone];
+  const zoneIncentives = INCENTIVES_DATA.filter((item) => item.zoneId === selectedZone);
+
+  return (
+    <div className="space-y-6">
+      {/* Zone Switcher Header */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
+      >
+        <div className="space-y-1">
+          <h2 className="text-lg font-bold text-[#0B192C]">
+            {lang === 'ar'
+              ? 'دليل المناطق الاقتصادية الاستثمارية'
+              : 'Investment Zones Directory'}
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-600">
+            {lang === 'ar'
+              ? 'ملفات تعريفية متكاملة للبنية التحتية والموانئ والقطاعات والأطر التنظيمية المستمدة من المصادر الرسمية.'
+              : 'Comprehensive profiles covering infrastructure, seaports, sectors, and regulatory frameworks from official sources.'}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl self-start md:self-auto w-full sm:w-auto">
+          {(['sczone', 'jafza'] as ZoneId[]).map((zid) => {
+            const active = selectedZone === zid;
+            return (
+              <button
+                key={zid}
+                type="button"
+                onClick={() => setSelectedZone(zid)}
+                className={`relative flex-1 sm:flex-initial min-h-[40px] px-4 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                  active ? 'text-white' : 'text-slate-700 hover:text-[#0B192C]'
+                }`}
+              >
+                {active && <SlidingTabPill layoutId="zoneSelectorPill" className="bg-[#0B192C] shadow-xs" />}
+                <span className="relative z-10">
+                  {t(zid === 'sczone' ? UI_TEXT.common.sczoneShort : UI_TEXT.common.jafzaShort, lang)}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </motion.div>
+
+      {/* Zone Identity Banner with Aerial Visual */}
+      <motion.section
+        key={selectedZone}
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.28, ease: EASE_EXPO }}
+        className="bg-[#0B192C] text-white rounded-2xl overflow-hidden border border-slate-800"
+      >
+        <div className="relative h-44 sm:h-56 w-full bg-[#11233D] overflow-hidden">
+          {!imgError[selectedZone] ? (
+            <motion.img
+              src={ZONE_IMAGES[selectedZone]}
+              alt={t(zone.name, lang)}
+              referrerPolicy="no-referrer"
+              onError={() => setImgError((prev) => ({ ...prev, [selectedZone]: true }))}
+              initial={{ scale: 1.06, opacity: 0.85 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ duration: 0.9, ease: EASE_EXPO }}
+              className="w-full h-full object-cover will-change-transform"
+            />
+          ) : (
+            <div className="w-full h-full bg-gradient-to-br from-[#13294B] to-[#0B192C] flex items-center justify-center">
+              <Building2 className="w-12 h-12 text-emerald-400/40" />
+            </div>
+          )}
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0B192C] via-[#0B192C]/45 to-transparent" />
+        </div>
+
+        <div className="p-6 sm:p-8 -mt-12 relative z-10 space-y-5">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+            <div className="space-y-2 max-w-3xl">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-emerald-300 font-medium">
+                <span>{t(zone.country, lang)}</span>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono-num">
+                  {lang === 'ar' ? `تأسست ${zone.establishedYear}` : `Est. ${zone.establishedYear}`}
+                </span>
+                {zone.areaSqKm && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono-num">
+                      {zone.areaSqKm} {lang === 'ar' ? 'كم²' : 'sq km'}
+                    </span>
+                  </>
+                )}
+              </div>
+              <h3 className="text-2xl sm:text-3xl font-bold text-white">
+                {t(zone.name, lang)}
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-300">
+                {t(zone.governingAuthority, lang)}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-2 shrink-0">
+              <MotionButton
+                type="button"
+                onClick={() => onNavigate('advisor')}
+                className="min-h-[40px] px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+              >
+                {lang === 'ar' ? 'اختبر ملاءمة مشروعك' : 'Test Project Fit'}
+              </MotionButton>
+              <MotionButton
+                type="button"
+                onClick={() => onNavigate('incentives')}
+                className="min-h-[40px] px-4 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+              >
+                {lang === 'ar' ? 'استكشاف حوافز المنطقة' : 'Explore Zone Incentives'}
+              </MotionButton>
+              <MotionButton
+                type="button"
+                onClick={() => onNavigate('compare')}
+                className="min-h-[40px] px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+              >
+                {t(UI_TEXT.common.compareZones, lang)}
+              </MotionButton>
+            </div>
+          </div>
+
+          <p className="text-sm sm:text-base text-slate-200 leading-relaxed max-w-4xl">
+            {t(zone.summary, lang)}
+          </p>
+
+        {/* Headline Stats Strip */}
+        <StaggerSection className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
+          {zone.headlineStats.map((stat, idx) => {
+            const src = RESEARCH_SOURCES[stat.sourceId];
+            return (
+              <StaggerCard
+                key={idx}
+                className="bg-[#11233D] border border-slate-700/80 rounded-lg p-4 space-y-1.5"
+              >
+                <p className="text-xs text-slate-400">{t(stat.label, lang)}</p>
+                <p className="text-lg font-bold text-white font-mono-num">
+                  {t(stat.value, lang)}
+                </p>
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  {t(stat.definitionNote, lang)}
+                </p>
+                <p className="text-[11px] text-emerald-300/90 pt-1">
+                  {stat.period} · {src ? t(src.name, lang) : ''}
+                </p>
+              </StaggerCard>
+            );
+          })}
+        </StaggerSection>
+        </div>
+      </motion.section>
+
+      {/* Transparency / Methodology Note */}
+      <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-4 flex items-start gap-3 text-xs sm:text-sm text-amber-950">
+        <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+        <p className="leading-relaxed">{t(zone.dataAvailabilityNote, lang)}</p>
+      </div>
+
+      {/* Geography & Strategic Targets */}
+      <div className="grid lg:grid-cols-2 gap-6">
+        <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-3">
+          <div className="flex items-center gap-2 text-[#0B192C]">
+            <Globe2 className="w-5 h-5 text-emerald-700" />
+            <h4 className="text-base font-bold">
+              {lang === 'ar' ? 'الموقع الجغرافي والنفاذ للأسواق' : 'Geography & Market Access'}
+            </h4>
+          </div>
+          <p className="text-sm text-slate-600 leading-relaxed">
+            {t(zone.geography, lang)}
+          </p>
+          <div className="pt-2 border-t border-slate-100">
+            <p className="text-xs font-semibold text-slate-700 mb-1">
+              {lang === 'ar' ? 'الأهداف الاستراتيجية المعلنة' : 'Declared Strategic Targets'}
+            </p>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              {t(zone.strategicGoals, lang)}
+            </p>
+          </div>
+        </div>
+
+        {/* Target Sectors */}
+        <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+          <div className="flex items-center gap-2 text-[#0B192C]">
+            <Layers className="w-5 h-5 text-emerald-700" />
+            <h4 className="text-base font-bold">
+              {lang === 'ar' ? 'القطاعات والأنشطة الاستثمارية' : 'Economic Sectors & Activities'}
+            </h4>
+          </div>
+          <ul className="space-y-2.5 text-sm text-slate-700">
+            {zone.sectors.map((sec, idx) => (
+              <li
+                key={idx}
+                className="flex items-start gap-2.5 pb-2.5 border-b border-slate-100 last:border-b-0 last:pb-0"
+              >
+                <span className="font-mono-num text-xs font-semibold text-emerald-700 mt-0.5">
+                  0{idx + 1}.
+                </span>
+                <span>{t(sec, lang)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      {/* Infrastructure, Ports & Logistics */}
+      <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+        <h4 className="text-base font-bold text-[#0B192C] border-b border-slate-100 pb-3">
+          {lang === 'ar'
+            ? 'البنية التحتية والموانئ والخدمات اللوجستية'
+            : 'Infrastructure, Ports & Logistics Integration'}
+        </h4>
+
+        <div className="grid md:grid-cols-3 gap-6">
+          <div className="space-y-2.5">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#0B192C]">
+              <Anchor className="w-4 h-4 text-emerald-700" />
+              <span>{lang === 'ar' ? 'الموانئ البحرية' : 'Maritime Ports'}</span>
+            </div>
+            <ul className="space-y-1.5 text-xs sm:text-sm text-slate-600">
+              {zone.infrastructure.ports.map((p, i) => (
+                <li key={i}>• {t(p, lang)}</li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="space-y-2.5">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#0B192C]">
+              <Factory className="w-4 h-4 text-emerald-700" />
+              <span>{lang === 'ar' ? 'المناطق الصناعية والنطاق' : 'Industrial Zones & Perimeter'}</span>
+            </div>
+            <ul className="space-y-1.5 text-xs sm:text-sm text-slate-600">
+              {zone.infrastructure.industrialAreas.map((area, i) => (
+                <li key={i}>• {t(area, lang)}</li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2 text-sm font-semibold text-[#0B192C]">
+                <Truck className="w-4 h-4 text-emerald-700" />
+                <span>{lang === 'ar' ? 'النقل والربط اللوجستي' : 'Transport & Logistics'}</span>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                {t(zone.infrastructure.airportsAndTransport, lang)}
+              </p>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed pt-1">
+                {t(zone.infrastructure.logisticsIntegration, lang)}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Zone Incentives Quick Summary */}
+      <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div className="flex items-center gap-2">
+            <BadgePercent className="w-5 h-5 text-emerald-700" />
+            <h4 className="text-base font-bold text-[#0B192C]">
+              {lang === 'ar'
+                ? `ملخص الحوافز الموثقة في ${zone.code}`
+                : `Documented Incentives in ${zone.code}`}
+            </h4>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('incentives')}
+            className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 cursor-pointer"
+          >
+            {lang === 'ar' ? 'عرض التفاصيل في مستكشف الحوافز' : 'Inspect in Incentives Explorer'}
+          </button>
+        </div>
+
+        <div className="grid md:grid-cols-2 gap-4">
+          {zoneIncentives.map((inc) => (
+            <div
+              key={inc.id}
+              className="border border-slate-200 rounded-lg p-4 space-y-2"
+            >
+              <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
+                <span>{t(UI_TEXT.categories[inc.category], lang)}</span>
+                <span
+                  className={
+                    inc.status === 'historical'
+                      ? 'text-slate-600 font-semibold'
+                      : inc.status === 'verified_active'
+                        ? 'text-emerald-700 font-semibold'
+                        : 'text-amber-700 font-semibold'
+                  }
+                >
+                  {t(UI_TEXT.statuses[inc.status], lang)}
+                </span>
+              </div>
+              <p className="text-sm font-bold text-[#0B192C]">{t(inc.name, lang)}</p>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                {t(inc.description, lang)}
+              </p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Official Sources */}
+      <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+        <div className="flex items-center gap-2 text-[#0B192C] border-b border-slate-100 pb-3">
+          <FileText className="w-5 h-5 text-slate-600" />
+          <h4 className="text-base font-bold">
+            {lang === 'ar' ? 'المصادر والتشريعات المعتمدة' : 'Official & Legislative Sources'}
+          </h4>
+        </div>
+        <div className="divide-y divide-slate-100">
+          {zone.sourceIds.map((id) => {
+            const src = RESEARCH_SOURCES[id];
+            if (!src) return null;
+            return (
+              <div
+                key={src.id}
+                className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+              >
+                <div className="space-y-0.5">
+                  <p className="text-sm font-semibold text-[#0B192C]">
+                    {t(src.name, lang)}
+                  </p>
+                  <p className="text-xs text-slate-600">{t(src.supports, lang)}</p>
+                </div>
+                <div className="flex items-center gap-3 text-xs text-slate-500 shrink-0">
+                  <span className="font-mono-num">
+                    {t(UI_TEXT.common.lastVerified, lang)}: {src.lastVerified}
+                  </span>
+                  {src.url && (
+                    <a
+                      href={src.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-emerald-700 hover:text-emerald-800 font-medium"
+                    >
+                      <span>{lang === 'ar' ? 'رابط' : 'Link'}</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};

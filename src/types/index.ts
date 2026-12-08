@@ -1,0 +1,351 @@
+export type Language = 'ar' | 'en';
+
+export type PageId =
+  | 'landing'
+  | 'advisor'
+  | 'dashboard'
+  | 'zones'
+  | 'incentives'
+  | 'compare'
+  | 'indicators'
+  | 'calculator'
+  | 'assistant'
+  | 'account';
+
+export type ZoneId = 'sczone' | 'jafza';
+
+export type IncentiveCategory =
+  | 'tax'
+  | 'customs'
+  | 'financial'
+  | 'legislative'
+  | 'administrative';
+
+export type IncentiveStatus =
+  | 'verified_active'
+  | 'historical'
+  | 'needs_verification'
+  | 'unknown';
+
+export type CurrencyCode = 'USD' | 'EGP' | 'AED';
+
+export type ProjectScaleId = 'small_medium' | 'large' | 'mega_strategic';
+
+export type InfrastructureNeedId =
+  | 'industrial_land_port'
+  | 'sea_air_multimodal'
+  | 'bonded_warehouse_logistics'
+  | 'utilities_special_approvals';
+
+export type InvestorPriorityKey =
+  | 'tax'
+  | 'customs'
+  | 'financial'
+  | 'legislative_admin'
+  | 'operating_costs'
+  | 'geography'
+  | 'infrastructure'
+  | 'logistics'
+  | 'market_access';
+
+export interface LocalizedText {
+  ar: string;
+  en: string;
+}
+
+export type BilingualText = LocalizedText;
+
+export interface SourceRef {
+  id: string;
+  name: LocalizedText;
+  type: 'academic' | 'official_authority' | 'legislation' | 'news_official' | 'international_org';
+  yearOrDate: string;
+  url?: string;
+  lastVerified: string;
+  supports: LocalizedText;
+}
+
+export interface ZoneProfile {
+  id: ZoneId;
+  code: string;
+  name: LocalizedText;
+  country: LocalizedText;
+  currency: string;
+  establishedYear: number;
+  governingAuthority: LocalizedText;
+  areaSqKm: string | null;
+  summary: LocalizedText;
+  geography: LocalizedText;
+  infrastructure: {
+    ports: LocalizedText[];
+    industrialAreas: LocalizedText[];
+    airportsAndTransport: LocalizedText;
+    logisticsIntegration: LocalizedText;
+  };
+  sectors: LocalizedText[];
+  strategicGoals: LocalizedText;
+  headlineStats: {
+    label: LocalizedText;
+    value: LocalizedText;
+    definitionNote: LocalizedText;
+    sourceId: string;
+    period: string;
+  }[];
+  dataAvailabilityNote: LocalizedText;
+  sourceIds: string[];
+}
+
+export interface IncentiveItem {
+  id: string;
+  zoneId: ZoneId;
+  category: IncentiveCategory;
+  name: LocalizedText;
+  description: LocalizedText;
+  eligibility: LocalizedText;
+  beneficiaries: LocalizedText;
+  restrictions: LocalizedText;
+  effectiveStart?: string;
+  effectiveEnd?: string;
+  legalBasis: LocalizedText;
+  status: IncentiveStatus;
+  sourceId: string;
+  lastVerified: string;
+}
+
+export type IndicatorMetricType =
+  | 'confirmed_contracts'
+  | 'approved_projects'
+  | 'attracted_investments'
+  | 'fdi_share'
+  | 'companies_count'
+  | 'jobs_count'
+  | 'cumulative_zone_investments';
+
+export interface IndicatorObservation {
+  id: string;
+  zoneId: ZoneId;
+  metricType: IndicatorMetricType;
+  metricLabel: LocalizedText;
+  definition: LocalizedText;
+  periodBucket: '2014-2015' | '2016-2020' | '2021-2026' | 'snapshot';
+  year: number;
+  dateLabel: LocalizedText;
+  valueNumeric: number | null;
+  unit: LocalizedText;
+  displayValue: LocalizedText;
+  isPartialYear?: boolean;
+  isCumulative?: boolean;
+  sourceId: string;
+  caveat: LocalizedText;
+}
+
+export interface ComparisonRow {
+  id: string;
+  dimension: 'tax' | 'customs' | 'legislative' | 'financial' | 'geography' | 'infrastructure' | 'logistics' | 'sectors' | 'indicators' | 'data_quality';
+  criterion: LocalizedText;
+  sczoneValue: LocalizedText;
+  jafzaValue: LocalizedText;
+  analyticalNote: LocalizedText;
+  sourceIds: string[];
+  priorityKeys?: InvestorPriorityKey[];
+  dataGapNote?: LocalizedText;
+}
+
+export interface DemoProjectSummary {
+  id: string;
+  name: LocalizedText;
+  zoneId: ZoneId;
+  sector: LocalizedText;
+  capitalUSD: number;
+  durationYears: number;
+  isDemo: true;
+}
+
+export type ActivityId =
+  | 'green_energy'
+  | 'heavy_manufacturing'
+  | 'pharma_medical'
+  | 'trade_reexport'
+  | 'logistics_sea_air'
+  | 'tech_datacenters'
+  | 'textiles_consumer'
+  | 'maritime_services';
+
+export type PrimaryGoalId =
+  | 'industrial_localization'
+  | 'reexport_hub'
+  | 'domestic_egypt_access'
+  | 'regional_hq';
+
+export type TargetMarketId =
+  | 'eu_africa_fta'
+  | 'mena_gcc'
+  | 'asia_global'
+  | 'egypt_domestic'
+  | 'uae_mainland';
+
+export interface CostFactorItem {
+  id: string;
+  category: LocalizedText;
+  sczoneRule: LocalizedText;
+  jafzaRule: LocalizedText;
+  investorImplication: LocalizedText;
+  sourceIds: string[];
+  dataGapNote?: LocalizedText;
+}
+
+export interface TargetMarketProfile {
+  id: TargetMarketId;
+  label: LocalizedText;
+  description: LocalizedText;
+  sczoneAccess: LocalizedText;
+  jafzaAccess: LocalizedText;
+  advantageZone: ZoneId | 'balanced';
+  sourceIds: string[];
+}
+
+export interface EligibleActivityProfile {
+  id: ActivityId;
+  label: LocalizedText;
+  sczoneStatus: 'priority' | 'eligible' | 'conditional';
+  jafzaStatus: 'priority' | 'eligible' | 'conditional';
+  sczoneCluster: LocalizedText;
+  jafzaCluster: LocalizedText;
+  eligibilitySummary: LocalizedText;
+  sourceIds: string[];
+}
+
+export interface InvestorProjectInput {
+  projectName: string;
+  activityId: ActivityId;
+  primaryGoal: PrimaryGoalId;
+  targetMarkets: TargetMarketId[];
+  capexUsd: number;
+  expectedJobs: number;
+  productionWithinTwoYears: boolean;
+  strategicGoldenLicense: boolean;
+  importsHeavyEquipment: boolean;
+  needsSeaAirCorridor: boolean;
+  costSensitivity: 'capex_opex_relief' | 'speed_clearance' | 'balanced';
+  taxPriority: 'ongoing_zero_qualifying' | 'capex_deduction' | 'balanced';
+  freeZoneSubstanceReady: boolean;
+  unrestrictedRepatriationPriority: boolean;
+  customNotes: string;
+  currency?: CurrencyCode;
+  projectScale?: ProjectScaleId;
+  productsServices?: string;
+  infrastructureNeed?: InfrastructureNeedId;
+  priorities?: Record<InvestorPriorityKey, number>;
+}
+
+export type IncentiveApplicabilityStatus = 'applicable' | 'conditional' | 'not_applicable';
+
+export interface IncentiveEvaluation {
+  incentive: IncentiveItem;
+  source: SourceRef | undefined;
+  applicability: IncentiveApplicabilityStatus;
+  reason: LocalizedText;
+  actionNote: LocalizedText;
+}
+
+export interface CriterionScoreBreakdown {
+  id: 'tax_exemptions' | 'customs_markets' | 'infrastructure_logistics' | 'costs_governance';
+  label: LocalizedText;
+  sczoneScore: number;
+  jafzaScore: number;
+  maxScore: number;
+  rationale: LocalizedText;
+  sourceIds: string[];
+}
+
+export interface PriorityDimensionScore {
+  key: InvestorPriorityKey;
+  label: LocalizedText;
+  weight: number;
+  sczoneRawScore: number;
+  jafzaRawScore: number;
+  sczoneWeightedScore: number;
+  jafzaWeightedScore: number;
+}
+
+export interface DataGapItem {
+  id: string;
+  zoneScope: 'sczone' | 'jafza' | 'both';
+  title: LocalizedText;
+  reason: LocalizedText;
+  impactOnDecision: LocalizedText;
+  sourceIds: string[];
+}
+
+export interface CalculatorSeedConfig {
+  name: string;
+  zoneId: ZoneId;
+  sector: string;
+  currency: 'USD' | 'EGP' | 'AED';
+  initialInvestment: number;
+  suggestedAnnualRevenue?: number;
+  suggestedAnnualOpex?: number;
+  suggestedDurationYears?: number;
+  useSectorAShield?: boolean;
+  taxRatePct: number;
+}
+
+export interface ZoneRecommendationResult {
+  recommendedZone: ZoneId | 'dual_fit';
+  marginLevel: 'clear' | 'moderate' | 'close';
+  sczoneTotalScore: number;
+  jafzaTotalScore: number;
+  headline: LocalizedText;
+  executiveSummary: LocalizedText;
+  recommendedSubHub: LocalizedText;
+  alternativeRoleNote: LocalizedText;
+  criteriaBreakdown: CriterionScoreBreakdown[];
+  weightedDimensions: PriorityDimensionScore[];
+  dataCompletenessPct: number;
+  profileGaps: LocalizedText[];
+  missingDataGaps: DataGapItem[];
+  isInconclusive: boolean;
+  inconclusiveReason?: LocalizedText | null;
+  primaryReasons: {
+    title: LocalizedText;
+    detail: LocalizedText;
+    sourceIds: string[];
+  }[];
+  caveatsAndRisks: {
+    title: LocalizedText;
+    detail: LocalizedText;
+    sourceIds: string[];
+  }[];
+  incentiveEvaluations: IncentiveEvaluation[];
+  matchedCosts: CostFactorItem[];
+  matchedMarkets: TargetMarketProfile[];
+  activityProfile: EligibleActivityProfile;
+  citedSources: SourceRef[];
+  calculatorSeed: CalculatorSeedConfig;
+}
+
+export interface ShiftedIncentiveSummary {
+  incentiveId: string;
+  name: LocalizedText;
+  zoneId: ZoneId;
+  fromStatus: IncentiveApplicabilityStatus;
+  toStatus: IncentiveApplicabilityStatus;
+}
+
+export interface WhatIfComparisonResult {
+  baseline: ZoneRecommendationResult;
+  simulated: ZoneRecommendationResult;
+  zoneFlipped: boolean;
+  sczoneDelta: number;
+  jafzaDelta: number;
+  criterionDeltas: {
+    id: CriterionScoreBreakdown['id'];
+    label: LocalizedText;
+    sczoneDelta: number;
+    jafzaDelta: number;
+  }[];
+  shiftedIncentives: ShiftedIncentiveSummary[];
+  causalSummary: LocalizedText[];
+}
+
+

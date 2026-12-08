@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix InvestIQ | منصة الذكاء الاستثماري",
+  "description": "منصة ذكاء وتحليل استثماري مقارنة بين المنطقة الاقتصادية لقناة السويس (SCZone) والمنطقة الحرة بجبل علي (JAFZA) مستندة إلى المصادر البحثية والرسمية.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,404 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated investor profile containing account identity and language preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "Verified account email address."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Investor display name."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Profile avatar URL."
+        },
+        "preferredLang": {
+          "type": "string",
+          "enum": ["ar", "en"],
+          "description": "Preferred platform interface language."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["investor", "admin"],
+          "description": "Assigned platform role (investor only on client registration)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of initial profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest profile update."
+        }
+      },
+      "required": ["uid", "email", "displayName", "preferredLang", "role", "createdAt", "updatedAt"]
+    },
+    "InvestorProject": {
+      "title": "InvestorProject",
+      "description": "Saved financial feasibility scenario modeled in the InvestIQ Calculator.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Project document identifier."
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Project title."
+        },
+        "zoneId": {
+          "type": "string",
+          "enum": ["sczone", "jafza"],
+          "description": "Selected target investment zone."
+        },
+        "sector": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Target industry or activity sector."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["USD", "EGP", "AED"],
+          "description": "Single unified modeling currency."
+        },
+        "initialInvestment": {
+          "type": "number",
+          "description": "Initial CAPEX outlay."
+        },
+        "annualRevenue": {
+          "type": "number",
+          "description": "Year 1 operating revenue."
+        },
+        "annualOpex": {
+          "type": "number",
+          "description": "Year 1 operating expenditure."
+        },
+        "revenueGrowthPct": {
+          "type": "number",
+          "description": "Annual revenue growth percentage."
+        },
+        "opexGrowthPct": {
+          "type": "number",
+          "description": "Annual operating cost growth percentage."
+        },
+        "durationYears": {
+          "type": "integer",
+          "description": "Project horizon in years (1 to 25)."
+        },
+        "discountRatePct": {
+          "type": "number",
+          "description": "Discount rate (WACC) percentage."
+        },
+        "taxRatePct": {
+          "type": "number",
+          "description": "Assumed corporate tax rate percentage."
+        },
+        "npv": {
+          "type": "number",
+          "description": "Calculated Net Present Value."
+        },
+        "roiPct": {
+          "type": "number",
+          "description": "Calculated Return on Investment percentage."
+        },
+        "irrPct": {
+          "type": "number",
+          "description": "Calculated Internal Rate of Return percentage (nullable)."
+        },
+        "simplePayback": {
+          "type": "number",
+          "description": "Simple payback period in years (nullable)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "archived"],
+          "description": "Lifecycle state of the modeled project."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of project creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "zoneId",
+        "sector",
+        "currency",
+        "initialInvestment",
+        "annualRevenue",
+        "annualOpex",
+        "revenueGrowthPct",
+        "opexGrowthPct",
+        "durationYears",
+        "discountRatePct",
+        "taxRatePct",
+        "npv",
+        "roiPct",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedComparison": {
+      "title": "SavedComparison",
+      "description": "Saved custom zone comparison configuration and investor evaluation notes.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Comparison snapshot document ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Saved comparison snapshot title."
+        },
+        "focusZone": {
+          "type": "string",
+          "enum": ["sczone", "jafza", "balanced"],
+          "description": "Investor preference emphasis for this snapshot."
+        },
+        "selectedDimensions": {
+          "type": "array",
+          "description": "Bounded list (1 to 10 items) of comparison dimension keys."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Investor evaluation notes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of snapshot creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of snapshot update."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "focusZone",
+        "selectedDimensions",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProjectAssessment": {
+      "title": "ProjectAssessment",
+      "description": "Saved foreign-investor project intake profile and comparative SCZone vs. JAFZA recommendation assessment.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Assessment document identifier."
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "projectName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Investor project title."
+        },
+        "activityId": {
+          "type": "string",
+          "enum": [
+            "green_energy",
+            "heavy_manufacturing",
+            "pharma_medical",
+            "trade_reexport",
+            "logistics_sea_air",
+            "tech_datacenters",
+            "textiles_consumer",
+            "maritime_services"
+          ],
+          "description": "Selected economic activity category."
+        },
+        "primaryGoal": {
+          "type": "string",
+          "enum": [
+            "industrial_localization",
+            "reexport_hub",
+            "domestic_egypt_access",
+            "regional_hq"
+          ],
+          "description": "Primary strategic objective."
+        },
+        "targetMarkets": {
+          "type": "array",
+          "description": "Bounded list (1 to 5 items) of target market codes."
+        },
+        "capexUsd": {
+          "type": "number",
+          "description": "Estimated initial capital expenditure in USD."
+        },
+        "expectedJobs": {
+          "type": "integer",
+          "description": "Expected workforce size."
+        },
+        "productionWithinTwoYears": {
+          "type": "boolean",
+          "description": "Whether production starts within 2 years."
+        },
+        "strategicGoldenLicense": {
+          "type": "boolean",
+          "description": "Whether project seeks strategic fast-track Golden License."
+        },
+        "importsHeavyEquipment": {
+          "type": "boolean",
+          "description": "Whether project imports machinery/raw materials."
+        },
+        "needsSeaAirCorridor": {
+          "type": "boolean",
+          "description": "Whether project requires integrated sea-air cargo corridor."
+        },
+        "costSensitivity": {
+          "type": "string",
+          "enum": ["capex_opex_relief", "speed_clearance", "balanced"],
+          "description": "Cost vs operational speed priority."
+        },
+        "taxPriority": {
+          "type": "string",
+          "enum": ["ongoing_zero_qualifying", "capex_deduction", "balanced"],
+          "description": "Preferred tax relief structure."
+        },
+        "freeZoneSubstanceReady": {
+          "type": "boolean",
+          "description": "Whether entity meets UAE Qualifying Free Zone substance rules."
+        },
+        "unrestrictedRepatriationPriority": {
+          "type": "boolean",
+          "description": "Priority on unrestricted capital/profit repatriation."
+        },
+        "recommendedZone": {
+          "type": "string",
+          "enum": ["sczone", "jafza", "dual_fit"],
+          "description": "Engine recommendation output."
+        },
+        "sczoneScore": {
+          "type": "number",
+          "description": "Calculated SCZone fit score (0-100)."
+        },
+        "jafzaScore": {
+          "type": "number",
+          "description": "Calculated JAFZA fit score (0-100)."
+        },
+        "customNotes": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional investor notes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "projectName",
+        "activityId",
+        "primaryGoal",
+        "targetMarkets",
+        "capexUsd",
+        "expectedJobs",
+        "productionWithinTwoYears",
+        "strategicGoldenLicense",
+        "importsHeavyEquipment",
+        "needsSeaAirCorridor",
+        "costSensitivity",
+        "taxPriority",
+        "freeZoneSubstanceReady",
+        "unrestrictedRepatriationPriority",
+        "recommendedZone",
+        "sczoneScore",
+        "jafzaScore",
+        "customNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private investor profile documents isolated per authenticated user."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/InvestorProject" },
+      "description": "User-owned financial feasibility projects persisted from the InvestIQ Calculator."
+    },
+    "/users/{userId}/comparisons/{comparisonId}": {
+      "schema": { "$ref": "#/entities/SavedComparison" },
+      "description": "User-owned SCZone vs. JAFZA comparison snapshots and analytical notes."
+    },
+    "/users/{userId}/assessments/{assessmentId}": {
+      "schema": { "$ref": "#/entities/ProjectAssessment" },
+      "description": "User-owned project fit evaluations and zone recommendations."
+    }
+  }
+}

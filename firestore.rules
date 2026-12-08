@@ -1,0 +1,353 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable global security primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'mohamedragabjh@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function userExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // Entity validation blueprints synchronized with firebase-blueprint.json
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'preferredLang', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'preferredLang', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.preferredLang in ['ar', 'en']
+        && data.role in ['investor', 'admin']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInvestorProject(data, projectId, userId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'name', 'zoneId', 'sector', 'currency',
+          'initialInvestment', 'annualRevenue', 'annualOpex',
+          'revenueGrowthPct', 'opexGrowthPct', 'durationYears',
+          'discountRatePct', 'taxRatePct', 'npv', 'roiPct',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'zoneId', 'sector', 'currency',
+          'initialInvestment', 'annualRevenue', 'annualOpex',
+          'revenueGrowthPct', 'opexGrowthPct', 'durationYears',
+          'discountRatePct', 'taxRatePct', 'npv', 'roiPct',
+          'irrPct', 'simplePayback', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == projectId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 140
+        && data.zoneId in ['sczone', 'jafza']
+        && data.sector is string
+        && data.sector.size() >= 1
+        && data.sector.size() <= 100
+        && data.currency in ['USD', 'EGP', 'AED']
+        && (data.initialInvestment is int || data.initialInvestment is float)
+        && data.initialInvestment > 0
+        && (data.annualRevenue is int || data.annualRevenue is float)
+        && data.annualRevenue >= 0
+        && (data.annualOpex is int || data.annualOpex is float)
+        && data.annualOpex >= 0
+        && (data.revenueGrowthPct is int || data.revenueGrowthPct is float)
+        && data.revenueGrowthPct >= -50 && data.revenueGrowthPct <= 200
+        && (data.opexGrowthPct is int || data.opexGrowthPct is float)
+        && data.opexGrowthPct >= -50 && data.opexGrowthPct <= 200
+        && data.durationYears is int
+        && data.durationYears >= 1 && data.durationYears <= 25
+        && (data.discountRatePct is int || data.discountRatePct is float)
+        && data.discountRatePct >= 0 && data.discountRatePct <= 100
+        && (data.taxRatePct is int || data.taxRatePct is float)
+        && data.taxRatePct >= 0 && data.taxRatePct <= 60
+        && (data.npv is int || data.npv is float)
+        && (data.roiPct is int || data.roiPct is float)
+        && (!('irrPct' in data) || data.irrPct == null || data.irrPct is int || data.irrPct is float)
+        && (!('simplePayback' in data) || data.simplePayback == null || data.simplePayback is int || data.simplePayback is float)
+        && data.status in ['active', 'archived']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedComparison(data, comparisonId, userId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'focusZone', 'selectedDimensions', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'focusZone', 'selectedDimensions', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == comparisonId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 140
+        && data.focusZone in ['sczone', 'jafza', 'balanced']
+        && data.selectedDimensions is list
+        && data.selectedDimensions.size() >= 1
+        && data.selectedDimensions.size() <= 10
+        && data.selectedDimensions[0] is string
+        && data.selectedDimensions.hasOnly([
+          'tax', 'customs', 'legislative', 'financial', 'geography',
+          'infrastructure', 'logistics', 'sectors', 'indicators', 'data_quality'
+        ])
+        && data.notes is string
+        && data.notes.size() <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProjectAssessment(data, assessmentId, userId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'projectName', 'activityId', 'primaryGoal', 'targetMarkets',
+          'capexUsd', 'expectedJobs', 'productionWithinTwoYears', 'strategicGoldenLicense',
+          'importsHeavyEquipment', 'needsSeaAirCorridor', 'costSensitivity', 'taxPriority',
+          'freeZoneSubstanceReady', 'unrestrictedRepatriationPriority', 'recommendedZone',
+          'sczoneScore', 'jafzaScore', 'customNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'projectName', 'activityId', 'primaryGoal', 'targetMarkets',
+          'capexUsd', 'expectedJobs', 'productionWithinTwoYears', 'strategicGoldenLicense',
+          'importsHeavyEquipment', 'needsSeaAirCorridor', 'costSensitivity', 'taxPriority',
+          'freeZoneSubstanceReady', 'unrestrictedRepatriationPriority', 'recommendedZone',
+          'sczoneScore', 'jafzaScore', 'customNotes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == assessmentId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.projectName is string
+        && data.projectName.size() >= 1
+        && data.projectName.size() <= 140
+        && data.activityId in [
+          'green_energy', 'heavy_manufacturing', 'pharma_medical', 'trade_reexport',
+          'logistics_sea_air', 'tech_datacenters', 'textiles_consumer', 'maritime_services'
+        ]
+        && data.primaryGoal in [
+          'industrial_localization', 'reexport_hub', 'domestic_egypt_access', 'regional_hq'
+        ]
+        && data.targetMarkets is list
+        && data.targetMarkets.size() >= 1
+        && data.targetMarkets.size() <= 5
+        && data.targetMarkets[0] is string
+        && data.targetMarkets.hasOnly([
+          'eu_africa_fta', 'mena_gcc', 'asia_global', 'egypt_domestic', 'uae_mainland'
+        ])
+        && (data.capexUsd is int || data.capexUsd is float)
+        && data.capexUsd >= 10000
+        && data.expectedJobs is int
+        && data.expectedJobs >= 1 && data.expectedJobs <= 100000
+        && data.productionWithinTwoYears is bool
+        && data.strategicGoldenLicense is bool
+        && data.importsHeavyEquipment is bool
+        && data.needsSeaAirCorridor is bool
+        && data.costSensitivity in ['capex_opex_relief', 'speed_clearance', 'balanced']
+        && data.taxPriority in ['ongoing_zero_qualifying', 'capex_deduction', 'balanced']
+        && data.freeZoneSubstanceReady is bool
+        && data.unrestrictedRepatriationPriority is bool
+        && data.recommendedZone in ['sczone', 'jafza', 'dual_fit']
+        && (data.sczoneScore is int || data.sczoneScore is float)
+        && data.sczoneScore >= 0 && data.sczoneScore <= 100
+        && (data.jafzaScore is int || data.jafzaScore is float)
+        && data.jafzaScore >= 0 && data.jafzaScore <= 100
+        && data.customNotes is string
+        && data.customNotes.size() <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Collection: /users/{userId} (PII Isolation)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().role == 'investor'
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().email == existing().email
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'preferredLang', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // Subcollection: /users/{userId}/projects/{projectId}
+      match /projects/{projectId} {
+        allow get: if isValidId(userId) && isValidId(projectId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+
+        allow create: if isValidId(userId)
+          && isValidId(projectId)
+          && isOwner(userId)
+          && isValidInvestorProject(incoming(), projectId, userId)
+          && incoming().status == 'active'
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExists(userId);
+
+        allow update: if isValidId(userId)
+          && isValidId(projectId)
+          && isValidInvestorProject(incoming(), projectId, userId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && userExists(userId)
+          && (
+            isAdmin() ||
+            (
+              isOwner(userId)
+              && existing().status != 'archived'
+              && (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'name', 'zoneId', 'sector', 'currency', 'initialInvestment',
+                  'annualRevenue', 'annualOpex', 'revenueGrowthPct', 'opexGrowthPct',
+                  'durationYears', 'discountRatePct', 'taxRatePct', 'npv', 'roiPct',
+                  'irrPct', 'simplePayback', 'updatedAt'
+                ]) ||
+                (
+                  incoming().status == 'archived'
+                  && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                )
+              )
+            )
+          );
+
+        allow delete: if isValidId(userId) && isValidId(projectId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Subcollection: /users/{userId}/comparisons/{comparisonId}
+      match /comparisons/{comparisonId} {
+        allow get: if isValidId(userId) && isValidId(comparisonId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+
+        allow create: if isValidId(userId)
+          && isValidId(comparisonId)
+          && isOwner(userId)
+          && isValidSavedComparison(incoming(), comparisonId, userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExists(userId);
+
+        allow update: if isValidId(userId)
+          && isValidId(comparisonId)
+          && isValidSavedComparison(incoming(), comparisonId, userId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && userExists(userId)
+          && (
+            isAdmin() ||
+            (
+              isOwner(userId)
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'title', 'focusZone', 'selectedDimensions', 'notes', 'updatedAt'
+              ])
+            )
+          );
+
+        allow delete: if isValidId(userId) && isValidId(comparisonId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Subcollection: /users/{userId}/assessments/{assessmentId}
+      match /assessments/{assessmentId} {
+        allow get: if isValidId(userId) && isValidId(assessmentId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+
+        allow create: if isValidId(userId)
+          && isValidId(assessmentId)
+          && isOwner(userId)
+          && isValidProjectAssessment(incoming(), assessmentId, userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExists(userId);
+
+        allow update: if isValidId(userId)
+          && isValidId(assessmentId)
+          && isValidProjectAssessment(incoming(), assessmentId, userId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && userExists(userId)
+          && (
+            isAdmin() ||
+            (
+              isOwner(userId)
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'projectName', 'activityId', 'primaryGoal', 'targetMarkets',
+                'capexUsd', 'expectedJobs', 'productionWithinTwoYears', 'strategicGoldenLicense',
+                'importsHeavyEquipment', 'needsSeaAirCorridor', 'costSensitivity', 'taxPriority',
+                'freeZoneSubstanceReady', 'unrestrictedRepatriationPriority', 'recommendedZone',
+                'sczoneScore', 'jafzaScore', 'customNotes', 'updatedAt'
+              ])
+            )
+          );
+
+        allow delete: if isValidId(userId) && isValidId(assessmentId) && (isOwner(userId) || isAdmin());
+      }
+    }
+  }
+}

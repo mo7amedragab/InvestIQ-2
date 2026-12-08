@@ -1,0 +1,179 @@
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { DEFAULT_INVESTOR_PROFILE, DEFAULT_PRIORITIES, PRIORITY_PRESETS } from '../engine/decisionEngine';
+import type { SavedAssessmentRecord } from '../firebase';
+import type { InvestorPriorityKey, InvestorProjectInput } from '../types';
+
+const ACTIVE_PROFILE_KEY = 'investiq_active_profile';
+const EXT_PROFILE_PREFIX = 'investiq_ext_profile_';
+
+interface ExtendedProfileFields {
+  currency?: InvestorProjectInput['currency'];
+  projectScale?: InvestorProjectInput['projectScale'];
+  productsServices?: string;
+  infrastructureNeed?: InvestorProjectInput['infrastructureNeed'];
+  priorities?: Record<InvestorPriorityKey, number>;
+}
+
+function readStoredActiveProfile(): InvestorProjectInput {
+  if (typeof window === 'undefined') return DEFAULT_INVESTOR_PROFILE;
+  try {
+    const raw = window.localStorage.getItem(ACTIVE_PROFILE_KEY);
+    if (!raw) return DEFAULT_INVESTOR_PROFILE;
+    const parsed = JSON.parse(raw) as Partial<InvestorProjectInput>;
+    return {
+      ...DEFAULT_INVESTOR_PROFILE,
+      ...parsed,
+      priorities: {
+        ...DEFAULT_PRIORITIES,
+        ...(parsed.priorities ?? {}),
+      },
+      targetMarkets:
+        Array.isArray(parsed.targetMarkets) && parsed.targetMarkets.length > 0
+          ? parsed.targetMarkets
+          : DEFAULT_INVESTOR_PROFILE.targetMarkets,
+    };
+  } catch {
+    return DEFAULT_INVESTOR_PROFILE;
+  }
+}
+
+export function saveExtendedFieldsForAssessment(
+  assessmentId: string,
+  profile: InvestorProjectInput
+): void {
+  if (typeof window === 'undefined' || !assessmentId) return;
+  try {
+    const ext: ExtendedProfileFields = {
+      currency: profile.currency,
+      projectScale: profile.projectScale,
+      productsServices: profile.productsServices,
+      infrastructureNeed: profile.infrastructureNeed,
+      priorities: profile.priorities,
+    };
+    window.localStorage.setItem(`${EXT_PROFILE_PREFIX}${assessmentId}`, JSON.stringify(ext));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function readExtendedFieldsForAssessment(assessmentId: string): ExtendedProfileFields | null {
+  if (typeof window === 'undefined' || !assessmentId) return null;
+  try {
+    const raw = window.localStorage.getItem(`${EXT_PROFILE_PREFIX}${assessmentId}`);
+    if (!raw) return null;
+    return JSON.parse(raw) as ExtendedProfileFields;
+  } catch {
+    return null;
+  }
+}
+
+interface InvestorProfileContextValue {
+  profile: InvestorProjectInput;
+  setProfile: React.Dispatch<React.SetStateAction<InvestorProjectInput>>;
+  updatePriority: (key: InvestorPriorityKey, weight: number) => void;
+  applyPriorityPreset: (presetId: keyof typeof PRIORITY_PRESETS) => void;
+  loadFromAssessment: (record: SavedAssessmentRecord) => InvestorProjectInput;
+  resetProfile: () => void;
+}
+
+const InvestorProfileContext = createContext<InvestorProfileContextValue | null>(null);
+
+export function InvestorProfileProvider({ children }: { children: React.ReactNode }) {
+  const [profile, setProfile] = useState<InvestorProjectInput>(readStoredActiveProfile);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(ACTIVE_PROFILE_KEY, JSON.stringify(profile));
+    } catch {
+      // Ignore storage restrictions
+    }
+  }, [profile]);
+
+  const updatePriority = useCallback((key: InvestorPriorityKey, weight: number) => {
+    const clamped = Math.min(5, Math.max(1, Math.round(weight)));
+    setProfile((prev) => ({
+      ...prev,
+      priorities: {
+        ...DEFAULT_PRIORITIES,
+        ...(prev.priorities ?? {}),
+        [key]: clamped,
+      },
+    }));
+  }, []);
+
+  const applyPriorityPreset = useCallback((presetId: keyof typeof PRIORITY_PRESETS) => {
+    const preset = PRIORITY_PRESETS[presetId];
+    if (!preset) return;
+    setProfile((prev) => ({
+      ...prev,
+      priorities: { ...preset.weights },
+    }));
+  }, []);
+
+  const loadFromAssessment = useCallback((record: SavedAssessmentRecord) => {
+    const ext = readExtendedFieldsForAssessment(record.id);
+    const merged: InvestorProjectInput = {
+      ...DEFAULT_INVESTOR_PROFILE,
+      projectName: record.projectName,
+      activityId: record.activityId,
+      primaryGoal: record.primaryGoal,
+      targetMarkets: record.targetMarkets,
+      capexUsd: record.capexUsd,
+      expectedJobs: record.expectedJobs,
+      productionWithinTwoYears: record.productionWithinTwoYears,
+      strategicGoldenLicense: record.strategicGoldenLicense,
+      importsHeavyEquipment: record.importsHeavyEquipment,
+      needsSeaAirCorridor: record.needsSeaAirCorridor,
+      costSensitivity: record.costSensitivity,
+      taxPriority: record.taxPriority,
+      freeZoneSubstanceReady: record.freeZoneSubstanceReady,
+      unrestrictedRepatriationPriority: record.unrestrictedRepatriationPriority,
+      customNotes: record.customNotes,
+      currency: ext?.currency ?? 'USD',
+      projectScale:
+        ext?.projectScale ??
+        (record.capexUsd >= 25000000
+          ? 'mega_strategic'
+          : record.capexUsd >= 3000000
+            ? 'large'
+            : 'small_medium'),
+      productsServices: ext?.productsServices ?? '',
+      infrastructureNeed:
+        ext?.infrastructureNeed ??
+        (record.needsSeaAirCorridor ? 'sea_air_multimodal' : 'industrial_land_port'),
+      priorities: {
+        ...DEFAULT_PRIORITIES,
+        ...(ext?.priorities ?? {}),
+      },
+    };
+    setProfile(merged);
+    return merged;
+  }, []);
+
+  const resetProfile = useCallback(() => {
+    setProfile(DEFAULT_INVESTOR_PROFILE);
+  }, []);
+
+  return (
+    <InvestorProfileContext.Provider
+      value={{
+        profile,
+        setProfile,
+        updatePriority,
+        applyPriorityPreset,
+        loadFromAssessment,
+        resetProfile,
+      }}
+    >
+      {children}
+    </InvestorProfileContext.Provider>
+  );
+}
+
+export function useInvestorProfile(): InvestorProfileContextValue {
+  const ctx = useContext(InvestorProfileContext);
+  if (!ctx) {
+    throw new Error('useInvestorProfile must be used inside InvestorProfileProvider');
+  }
+  return ctx;
+}
