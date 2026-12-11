@@ -276,24 +276,38 @@ function parseGeminiJson<T>(rawText: string): T | null {
 }
 
 function extractPartialJsonStringField(source: string, field: string): string | null {
-  const keyIndex = source.indexOf(\`"\${field}"\`);
+  const keyIndex = source.indexOf('"' + field + '"');
   if (keyIndex < 0) return null;
   const colonIndex = source.indexOf(':', keyIndex + field.length + 2);
   if (colonIndex < 0) return null;
   const quoteIndex = source.indexOf('"', colonIndex + 1);
   if (quoteIndex < 0) return null;
+
   let escaped = false;
   let endIndex = -1;
   for (let i = quoteIndex + 1; i < source.length; i++) {
     const char = source[i];
-    if (escaped) { escaped = false; continue; }
-    if (char === '\\') { escaped = true; continue; }
-    if (char === '"') { endIndex = i; break; }
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (char === '\\') {
+      escaped = true;
+      continue;
+    }
+    if (char === '"') {
+      endIndex = i;
+      break;
+    }
   }
+
   const encoded = source.slice(quoteIndex + 1, endIndex >= 0 ? endIndex : source.length);
   for (let cut = encoded.length; cut >= Math.max(0, encoded.length - 8); cut--) {
-    try { return JSON.parse(\`"\${encoded.slice(0, cut)}"\`) as string; }
-    catch { /* Wait for an incomplete JSON escape to finish. */ }
+    try {
+      return JSON.parse('"' + encoded.slice(0, cut) + '"') as string;
+    } catch {
+      // Wait for an incomplete JSON escape to finish.
+    }
   }
   return '';
 }
