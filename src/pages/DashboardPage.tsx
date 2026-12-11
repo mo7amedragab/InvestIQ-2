@@ -39,7 +39,9 @@ import {
   ELIGIBLE_ACTIVITIES_DATA,
   INDICATOR_OBSERVATIONS,
 } from '../data/researchData';
-import { analyzeProjectFit, DEFAULT_PRIORITIES } from '../engine/decisionEngine';
+import { formatMoney } from '../utils/money';
+import { evaluateCapitalGate } from '../data/capitalRequirements';
+import { analyzeProjectFit, DEFAULT_PRIORITIES, deriveProjectScale } from '../engine/decisionEngine';
 import {
   type SavedAssessmentRecord,
   type SavedComparisonRecord,
@@ -158,8 +160,62 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     }
   };
 
+  const capitalGate = evaluateCapitalGate(profile, lang);
+  const nextStep = !profile.projectName.trim()
+    ? {
+        ar: 'لسه مفيش مشروع متسجل. ابدأ من «ابدأ مشروعك» واكتب فكرتك وميزانيتك، وبعدها كل حاجة هنا هتبقى مبنية على مشروعك.',
+        en: 'No project yet. Start from "Start your project", enter your idea and budget, and everything here becomes based on your project.',
+        cta: { ar: 'ابدأ مشروعك', en: 'Start your project' },
+        page: 'advisor' as const,
+      }
+    : !capitalGate.ok
+      ? {
+          ar: `ميزانيتك أقل من الحد المنشور الوحيد المتاح (${capitalGate.thresholdText}). اقرأ المتطلبات المنشورة للمنطقتين والبدائل العملية قبل أي قرار.`,
+          en: `Your budget is below the only published requirement available (${capitalGate.thresholdText}). Read the zones' published requirements and the realistic options before deciding.`,
+          cta: { ar: 'شوف البدائل', en: 'See the options' },
+          page: 'advisor' as const,
+        }
+      : reports.length === 0
+        ? {
+            ar: 'النتيجة جاهزة لكن مفيش تقرير محفوظ. احفظ تقرير القرار عشان ترجع له أو تطبعه أو تشاركه.',
+            en: 'The result is ready but no report is saved. Save the decision report so you can return to it, print it or share it.',
+            cta: { ar: 'افتح تقرير القرار', en: 'Open the decision report' },
+            page: 'reports' as const,
+          }
+        : simulations.length === 0
+          ? {
+              ar: 'عندك تقرير محفوظ. جرّب تغيّر رقم واحد (الميزانية أو العمالة) في محاكي القرار وشوف النتيجة بتتغيّر إزاي.',
+              en: 'You have a saved report. Change one number (budget or jobs) in the decision simulator and see how the result moves.',
+              cta: { ar: 'افتح محاكي القرار', en: 'Open the simulator' },
+              page: 'simulator' as const,
+            }
+          : {
+              ar: 'كل حاجة محفوظة. الخطوة اللي بعدها: نمذجة الأرباح في حاسبة الأرباح بأرقام مبيعاتك ومصاريفك الحقيقية.',
+              en: 'Everything is saved. Next: model profitability in the profit calculator with your real sales and cost numbers.',
+              cta: { ar: 'افتح حاسبة الأرباح', en: 'Open the calculator' },
+              page: 'calculator' as const,
+            };
+
   return (
     <div className="space-y-6">
+      {/* Next step */}
+      <div className="bg-amber-50 border border-amber-300 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-1">
+          <p className="text-xs font-bold text-amber-900">
+            {lang === 'ar' ? 'الخطوة اللي بعدها' : 'Your next step'}
+          </p>
+          <p className="text-xs sm:text-sm text-amber-950 leading-relaxed">{nextStep[lang]}</p>
+        </div>
+        <MotionButton
+          type="button"
+          onClick={() => onNavigate(nextStep.page)}
+          className="shrink-0 min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B192C] hover:bg-[#16294a] text-xs font-bold text-amber-300 cursor-pointer"
+        >
+          <span>{nextStep.cta[lang]}</span>
+          <ArrowIcon className="w-3.5 h-3.5" />
+        </MotionButton>
+      </div>
+
       {/* Executive Welcome Hero Matching PDF Dashboard (Page 12-13) */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
@@ -328,7 +384,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 {' · '}
                 {lang === 'ar' ? 'الميزانية:' : 'Budget:'}{' '}
                 <strong className="text-[#0B192C] font-mono-num">
-                  ${profile.capexUsd.toLocaleString('en-US')}
+                  {formatMoney(profile.capexUsd, profile.currency, lang)}
                 </strong>
               </span>
               <button
@@ -462,11 +518,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               <span>{t(activeActivity.label, lang)}</span>
               <span aria-hidden="true">·</span>
               <span className="font-mono-num">
-                CAPEX ${profile.capexUsd.toLocaleString('en-US')} USD · {profile.currency ?? 'USD'}
+                {lang === 'ar' ? 'رأس المال:' : 'CAPEX:'}{' '}
+                {formatMoney(profile.capexUsd, profile.currency, lang)}
               </span>
               <span aria-hidden="true">·</span>
               <span>
-                {UI_TEXT.projectScales[profile.projectScale ?? 'large'][lang]}
+                {UI_TEXT.projectScales[profile.projectScale ?? deriveProjectScale(profile.capexUsd)][lang]}
               </span>
               <span aria-hidden="true">·</span>
               <span>
@@ -1018,10 +1075,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {demoProjects.map((proj) => {
-                  const estRev = Math.round(
-                    proj.capitalUSD * (proj.zoneId === 'jafza' ? 0.85 : 0.6)
-                  );
-                  const estOpex = Math.round(estRev * (proj.zoneId === 'jafza' ? 0.65 : 0.54));
                   return (
                     <tr key={proj.id} className="hover:bg-slate-50/70">
                       <td className="py-3 font-medium text-[#0B192C]">
@@ -1034,7 +1087,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                       </td>
                       <td className="py-3 text-slate-600">{t(proj.sector, lang)}</td>
                       <td className="py-3 text-end font-mono-num text-[#0B192C]">
-                        ${proj.capitalUSD.toLocaleString('en-US')}
+                        {formatMoney(proj.capitalUSD, 'USD', lang)}
                       </td>
                       <td className="py-3 text-end font-mono-num text-slate-600">
                         {proj.durationYears} {lang === 'ar' ? 'سنوات' : 'yrs'}
@@ -1050,8 +1103,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                               currency: 'USD',
                               initialInvestment: proj.capitalUSD,
                               taxRatePct: proj.zoneId === 'jafza' ? 0 : 22.5,
-                              suggestedAnnualRevenue: estRev,
-                              suggestedAnnualOpex: estOpex,
                               suggestedDurationYears: proj.durationYears,
                               useSectorAShield: proj.zoneId === 'sczone',
                             })

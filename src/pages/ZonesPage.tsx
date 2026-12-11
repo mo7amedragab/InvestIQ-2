@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useCatalog } from '../context/CatalogContext';
+import { useExplainSnapshot } from '../context/ExplainContext';
 import { UI_TEXT, t } from '../i18n/translations';
 import { Language, PageId, ZoneId } from '../types';
 import {
@@ -38,6 +39,32 @@ const ZONE_IMAGES: Record<ZoneId, string> = {
 
 export const ZonesPage: React.FC<ZonesPageProps> = ({ lang, onNavigate }) => {
   const { zones, incentives, sources, regulations } = useCatalog();
+
+  useExplainSnapshot('zones', {
+    screen: 'Zone comparison profiles (SCZone vs JAFZA)',
+    sczone: {
+      name: zones.sczone.name.en,
+      country: zones.sczone.country.en,
+      areaSqKm: zones.sczone.areaSqKm,
+      governingAuthority: zones.sczone.governingAuthority.en,
+      verificationStatus: zones.sczone.verificationStatus ?? 'Verified',
+      incentivesCount: incentives.filter((i) => i.zoneId === 'sczone').length,
+      sourcesCount: zones.sczone.sourceIds.length,
+      dataAvailabilityNote: zones.sczone.dataAvailabilityNote.en,
+    },
+    jafza: {
+      name: zones.jafza.name.en,
+      country: zones.jafza.country.en,
+      areaSqKm: zones.jafza.areaSqKm,
+      governingAuthority: zones.jafza.governingAuthority.en,
+      verificationStatus: zones.jafza.verificationStatus ?? 'Verified',
+      incentivesCount: incentives.filter((i) => i.zoneId === 'jafza').length,
+      sourcesCount: zones.jafza.sourceIds.length,
+      dataAvailabilityNote: zones.jafza.dataAvailabilityNote.en,
+    },
+    regulationsCount: regulations.length,
+    sourcesCount: Object.keys(sources).length,
+  });
   const [selectedZone, setSelectedZone] = useState<ZoneId>('sczone');
   const [imgError, setImgError] = useState<Record<ZoneId, boolean>>({
     sczone: false,

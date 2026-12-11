@@ -313,9 +313,9 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     lang === 'ar' ? 'الطاقة الخضراء واللوجستيات' : 'Green Energy & Logistics'
   );
   const [currency, setCurrency] = useState<CurrencyCode>('USD');
-  const [initialInvestment, setInitialInvestment] = useState<string>('5000000');
-  const [annualRevenue, setAnnualRevenue] = useState<string>('2900000');
-  const [annualOpex, setAnnualOpex] = useState<string>('1560000');
+  const [initialInvestment, setInitialInvestment] = useState<string>('');
+  const [annualRevenue, setAnnualRevenue] = useState<string>('');
+  const [annualOpex, setAnnualOpex] = useState<string>('');
   const [revenueGrowthPct, setRevenueGrowthPct] = useState<string>('5');
   const [opexGrowthPct, setOpexGrowthPct] = useState<string>('3');
   const [durationYears, setDurationYears] = useState<string>('7');
@@ -382,12 +382,14 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     setSector(config.sector);
     setCurrency(config.currency);
     setInitialInvestment(String(config.initialInvestment));
-    if (typeof config.suggestedAnnualRevenue === 'number') {
-      setAnnualRevenue(String(config.suggestedAnnualRevenue));
-    }
-    if (typeof config.suggestedAnnualOpex === 'number') {
-      setAnnualOpex(String(config.suggestedAnnualOpex));
-    }
+    // Sales and operating costs are the investor's own numbers: never derived
+    // from the capital, never carried over from another project.
+    setAnnualRevenue(
+      typeof config.suggestedAnnualRevenue === 'number' ? String(config.suggestedAnnualRevenue) : ''
+    );
+    setAnnualOpex(
+      typeof config.suggestedAnnualOpex === 'number' ? String(config.suggestedAnnualOpex) : ''
+    );
     if (typeof config.suggestedDurationYears === 'number') {
       setDurationYears(String(config.suggestedDurationYears));
     }
@@ -1004,6 +1006,12 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
               </div>
             </div>
 
+            <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-lg p-2.5 leading-relaxed">
+              {lang === 'ar'
+                ? 'الحاسبة مش بتفترض مبيعاتك ولا مصاريفك. الأرقام اللي هتكتبها هنا هي اللي بتتحسب، والنتيجة بتتغيّر معاها.'
+                : 'The calculator does not assume your sales or costs. Only the numbers you type here are used, and the result moves with them.'}
+            </p>
+
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">
                 {simpleCalc
@@ -1019,6 +1027,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 inputMode="decimal"
                 min={0}
                 value={initialInvestment}
+                placeholder={lang === 'ar' ? 'اكتب المبلغ' : 'Enter amount'}
                 onChange={(e) => setInitialInvestment(e.target.value)}
                 className="w-full min-h-[44px] px-3 py-2 text-sm font-mono-num border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B192C]"
               />
@@ -1040,6 +1049,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   inputMode="decimal"
                   min={0}
                   value={annualRevenue}
+                  placeholder={lang === 'ar' ? 'مبيعاتك المتوقعة' : 'Your expected sales'}
                   onChange={(e) => setAnnualRevenue(e.target.value)}
                   className="w-full min-h-[44px] px-3 py-2 text-sm font-mono-num border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B192C]"
                 />
@@ -1059,6 +1069,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   inputMode="decimal"
                   min={0}
                   value={annualOpex}
+                  placeholder={lang === 'ar' ? 'مصاريفك المتوقعة' : 'Your expected costs'}
                   onChange={(e) => setAnnualOpex(e.target.value)}
                   className="w-full min-h-[44px] px-3 py-2 text-sm font-mono-num border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B192C]"
                 />
@@ -1789,6 +1800,11 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   <p className="text-xs text-slate-500">
                     {lang === 'ar' ? 'صافي القيمة الحالية (NPV)' : 'Net Present Value (NPV)'}
                   </p>
+                  <p className="text-[10px] text-slate-400 leading-snug">
+                    {lang === 'ar'
+                      ? 'قيمة المشروع بعملة النهارده بعد خصم الفايدة'
+                      : 'What the project is worth today, after discounting'}
+                  </p>
                   <p
                     className={`text-2xl font-bold font-mono-num ${
                       parsed.npv >= 0 ? 'text-emerald-700' : 'text-red-700'
@@ -1810,6 +1826,11 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 <StaggerCard className="bg-white border border-slate-200 rounded-2xl p-5 space-y-1">
                   <p className="text-xs text-slate-500">
                     {lang === 'ar' ? 'معدل العائد الداخلي (IRR)' : 'Internal Rate of Return (IRR)'}
+                  </p>
+                  <p className="text-[10px] text-slate-400 leading-snug">
+                    {lang === 'ar'
+                      ? 'العائد السنوي اللي المشروع بيحققه فعليًا'
+                      : 'The yearly return the project actually earns'}
                   </p>
                   <p className="text-2xl font-bold text-[#0B192C] font-mono-num">
                     {parsed.irrPct !== null ? (
@@ -1845,6 +1866,11 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                       ? 'العائد الإجمالي على الاستثمار (ROI)'
                       : 'Total Return on Investment (ROI)'}
                   </p>
+                  <p className="text-[10px] text-slate-400 leading-snug">
+                    {lang === 'ar'
+                      ? 'كل ١٠٠ جنيه تحطها، ترجع كام جنيه مكسب'
+                      : 'For every 100 you put in, how much comes back as profit'}
+                  </p>
                   <p
                     className={`text-2xl font-bold font-mono-num ${
                       parsed.roiPct >= 0 ? 'text-emerald-700' : 'text-red-700'
@@ -1866,6 +1892,11 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 <StaggerCard className="bg-white border border-slate-200 rounded-2xl p-5 space-y-1">
                   <p className="text-xs text-slate-500">
                     {lang === 'ar' ? 'فترة استرداد رأس المال' : 'Payback Period'}
+                  </p>
+                  <p className="text-[10px] text-slate-400 leading-snug">
+                    {lang === 'ar'
+                      ? 'بعد كام سنة ترجع فلوسك اللي حطيتها'
+                      : 'How many years until your money comes back'}
                   </p>
                   <p className="text-2xl font-bold text-[#0B192C] font-mono-num">
                     {parsed.simplePayback !== null ? (

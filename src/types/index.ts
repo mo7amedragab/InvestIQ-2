@@ -324,6 +324,8 @@ export interface ZoneRecommendationResult {
     title: LocalizedText;
     detail: LocalizedText;
     sourceIds: string[];
+    /** Priority dimensions whose weights made this reason rank where it did. */
+    weightKeys?: InvestorPriorityKey[];
   }[];
   caveatsAndRisks: {
     title: LocalizedText;

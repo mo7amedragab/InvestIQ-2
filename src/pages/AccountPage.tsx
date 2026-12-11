@@ -36,6 +36,7 @@ import {
 } from '../components/MotionPrimitives';
 import { PWAInstallButton } from '../components/PWAInstallButton';
 import { useAuth } from '../context/AuthContext';
+import { formatMoney } from '../utils/money';
 import {
   archiveUserProject,
   deleteUserAIConversation,
@@ -749,8 +750,11 @@ export const AccountPage: React.FC<AccountPageProps> = ({
                   </div>
                   <h4 className="text-sm font-bold text-[#0B192C]">{asmt.projectName}</h4>
                   <p className="text-xs text-slate-600 font-mono-num">
-                    CAPEX: ${asmt.capexUsd.toLocaleString('en-US')} · {asmt.expectedJobs}{' '}
-                    {lang === 'ar' ? 'وظيفة' : 'jobs'}
+                    {lang === 'ar' ? 'رأس المال' : 'CAPEX'}:{' '}
+                    {formatMoney(asmt.capexUsd, 'USD', lang)}
+                    {asmt.expectedJobs > 0
+                      ? ` · ${asmt.expectedJobs} ${lang === 'ar' ? 'وظيفة' : 'jobs'}`
+                      : ''}
                   </p>
                 </div>
 

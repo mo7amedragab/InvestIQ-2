@@ -35,7 +35,10 @@ import {
   OFFICIAL_DATA_GAPS_REGISTRY,
   RESEARCH_SOURCES,
 } from '../data/researchData';
-import { DEFAULT_PRIORITIES } from '../engine/decisionEngine';
+import { DEFAULT_PRIORITIES, deriveProjectScale } from '../engine/decisionEngine';
+import { evaluateCapitalGate } from '../data/capitalRequirements';
+import { formatMoney } from '../utils/money';
+import { ResultGateCard } from './ResultGateCard';
 import { formatFirestoreUiError, saveUserReport } from '../firebase';
 import { UI_TEXT, t } from '../i18n/translations';
 import {
@@ -137,7 +140,7 @@ export const DecisionReportView: React.FC<DecisionReportViewProps> = ({
       projectDescription: input.projectDescription?.trim() || t(UI_TEXT.common.infoUnavailable, lang),
       activity: t(result.activityProfile.label, lang),
       productsServices: input.productsServices?.trim() || t(UI_TEXT.common.infoUnavailable, lang),
-      projectScale: input.projectScale ?? 'large',
+      projectScale: effectiveScale,
       capexUsd: input.capexUsd,
       currency: input.currency ?? 'USD',
       expectedJobs: input.expectedJobs,
@@ -331,9 +334,11 @@ export const DecisionReportView: React.FC<DecisionReportViewProps> = ({
       [
         '2. Project Details',
         input.projectName || t(result.activityProfile.label, lang),
-        `$${input.capexUsd.toLocaleString('en-US')} USD (${input.currency ?? 'USD'}) · ${input.expectedJobs} jobs`,
+        `${formatMoney(input.capexUsd, input.currency, 'en')} · ${
+          input.expectedJobs > 0 ? `${input.expectedJobs} jobs` : 'jobs not specified'
+        }`,
         `${t(result.activityProfile.label, lang)} | ${input.productsServices || '-'} | ${input.projectDescription || '-'}`,
-        input.projectScale ?? 'large',
+        effectiveScale,
       ],
       [
         '3. Project Requirements',
@@ -422,8 +427,30 @@ export const DecisionReportView: React.FC<DecisionReportViewProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  const scaleLabel = UI_TEXT.projectScales[input.projectScale ?? 'large'];
+  const derivedScale = deriveProjectScale(input.capexUsd);
+  const effectiveScale = input.projectScale ?? derivedScale;
+  const scaleLabel = UI_TEXT.projectScales[effectiveScale];
+  const capitalGate = evaluateCapitalGate(input, lang);
   const infraLabel = UI_TEXT.infrastructureNeeds[input.infrastructureNeed ?? 'industrial_land_port'];
+
+  if (!capitalGate.ok) {
+    return (
+      <div className="space-y-4">
+        <ResultGateCard
+          lang={lang}
+          variant="capital"
+          gate={capitalGate}
+          activityId={input.activityId}
+          currency={input.currency}
+        />
+        <p className="text-xs text-slate-500 px-1">
+          {lang === 'ar'
+            ? 'التقرير مش بيطلع تحت الحد المنشور الوحيد المتاح، لأن الأرقام اللي فيه هتكون مضللة.'
+            : 'The report is not produced below the only published requirement available, because its figures would be misleading.'}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -593,12 +620,18 @@ export const DecisionReportView: React.FC<DecisionReportViewProps> = ({
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1">
             <p className="text-slate-500">{lang === 'ar' ? 'رأس المال والعملة' : 'Capital & Currency'}</p>
             <p className="font-bold font-mono-num text-[#0B192C]">
-              ${input.capexUsd.toLocaleString('en-US')} USD · {input.currency ?? 'USD'}
+              {formatMoney(input.capexUsd, input.currency, lang)}
             </p>
           </div>
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1">
             <p className="text-slate-500">{lang === 'ar' ? 'العمالة المباشرة المتوقعة' : 'Expected Direct Jobs'}</p>
-            <p className="font-bold font-mono-num text-[#0B192C]">{input.expectedJobs}</p>
+            <p className="font-bold font-mono-num text-[#0B192C]">
+              {input.expectedJobs > 0
+                ? input.expectedJobs
+                : lang === 'ar'
+                  ? 'غير محددة'
+                  : 'Not specified'}
+            </p>
           </div>
         </div>
         <div className="grid md:grid-cols-3 gap-3.5 text-xs">
@@ -620,6 +653,66 @@ export const DecisionReportView: React.FC<DecisionReportViewProps> = ({
               {result.matchedMarkets.map((m) => t(m.label, lang)).join(' · ')}
             </p>
           </div>
+        </div>
+
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 space-y-2 text-xs">
+          <p className="font-bold text-amber-950">
+            {lang === 'ar'
+              ? 'الافتراضات اللي التقييم اتبنى عليها (كلها من إجاباتك، والباقي مذكور هنا صريح)'
+              : 'Assumptions this assessment used (all listed openly)'}
+          </p>
+          <div className="grid sm:grid-cols-2 gap-x-4 gap-y-1 text-amber-900">
+            {[
+              {
+                ar: 'الإنتاج خلال سنتين',
+                en: 'Production within 2 years',
+                value: input.productionWithinTwoYears,
+              },
+              {
+                ar: 'الرخصة الذهبية الاستراتيجية',
+                en: 'Strategic golden licence',
+                value: input.strategicGoldenLicense,
+              },
+              {
+                ar: 'استيراد معدات ثقيلة',
+                en: 'Heavy equipment imports',
+                value: input.importsHeavyEquipment,
+              },
+              {
+                ar: 'استيفاء الجوهر الاقتصادي في المنطقة الحرة',
+                en: 'Free-zone economic substance met',
+                value: input.freeZoneSubstanceReady,
+              },
+              {
+                ar: 'الربط البحري-الجوي مطلوب',
+                en: 'Sea-air corridor required',
+                value: input.needsSeaAirCorridor,
+              },
+              {
+                ar: 'أولوية تحويل الأرباح بدون قيود',
+                en: 'Unrestricted repatriation is a priority',
+                value: input.unrestrictedRepatriationPriority,
+              },
+            ].map((assumption) => (
+              <p key={assumption.en} className="flex items-center justify-between gap-2">
+                <span>{assumption[lang]}</span>
+                <span className="font-bold">
+                  {assumption.value
+                    ? lang === 'ar'
+                      ? 'نعم'
+                      : 'Yes'
+                    : lang === 'ar'
+                      ? 'لا'
+                      : 'No'}
+                </span>
+              </p>
+            ))}
+          </div>
+          <p className="text-[11px] text-amber-800 leading-relaxed">
+            {lang === 'ar'
+              ? 'لو أي افتراض منهم مش صح، غيّره في الملف الاستثماري والنتيجة هتتحسب من جديد. مفيش رقم في التقرير مش جاي من إجاباتك أو من حساب على إجاباتك.'
+              : 'If any of these is wrong, change it in the investor profile and the score recalculates. No figure in this report comes from anywhere except your answers or a calculation on them.'}
+          </p>
         </div>
       </section>
 
