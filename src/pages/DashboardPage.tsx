@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useExplainSnapshot } from '../context/ExplainContext';
 import {
   AlertCircle,
   ArrowLeft,
@@ -114,6 +115,16 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const topPriorityKey = (Object.keys(mergedWeights) as InvestorPriorityKey[]).reduce((best, k) =>
     mergedWeights[k] > mergedWeights[best] ? k : best
   , 'tax' as InvestorPriorityKey);
+
+  useExplainSnapshot('dashboard', {
+    screen: 'Investor dashboard overview',
+    projectName: profile.projectName,
+    capitalUsd: profile.capexUsd,
+    recommendedZone: activeFit.recommendedZone,
+    sczoneScore: activeFit.sczoneTotalScore,
+    jafzaScore: activeFit.jafzaTotalScore,
+    dataCompletenessPct: activeFit.dataCompletenessPct,
+  });
 
   const sczoneBillionSeries = INDICATOR_OBSERVATIONS.filter(
     (o) =>

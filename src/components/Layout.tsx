@@ -36,6 +36,7 @@ import {
 } from './MotionPrimitives';
 import { OfflineIndicator } from './OfflineIndicator';
 import { PWAInstallButton } from './PWAInstallButton';
+import { ExplainButton } from './ExplainButton';
 
 interface LayoutProps {
   lang: Language;
@@ -424,6 +425,7 @@ export const Layout: React.FC<LayoutProps> = ({
               <div className="hidden sm:inline-flex">
                 <PWAInstallButton lang={lang} variant="compact" />
               </div>
+              <ExplainButton lang={lang} page={activePage} userName={user?.displayName ?? undefined} />
 
               {renderAccountBadge(true)}
 
@@ -676,6 +678,7 @@ export const Layout: React.FC<LayoutProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            <ExplainButton lang={lang} page={activePage} userName={user?.displayName ?? undefined} />
             <button
               type="button"
               onClick={() => setCommandOpen(true)}

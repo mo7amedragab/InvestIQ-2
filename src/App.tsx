@@ -10,6 +10,7 @@ import { Layout } from './components/Layout';
 import { PageTransition } from './components/MotionPrimitives';
 import { AIChatProvider } from './context/AIChatContext';
 import { AuthProvider } from './context/AuthContext';
+import { ExplainProvider } from './context/ExplainContext';
 import { CatalogProvider } from './context/CatalogContext';
 import { InvestorProfileProvider } from './context/InvestorProfileContext';
 import {
@@ -286,6 +287,7 @@ function AppShell() {
 
   return (
     <AuthProvider lang={lang}>
+      <ExplainProvider>
       <CatalogProvider>
         <InvestorProfileProvider>
           <AIChatProvider lang={lang} activePage={activePage}>
@@ -300,6 +302,7 @@ function AppShell() {
           </AIChatProvider>
         </InvestorProfileProvider>
       </CatalogProvider>
+      </ExplainProvider>
     </AuthProvider>
   );
 }

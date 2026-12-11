@@ -936,6 +936,142 @@ export function createApiApp() {
     }
   });
 
+  // Explains the screen the investor is looking at. Explanation only: the model is
+  // forbidden from computing or changing any figure, and the client never writes the
+  // answer back into app state.
+  app.post('/api/ai/explain', async (req: Request, res: Response) => {
+    const lang = req.body?.lang === 'en' ? 'en' : 'ar';
+    try {
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        return res.status(503).json({
+          error: 'GEMINI_API_KEY_MISSING',
+          message:
+            lang === 'ar'
+              ? 'خدمة الشرح تحتاج مفتاح الموديل على الخادم.'
+              : 'The explain service needs a model key on the server.',
+        });
+      }
+
+      const page = typeof req.body?.page === 'string' ? req.body.page.slice(0, 40) : 'unknown';
+      const snapshotRaw = req.body?.snapshot;
+      const snapshot = JSON.stringify(snapshotRaw ?? {}, null, 0).slice(0, 6000);
+      const userName =
+        typeof req.body?.userName === 'string' ? req.body.userName.trim().slice(0, 40) : '';
+
+      const systemInstruction =
+        lang === 'ar'
+          ? `أنت مرشد داخل منصة ZERRONM Invest، وظيفتك الوحيدة إنك تشرح للمستخدم الشاشة اللي واقف عليها بالأساسيات.
+قواعد صارمة:
+- ممنوع تمامًا إنك تحسب أو تقدّر أو تعدّل أو تخترع أي رقم. اذكر بس الأرقام اللي موجودة في البيانات المرسلة، وبصيغتها زي ما هي.
+- لو رقم مش موجود في البيانات، قول إنه غير متاح بدل ما تجيبه من عندك.
+- اشرح كل رقم مهم: معناه إيه، وجاي منين (من إدخال المستخدم، ولا حساب الكود، ولا بيانات المنصة).
+- عربي مصري بسيط جدًا، من غير مصطلحات. لو لازم تستخدم مصطلح، اشرحه في نفس السطر.
+- حد أقصى ٢٢٠ كلمة. مفيش مقدمات ولا حشو.
+- اكتب كأنك بتشرح لصاحبك اللي أول مرة يفتح المنصة.`
+          : `You are a guide inside the ZERRONM Invest platform. Your only job is to explain the screen the investor is looking at, in plain language.
+Strict rules:
+- Never compute, estimate, alter or invent any number. Only refer to numbers present in the snapshot, quoted exactly as given.
+- If a value is not in the snapshot, say it is not available instead of supplying one.
+- Explain each important number: what it means and where it came from (user input, code calculation, or platform data).
+- Plain English, no jargon without a one-line explanation.
+- Maximum 220 words. No preamble, no filler.`;
+
+      const prompt = [
+        `Page: ${page}`,
+        userName ? `Investor name: ${userName}` : '',
+        `Snapshot of what is currently on screen (JSON):
+${snapshot}`,
+        lang === 'ar'
+          ? 'اشرح الشاشة دي: هي بتعمل إيه، والأرقام اللي فيها معناها إيه وجاية منين، وإيه الخطوة اللي بعدها.'
+          : 'Explain this screen: what it does, what the numbers mean and where they come from, and what to do next.',
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+
+      const { result: response, model: usedModel } = await generateAcrossModels((model) =>
+        withHardTimeout(
+          generateWithTransientRetry(() =>
+            generateContentRest(apiKey, {
+              model,
+              contents: prompt,
+              config: {
+                systemInstruction,
+                responseMimeType: 'application/json',
+                maxOutputTokens: 900,
+                ...(model.startsWith('gemini-4')
+                  ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+                  : { thinkingConfig: { thinkingBudget: 0 } }),
+                responseSchema: {
+                  type: Type.OBJECT,
+                  properties: {
+                    title: { type: Type.STRING },
+                    what: { type: Type.STRING },
+                    numbers: {
+                      type: Type.ARRAY,
+                      items: {
+                        type: Type.OBJECT,
+                        properties: {
+                          label: { type: Type.STRING },
+                          value: { type: Type.STRING },
+                          meaning: { type: Type.STRING },
+                        },
+                        required: ['label', 'value', 'meaning'],
+                      },
+                    },
+                    next: { type: Type.STRING },
+                  },
+                  required: ['title', 'what', 'numbers', 'next'],
+                },
+              },
+            })
+          ),
+          GEMINI_TIMEOUT_MS,
+          `Gemini explain call (${model})`
+        )
+      );
+
+      const rawText = (response.text ?? '').trim();
+      const parsed = parseGeminiJson<{
+        title?: string;
+        what?: string;
+        numbers?: { label?: string; value?: string; meaning?: string }[];
+        next?: string;
+      }>(rawText);
+
+      if (!parsed) {
+        return res.status(502).json({
+          error: 'INVALID_AI_RESPONSE',
+          message:
+            lang === 'ar'
+              ? 'الشرح مش واضح، جرّب تاني.'
+              : 'The explanation came back unreadable. Try again.',
+          diagnostics: { raw: rawText.slice(0, 400), modelsTried: MODEL_CANDIDATES },
+        });
+      }
+
+      return res.json({
+        title: parsed.title ?? '',
+        what: parsed.what ?? '',
+        numbers: (parsed.numbers ?? []).slice(0, 8).map((item) => ({
+          label: String(item.label ?? ''),
+          value: String(item.value ?? ''),
+          meaning: String(item.meaning ?? ''),
+        })),
+        next: parsed.next ?? '',
+        servedBy: usedModel,
+      });
+    } catch (error: unknown) {
+      const formatted = formatGeminiError(error, lang);
+      console.error('Gemini API /api/ai/explain error:', formatted.raw);
+      return res.status(formatted.status).json({
+        error: 'GEMINI_UPSTREAM_ERROR',
+        message: formatted.message,
+        diagnostics: { status: formatted.status, raw: formatted.raw.slice(0, 500) },
+      });
+    }
+  });
+
   return app;
 }
 

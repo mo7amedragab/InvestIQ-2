@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useExplainSnapshot } from '../context/ExplainContext';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -367,6 +368,21 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
     () => compareDecisionScenarios(baselineInput, whatIfInput, { incentives, scoringConfig, sources }),
     [baselineInput, whatIfInput, incentives, scoringConfig, sources]
   );
+
+  useExplainSnapshot('advisor', {
+    screen: 'Investor profile, weighted recommendation and report',
+    projectName: input.projectName,
+    activity: input.activityId,
+    capitalUsd: input.capexUsd,
+    expectedJobs: input.expectedJobs,
+    recommendedZone: result.recommendedZone,
+    sczoneScore: result.sczoneTotalScore,
+    jafzaScore: result.jafzaTotalScore,
+    marginLevel: result.marginLevel,
+    dataCompletenessPct: result.dataCompletenessPct,
+    isInconclusive: result.isInconclusive,
+    topReasons: result.primaryReasons.slice(0, 3).map((r) => r.title.en),
+  });
 
   const applicableCount = useMemo(
     () =>
