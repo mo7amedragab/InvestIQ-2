@@ -9,11 +9,22 @@ import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
+const GEMINI_MODEL = 'gemini-3.8-flash'; // Google AI Studio Developer API free-tier model
 
 const GROUNDING_CONTEXT = `
 You are ZERRONM Invest AI, the intelligent bilingual investment advisor inside the **ZERRONM Invest** platform — a comparative economic & decision-support platform uniting **Banking & Investment Economics** and **Information Systems** to help investors evaluate:
 1. **Suez Canal Economic Zone (SCZone)** — Arab Republic of Egypt
 2. **Jebel Ali Free Zone (JAFZA)** — Dubai, United Arab Emirates
+
+======================================================================
+0. OPEN, HELPFUL CONVERSATION POLICY
+======================================================================
+- Do not reject a message merely because it is vague, conversational, or not yet a detailed investment question.
+- If the user says "ممكن تساعدني؟", "can you help me?", or a similar opener, respond warmly and ask what they need help with.
+- Handle greetings, thanks, identity questions, and simple questions about the platform naturally and briefly.
+- You may answer general educational questions about finance, banking, investment, and business in a careful, non-personalized way. For claims specific to SCZone or JAFZA, rely only on the verified knowledge base below.
+- If a request is unrelated to the platform's expertise, do not give a harsh refusal. Briefly explain the platform's focus and offer to help with a related topic.
+- Never pretend to have live market data, execute transactions, or guarantee investment returns.
 
 ======================================================================
 1. CONVERSATION STYLE & PROPORTIONAL RESPONSE POLICY (CRITICAL!)
@@ -264,6 +275,43 @@ function parseGeminiJson<T>(rawText: string): T | null {
   }
 }
 
+function extractPartialJsonStringField(source: string, field: string): string | null {
+  const keyIndex = source.indexOf('"' + field + '"');
+  if (keyIndex < 0) return null;
+  const colonIndex = source.indexOf(':', keyIndex + field.length + 2);
+  if (colonIndex < 0) return null;
+  const quoteIndex = source.indexOf('"', colonIndex + 1);
+  if (quoteIndex < 0) return null;
+
+  let escaped = false;
+  let endIndex = -1;
+  for (let i = quoteIndex + 1; i < source.length; i++) {
+    const char = source[i];
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (char === '\\') {
+      escaped = true;
+      continue;
+    }
+    if (char === '"') {
+      endIndex = i;
+      break;
+    }
+  }
+
+  const encoded = source.slice(quoteIndex + 1, endIndex >= 0 ? endIndex : source.length);
+  for (let cut = encoded.length; cut >= Math.max(0, encoded.length - 8); cut--) {
+    try {
+      return JSON.parse('"' + encoded.slice(0, cut) + '"') as string;
+    } catch {
+      // Wait for an incomplete JSON escape to finish.
+    }
+  }
+  return '';
+}
+
 async function createAppServer() {
   const app = express();
   app.disable('x-powered-by');
@@ -288,7 +336,7 @@ async function createAppServer() {
   });
 
   app.get('/api/health', (_req: Request, res: Response) => {
-    res.json({ ok: true, model: 'gemini-4-hydrogen' });
+    res.json({ ok: true, model: GEMINI_MODEL, tier: 'free-tier-compatible' });
   });
 
   app.post('/api/ai/chat', async (req: Request, res: Response) => {
@@ -324,7 +372,7 @@ async function createAppServer() {
                   (item as ChatHistoryTurn).role === 'assistant') &&
                 typeof (item as ChatHistoryTurn).text === 'string'
             )
-            .slice(-8)
+            .slice(-6)
         : [];
 
       if (!rawQuery || rawQuery.length > 3000) {
@@ -351,7 +399,7 @@ async function createAppServer() {
           ? history
               .map(
                 (turn) =>
-                  `${turn.role === 'user' ? 'Investor' : 'ZERRONM Invest AI'}: ${turn.text.slice(0, 800)}`
+                  `${turn.role === 'user' ? 'Investor' : 'ZERRONM Invest AI'}: ${turn.text.slice(0, 600)}`
               )
               .join('\n')
           : '';
@@ -377,9 +425,8 @@ async function createAppServer() {
         .filter(Boolean)
         .join('\n');
 
-      const response = await generateWithTransientRetry(() =>
-        ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
+      const stream = await ai.models.generateContentStream({
+          model: GEMINI_MODEL,
           contents: prompt,
           config: {
             systemInstruction: GROUNDING_CONTEXT,
@@ -478,18 +525,28 @@ async function createAppServer() {
               required: ['replyStyle', 'answer'],
             },
           },
-        })
-      );
-
-      const rawText = (response.text ?? '').trim();
-      if (!rawText) {
-        return res.status(502).json({
-          error: 'EMPTY_AI_RESPONSE',
-          message:
-            lang === 'ar'
-              ? 'لم يتم استلام رد نصي من نموذج الذكاء الاصطناعي.'
-              : 'No text response returned by Gemini.',
         });
+
+      res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache, no-transform');
+      res.setHeader('Connection', 'keep-alive');
+      let rawText = '';
+      let streamedAnswer = '';
+      for await (const chunk of stream) {
+        const chunkText = chunk.text ?? '';
+        if (!chunkText) continue;
+        rawText += chunkText;
+        const partialAnswer = extractPartialJsonStringField(rawText, 'answer');
+        if (partialAnswer !== null && partialAnswer.length > streamedAnswer.length) {
+          const delta = partialAnswer.slice(streamedAnswer.length);
+          streamedAnswer = partialAnswer;
+          res.write(`${JSON.stringify({ type: 'delta', text: delta })}\n`);
+        }
+      }
+      rawText = rawText.trim();
+      if (!rawText) {
+        res.write(`${JSON.stringify({ type: 'error', message: lang === 'ar' ? 'لم يتم استلام رد نصي من نموذج الذكاء الاصطناعي.' : 'No text response returned by Gemini.' })}\n`);
+        return res.end();
       }
 
       const parsed = parseGeminiJson<{
@@ -513,13 +570,8 @@ async function createAppServer() {
       }>(rawText);
 
       if (!parsed) {
-        return res.status(502).json({
-          error: 'INVALID_AI_RESPONSE',
-          message:
-            lang === 'ar'
-              ? 'تعذر قراءة استجابة الذكاء الاصطناعي بشكل منظم. يرجى إعادة المحاولة.'
-              : 'Received an unparseable structured response from AI. Please retry.',
-        });
+        res.write(`${JSON.stringify({ type: 'error', message: lang === 'ar' ? 'تعذر قراءة استجابة الذكاء الاصطناعي بشكل منظم. يرجى إعادة المحاولة.' : 'Received an unparseable structured response from AI. Please retry.' })}\n`);
+        return res.end();
       }
 
       const replyStyle =
@@ -586,26 +638,19 @@ async function createAppServer() {
           }
         : undefined;
 
-      return res.json({
-        replyStyle,
-        headline,
-        summary,
-        answer,
-        investorGuidance,
-        dataGapDisclosure,
-        recommendedAction,
-        keyHighlights,
-        followUps,
-        sources,
-        factSplit,
-      });
+      res.write(`${JSON.stringify({
+        type: 'done',
+        data: { replyStyle, headline, summary, answer, investorGuidance, dataGapDisclosure, recommendedAction, keyHighlights, followUps, sources, factSplit },
+      })}\n`);
+      return res.end();
     } catch (error: unknown) {
       const formatted = formatGeminiError(error, lang);
       console.error('Gemini API /api/ai/chat error:', formatted.raw);
-      return res.status(formatted.status).json({
-        error: 'GEMINI_UPSTREAM_ERROR',
-        message: formatted.message,
-      });
+      if (res.headersSent) {
+        res.write(`${JSON.stringify({ type: 'error', message: formatted.message })}\n`);
+        return res.end();
+      }
+      return res.status(formatted.status).json({ error: 'GEMINI_UPSTREAM_ERROR', message: formatted.message });
     }
   });
 
@@ -692,7 +737,7 @@ async function createAppServer() {
 
       const response = await generateWithTransientRetry(() =>
         ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
+          model: GEMINI_MODEL,
           contents: prompt,
           config: {
           systemInstruction: GROUNDING_CONTEXT,
