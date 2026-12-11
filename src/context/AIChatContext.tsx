@@ -220,7 +220,7 @@ export const AIChatProvider: React.FC<{
           setLastFailedQuery(trimmed);
           setMessages((prev) => [
             ...prev,
-            { id: \`err-\${Date.now()}\`, role: 'assistant', text: errText, isError: true },
+            { id: `err-${Date.now()}`, role: 'assistant', text: errText, isError: true },
           ]);
           return;
         }
@@ -229,7 +229,7 @@ export const AIChatProvider: React.FC<{
           throw new Error(lang === 'ar' ? 'المتصفح لم يتمكن من قراءة الرد المتدفق.' : 'Streaming response is unavailable.');
         }
 
-        const assistantId = \`a-\${Date.now()}\`;
+        const assistantId = `a-${Date.now()}`;
         setMessages((prev) => [...prev, { id: assistantId, role: 'assistant', text: '' }]);
 
         const reader = response.body.getReader();
