@@ -5,6 +5,7 @@ import { UI_TEXT } from '../i18n/translations';
 import { answerFromKnowledgeBase, navLabelFor } from '../engine/knowledgeAssistant';
 import { FactSplitPayload, InvestorPriorityKey, Language, PageId } from '../types';
 import { useInvestorProfile } from './InvestorProfileContext';
+import { useAuth } from './AuthContext';
 
 export type FocusModeId =
   | 'general'
@@ -107,6 +108,7 @@ export const AIChatProvider: React.FC<{
   children: React.ReactNode;
 }> = ({ lang, activePage, children }) => {
   const { profile } = useInvestorProfile();
+  const { user } = useAuth();
   const [focusMode, setFocusMode] = useState<FocusModeId>('general');
   const [messages, setMessages] = useState<AIChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -202,7 +204,12 @@ export const AIChatProvider: React.FC<{
         .filter((k) => priorityWeights[k] >= 4)
         .map((k) => `${UI_TEXT.priorities[k]?.en ?? k} (${priorityWeights[k]}/5)`)
         .join(', ');
-      const userName = (profile.displayName || '').trim().split(' ')[0] || '';
+      const signedInName =
+        user?.displayName ||
+        user?.email?.split('@')[0] ||
+        (profile as { displayName?: string } | null)?.displayName ||
+        '';
+      const userName = signedInName.trim().split(' ')[0] || '';
       const investorProfileSummary = [
         profile.projectName.trim() ? `Project="${profile.projectName.trim()}"` : '',
         `Activity="${activityObj?.label.en ?? profile.activityId}"`,
