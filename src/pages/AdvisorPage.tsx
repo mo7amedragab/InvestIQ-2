@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useExplainSnapshot } from '../context/ExplainContext';
 import {
   AlertTriangle,
@@ -268,11 +268,39 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
   const { incentives, scoringConfig, sources } = useCatalog();
   const {
     profile: input,
-    setProfile: setInput,
+    setProfile: setProfileRaw,
     updatePriority,
     applyPriorityPreset,
     loadFromAssessment,
   } = useInvestorProfile();
+
+  // Every write records which fields the investor actually changed, so the
+  // report can label the rest as platform defaults instead of his answers.
+  const setInput = useCallback(
+    (
+      updater:
+        | InvestorProjectInput
+        | ((prev: InvestorProjectInput) => InvestorProjectInput)
+    ) => {
+      setProfileRaw((prev) => {
+        const next =
+          typeof updater === 'function'
+            ? (updater as (p: InvestorProjectInput) => InvestorProjectInput)(prev)
+            : updater;
+        const changed = (Object.keys(next) as (keyof InvestorProjectInput)[]).filter(
+          (key) => key !== 'answeredFields' && next[key] !== prev[key]
+        );
+        if (changed.length === 0) return next;
+        const answered = new Set<string>([
+          ...(prev.answeredFields ?? []),
+          ...(next.answeredFields ?? []),
+          ...changed.map(String),
+        ]);
+        return { ...next, answeredFields: Array.from(answered) };
+      });
+    },
+    [setProfileRaw]
+  );
 
   const ArrowIcon = lang === 'ar' ? ArrowLeft : ArrowRight;
 
@@ -506,7 +534,6 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
     setInput((prev) => {
       const exists = prev.targetMarkets.includes(marketId);
       if (exists) {
-        if (prev.targetMarkets.length <= 1) return prev;
         return {
           ...prev,
           targetMarkets: prev.targetMarkets.filter((m) => m !== marketId),
@@ -1639,6 +1666,49 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                   </p>
                 </div>
 
+                {hasAnswers && (
+                  <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-bold text-emerald-900">
+                        {lang === 'ar' ? 'بياناتك المحفوظة' : 'Your saved answers'}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setWizardStep(2)}
+                        className="text-[11px] font-semibold text-emerald-800 underline cursor-pointer"
+                      >
+                        {lang === 'ar' ? 'تعديل الميزانية والأسواق' : 'Edit budget & markets'}
+                      </button>
+                    </div>
+                    <div className="grid sm:grid-cols-2 gap-x-4 gap-y-1 text-emerald-900">
+                      <p className="flex justify-between gap-2">
+                        <span>{lang === 'ar' ? 'المجال' : 'Field'}</span>
+                        <span className="font-semibold">
+                          {t(result.activityProfile.label, lang)}
+                        </span>
+                      </p>
+                      <p className="flex justify-between gap-2">
+                        <span>{lang === 'ar' ? 'الميزانية' : 'Budget'}</span>
+                        <span className="font-semibold font-mono-num">
+                          {formatMoney(input.capexUsd, input.currency, lang)}
+                        </span>
+                      </p>
+                      <p className="flex justify-between gap-2">
+                        <span>{lang === 'ar' ? 'الأسواق' : 'Markets'}</span>
+                        <span className="font-semibold">
+                          {result.matchedMarkets.map((m) => t(m.label, lang)).join(' · ')}
+                        </span>
+                      </p>
+                      <p className="flex justify-between gap-2">
+                        <span>{lang === 'ar' ? 'اسم المشروع' : 'Project name'}</span>
+                        <span className="font-semibold">
+                          {input.projectName.trim() || (lang === 'ar' ? 'بدون اسم' : 'No name')}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+                )}
+
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                     {lang === 'ar' ? 'اسم مشروعك (اختياري)' : 'Project Name (optional)'}
@@ -1779,7 +1849,6 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                             setInput((prev) => ({
                               ...prev,
                               capexUsd: tier.capex,
-                              projectScale: tier.scale,
                             }));
                             markAnswer('budget');
                           }}

@@ -28,16 +28,26 @@ function readStoredActiveProfile(): InvestorProjectInput {
       window.localStorage.getItem(LEGACY_PROFILE_KEY);
     if (!raw) return DEFAULT_INVESTOR_PROFILE;
     const parsed = JSON.parse(raw) as Partial<InvestorProjectInput>;
+    // One-time migration: earlier builds shipped a default profile with
+    // 180 jobs and a "large" scale that nobody entered. Drop them so they are
+    // never shown as the investor's own answers.
+    const looksLikeOldDefault =
+      parsed.expectedJobs === 180 &&
+      parsed.projectScale === 'large' &&
+      parsed.capexUsd === 8000000;
+    const migrated: Partial<InvestorProjectInput> = looksLikeOldDefault
+      ? { ...parsed, expectedJobs: 0, projectScale: undefined, capexUsd: 0 }
+      : parsed;
     return {
       ...DEFAULT_INVESTOR_PROFILE,
-      ...parsed,
+      ...migrated,
       priorities: {
         ...DEFAULT_PRIORITIES,
         ...(parsed.priorities ?? {}),
       },
       targetMarkets:
-        Array.isArray(parsed.targetMarkets) && parsed.targetMarkets.length > 0
-          ? parsed.targetMarkets
+        Array.isArray(migrated.targetMarkets) && migrated.targetMarkets.length > 0
+          ? migrated.targetMarkets
           : DEFAULT_INVESTOR_PROFILE.targetMarkets,
     };
   } catch {

@@ -514,7 +514,7 @@ export function computeWeightedComparisonScores(
   const capex = profile?.capexUsd ?? 0;
   const jobs = profile?.expectedJobs ?? 0;
   const activity = profile?.activityId ?? 'green_energy';
-  const markets = profile?.targetMarkets ?? ['eu_africa_fta'];
+  const markets = profile?.targetMarkets ?? [];
   const goal = profile?.primaryGoal ?? 'industrial_localization';
   const scale = profile?.projectScale ?? deriveProjectScale(capex);
   const infraNeed = profile?.infrastructureNeed ?? 'industrial_land_port';
@@ -657,8 +657,8 @@ export function analyzeProjectFit(
   const matchedMarkets = TARGET_MARKETS_DATA.filter((m) =>
     input.targetMarkets.includes(m.id)
   );
-  const effectiveMarkets =
-    matchedMarkets.length > 0 ? matchedMarkets : [TARGET_MARKETS_DATA[0]];
+  // No fallback market: an unselected market must not tilt the comparison.
+  const effectiveMarkets = matchedMarkets;
 
   const { dimensions: weightedDimensions, sczoneWeightedPct, jafzaWeightedPct } =
     computeWeightedComparisonScores(input.priorities, input, options?.scoringConfig);
@@ -890,12 +890,12 @@ export function analyzeProjectFit(
     const arLines = rankedPriorityKeys.map((key) => {
       const d = dimByKey[key];
       const leader = d.sczoneRawScore >= d.jafzaRawScore ? 'SCZone' : 'JAFZA';
-      return `${d.label.ar} (وزن ${d.weight} من 10): SCZone ${d.sczoneRawScore.toFixed(1)} مقابل JAFZA ${d.jafzaRawScore.toFixed(1)}، والأفضل هنا ${leader}.`;
+      return `${d.label.ar} (وزن ${d.weight} من 5): SCZone ${d.sczoneRawScore.toFixed(1)} مقابل JAFZA ${d.jafzaRawScore.toFixed(1)}، والأفضل هنا ${leader}.`;
     });
     const enLines = rankedPriorityKeys.map((key) => {
       const d = dimByKey[key];
       const leader = d.sczoneRawScore >= d.jafzaRawScore ? 'SCZone' : 'JAFZA';
-      return `${d.label.en} (weight ${d.weight}/10): SCZone ${d.sczoneRawScore.toFixed(1)} vs JAFZA ${d.jafzaRawScore.toFixed(1)}, ${leader} leads here.`;
+      return `${d.label.en} (weight ${d.weight}/5): SCZone ${d.sczoneRawScore.toFixed(1)} vs JAFZA ${d.jafzaRawScore.toFixed(1)}, ${leader} leads here.`;
     });
     primaryReasons.unshift({
       title: {

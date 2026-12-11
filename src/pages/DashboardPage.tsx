@@ -41,6 +41,7 @@ import {
 } from '../data/researchData';
 import { formatMoney } from '../utils/money';
 import { evaluateCapitalGate } from '../data/capitalRequirements';
+import { ResultGateCard } from '../components/ResultGateCard';
 import { analyzeProjectFit, DEFAULT_PRIORITIES, deriveProjectScale } from '../engine/decisionEngine';
 import {
   type SavedAssessmentRecord,
@@ -161,18 +162,29 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   };
 
   const capitalGate = evaluateCapitalGate(profile, lang);
-  const nextStep = !profile.projectName.trim()
+  const answersOk = (() => {
+    try {
+      const raw = window.localStorage.getItem('zerronm_wizard_answers_v1');
+      if (!raw) return false;
+      const parsed = JSON.parse(raw) as { sector?: boolean; budget?: boolean };
+      return Boolean(parsed?.sector && parsed?.budget);
+    } catch {
+      return false;
+    }
+  })();
+  const showScores = answersOk && capitalGate.ok;
+  const nextStep = !capitalGate.ok
     ? {
-        ar: 'لسه مفيش مشروع متسجل. ابدأ من «ابدأ مشروعك» واكتب فكرتك وميزانيتك، وبعدها كل حاجة هنا هتبقى مبنية على مشروعك.',
-        en: 'No project yet. Start from "Start your project", enter your idea and budget, and everything here becomes based on your project.',
-        cta: { ar: 'ابدأ مشروعك', en: 'Start your project' },
+        ar: `ميزانيتك (${formatMoney(profile.capexUsd, profile.currency, lang)}) أقل من الحد المنشور الوحيد المتاح (${capitalGate.thresholdText}). اقرأ المتطلبات المنشورة للمنطقتين والبدائل العملية قبل أي قرار.`,
+        en: `Your budget (${formatMoney(profile.capexUsd, profile.currency, lang)}) is below the only published requirement available (${capitalGate.thresholdText}). Read the zones' published requirements and the realistic options before deciding.`,
+        cta: { ar: 'شوف البدائل', en: 'See the options' },
         page: 'advisor' as const,
       }
-    : !capitalGate.ok
+    : !answersOk || !profile.projectName.trim()
       ? {
-          ar: `ميزانيتك أقل من الحد المنشور الوحيد المتاح (${capitalGate.thresholdText}). اقرأ المتطلبات المنشورة للمنطقتين والبدائل العملية قبل أي قرار.`,
-          en: `Your budget is below the only published requirement available (${capitalGate.thresholdText}). Read the zones' published requirements and the realistic options before deciding.`,
-          cta: { ar: 'شوف البدائل', en: 'See the options' },
+          ar: 'لسه مفيش مشروع متسجل. ابدأ من «ابدأ مشروعك» واكتب فكرتك وميزانيتك، وبعدها كل حاجة هنا هتبقى مبنية على مشروعك.',
+          en: 'No project yet. Start from "Start your project", enter your idea and budget, and everything here becomes based on your project.',
+          cta: { ar: 'ابدأ مشروعك', en: 'Start your project' },
           page: 'advisor' as const,
         }
       : reports.length === 0
@@ -339,7 +351,17 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         <div className="space-y-6">
           {/* Plain-Language Current Project Recommendation */}
           <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+            {!showScores && (
+              <ResultGateCard
+                lang={lang}
+                variant={answersOk ? 'capital' : 'empty'}
+                gate={capitalGate}
+                onStart={() => onNavigate('advisor')}
+              />
+            )}
+            <div
+              className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4 ${showScores ? '' : 'hidden'}`}
+            >
               <div className="space-y-1">
                 <p className="text-xs font-bold text-emerald-700">
                   {lang === 'ar' ? 'النتيجة السريعة لمشروعك الحالي' : 'Quick Summary for Your Project'}
@@ -377,7 +399,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+            <div
+              className={`flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 ${showScores ? '' : 'hidden'}`}
+            >
               <span>
                 {lang === 'ar' ? 'النشاط:' : 'Business:'}{' '}
                 <strong className="text-[#0B192C]">{t(activeActivity.label, lang)}</strong>
@@ -495,7 +519,17 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         transition={{ delay: 0.05 }}
         className="bg-[#0B192C] text-white rounded-2xl p-5 sm:p-6 border border-slate-800 space-y-4"
       >
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        {!showScores && (
+          <ResultGateCard
+            lang={lang}
+            variant={answersOk ? 'capital' : 'empty'}
+            gate={capitalGate}
+            onStart={() => onNavigate('advisor')}
+          />
+        )}
+        <div
+          className={`flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${showScores ? '' : 'hidden'}`}
+        >
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2 text-xs text-emerald-300 font-semibold">
               <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -523,7 +557,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               </span>
               <span aria-hidden="true">·</span>
               <span>
-                {UI_TEXT.projectScales[profile.projectScale ?? deriveProjectScale(profile.capexUsd)][lang]}
+                {UI_TEXT.projectScales[deriveProjectScale(profile.capexUsd)][lang]}
               </span>
               <span aria-hidden="true">·</span>
               <span>

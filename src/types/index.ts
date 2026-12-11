@@ -250,6 +250,8 @@ export interface InvestorProjectInput {
   shippingRequirements?: string;
   portAccessNeed?: string;
   priorities?: Record<InvestorPriorityKey, number>;
+  /** Fields the investor actually changed, so defaults are never presented as answers. */
+  answeredFields?: string[];
 }
 
 export type IncentiveApplicabilityStatus = 'applicable' | 'conditional' | 'not_applicable';

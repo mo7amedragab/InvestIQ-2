@@ -53,6 +53,8 @@ const ESSENTIAL_NAV_ITEMS: {
   { id: 'landing', icon: Compass },
   { id: 'dashboard', icon: BarChart3 },
   { id: 'advisor', icon: SlidersHorizontal },
+  { id: 'reports', icon: FileText },
+  { id: 'simulator', icon: FlaskConical },
   { id: 'compare', icon: ArrowLeftRight },
   { id: 'calculator', icon: Calculator },
   { id: 'assistant', icon: BotMessageSquare },

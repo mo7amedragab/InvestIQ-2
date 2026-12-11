@@ -11,6 +11,7 @@ import {
   Lock,
   Plus,
   RefreshCw,
+  XCircle,
   Save,
   ShieldAlert,
   Sliders,
@@ -24,6 +25,23 @@ import {
 } from '../components/MotionPrimitives';
 import { useAuth } from '../context/AuthContext';
 import { DEFAULT_SCORING_CONFIG, useCatalog } from '../context/CatalogContext';
+import { MONITORED_SOURCES } from '../data/monitoredSources';
+import { buildProposals, type ProposalRecord } from '../data/proposals';
+import {
+  EGYPT_JOINT_STOCK_REQUIREMENT,
+  EGYPT_LLC_REQUIREMENT,
+  JAFZA_REQUIREMENT,
+  SCZONE_REQUIREMENT,
+} from '../data/capitalRequirements';
+import {
+  fetchCatalogRequirements,
+  fetchProposedChangesAdmin,
+  resolveProposedChangeAdmin,
+  saveCatalogRequirementAdmin,
+  saveProposedChangeAdmin,
+  type CatalogRequirementRecord,
+  type ProposedChangeRecord,
+} from '../firebase';
 import { ELIGIBLE_ACTIVITIES_DATA } from '../data/researchData';
 import {
   deleteCatalogIncentiveAdmin,
@@ -56,7 +74,14 @@ interface AdminPageProps {
   onNavigate: (page: PageId) => void;
 }
 
-type AdminTab = 'zones' | 'incentives' | 'regulations' | 'scoring' | 'users' | 'history';
+type AdminTab =
+  | 'zones'
+  | 'incentives'
+  | 'regulations'
+  | 'changes'
+  | 'scoring'
+  | 'users'
+  | 'history';
 
 const BADGES: VerificationBadge[] = ['Verified', 'Needs Review', 'Demo Data', 'Unavailable'];
 const STATUSES: IncentiveStatus[] = ['verified_active', 'needs_verification', 'historical', 'unknown'];
@@ -79,6 +104,209 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  /* ---------- Proposed changes from published sources ---------- */
+  const [proposals, setProposals] = useState<ProposedChangeRecord[]>([]);
+  const [proposalsLoading, setProposalsLoading] = useState(false);
+  const [checkingSources, setCheckingSources] = useState(false);
+  const [checkNote, setCheckNote] = useState<string | null>(null);
+
+  const requirementDefaults: Record<string, CatalogRequirementRecord> = {
+    sczone_minimum: {
+      id: 'sczone_minimum',
+      statementAr: SCZONE_REQUIREMENT.statement.ar,
+      statementEn: SCZONE_REQUIREMENT.statement.en,
+      sourceUrl: SCZONE_REQUIREMENT.sourceUrl,
+      sourceNameAr: SCZONE_REQUIREMENT.sourceName.ar,
+      sourceNameEn: SCZONE_REQUIREMENT.sourceName.en,
+      checkedOn: SCZONE_REQUIREMENT.checkedOn,
+    },
+    jafza_minimum: {
+      id: 'jafza_minimum',
+      statementAr: JAFZA_REQUIREMENT.statement.ar,
+      statementEn: JAFZA_REQUIREMENT.statement.en,
+      sourceUrl: JAFZA_REQUIREMENT.sourceUrl,
+      sourceNameAr: JAFZA_REQUIREMENT.sourceName.ar,
+      sourceNameEn: JAFZA_REQUIREMENT.sourceName.en,
+      checkedOn: JAFZA_REQUIREMENT.checkedOn,
+    },
+    egypt_joint_stock_minimum: {
+      id: 'egypt_joint_stock_minimum',
+      statementAr: EGYPT_JOINT_STOCK_REQUIREMENT.statement.ar,
+      statementEn: EGYPT_JOINT_STOCK_REQUIREMENT.statement.en,
+      amountLocal: EGYPT_JOINT_STOCK_REQUIREMENT.amountLocal,
+      sourceUrl: EGYPT_JOINT_STOCK_REQUIREMENT.sourceUrl,
+      sourceNameAr: EGYPT_JOINT_STOCK_REQUIREMENT.sourceName.ar,
+      sourceNameEn: EGYPT_JOINT_STOCK_REQUIREMENT.sourceName.en,
+      checkedOn: EGYPT_JOINT_STOCK_REQUIREMENT.checkedOn,
+    },
+    egypt_llc_minimum: {
+      id: 'egypt_llc_minimum',
+      statementAr: EGYPT_LLC_REQUIREMENT.statement.ar,
+      statementEn: EGYPT_LLC_REQUIREMENT.statement.en,
+      sourceUrl: EGYPT_LLC_REQUIREMENT.sourceUrl,
+      sourceNameAr: EGYPT_LLC_REQUIREMENT.sourceName.ar,
+      sourceNameEn: EGYPT_LLC_REQUIREMENT.sourceName.en,
+      checkedOn: EGYPT_LLC_REQUIREMENT.checkedOn,
+    },
+  };
+
+  useEffect(() => {
+    if (tab !== 'changes') return;
+    let cancelled = false;
+    setProposalsLoading(true);
+    void fetchProposedChangesAdmin().then((list) => {
+      if (!cancelled) {
+        setProposals(list);
+        setProposalsLoading(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab]);
+
+  const currentValueForSource = (
+    sourceId: string,
+    overrides: CatalogRequirementRecord[]
+  ): string => {
+    const source = MONITORED_SOURCES.find((item) => item.id === sourceId);
+    if (!source) return '';
+    const base =
+      overrides.find((record) => record.id === source.targetId) ??
+      requirementDefaults[source.targetId];
+    if (!base) return '';
+    if (source.field === 'amountLocal') {
+      return typeof base.amountLocal === 'number' ? String(base.amountLocal) : '';
+    }
+    return source.field === 'statementAr' ? base.statementAr : base.statementEn;
+  };
+
+  const handleCheckSources = async () => {
+    setCheckingSources(true);
+    setCheckNote(null);
+    setErrorMsg(null);
+    try {
+      const response = await fetch('/api/catalog/check-sources', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          sources: MONITORED_SOURCES.map((source) => ({
+            id: source.id,
+            url: source.sourceUrl,
+            question: source.question,
+          })),
+        }),
+      });
+      const payload = (await response.json()) as {
+        checkedAt?: string;
+        results?: { id: string; quote: string | null; error?: string }[];
+        message?: string;
+      };
+      if (!response.ok || !Array.isArray(payload.results)) {
+        throw new Error(payload.message ?? 'SOURCE_CHECK_FAILED');
+      }
+
+      const overrides = await fetchCatalogRequirements();
+      const currentValues: Record<string, string> = {};
+      for (const source of MONITORED_SOURCES) {
+        currentValues[source.id] = currentValueForSource(source.id, overrides);
+      }
+      const existing = await fetchProposedChangesAdmin();
+      const existingHashes = new Set(existing.map((item) => item.quoteHash));
+      const fresh = buildProposals(
+        payload.results,
+        MONITORED_SOURCES,
+        currentValues,
+        payload.checkedAt ?? new Date().toISOString(),
+        existingHashes
+      );
+      for (const proposal of fresh) {
+        await saveProposedChangeAdmin(proposal as ProposedChangeRecord);
+      }
+      setProposals(await fetchProposedChangesAdmin());
+      setCheckNote(
+        fresh.length === 0
+          ? lang === 'ar'
+            ? 'تم فحص المصادر: مفيش أي تغيير جديد. القيم الحالية مطابقة للمنشور.'
+            : 'Sources checked: no new changes. Stored values match the published text.'
+          : lang === 'ar'
+            ? `تم الفحص: ${fresh.length} تغيير مقترح محتاج اعتمادك. مفيش أي حاجة اتغيرت لوحدها.`
+            : `Checked: ${fresh.length} proposed change(s) waiting for your approval. Nothing changed automatically.`
+      );
+    } catch (error) {
+      setErrorMsg(
+        lang === 'ar'
+          ? `تعذّر إتمام الفحص: ${error instanceof Error ? error.message : String(error)}`
+          : `Source check failed: ${error instanceof Error ? error.message : String(error)}`
+      );
+    } finally {
+      setCheckingSources(false);
+    }
+  };
+
+  const handleApproveProposal = async (proposal: ProposedChangeRecord) => {
+    if (!proposal.proposedValue) {
+      setErrorMsg(
+        lang === 'ar'
+          ? 'مفيش قيمة موثوقة في الاقتراح ده، فمينفعش يتعتمد. تقدر ترفضه أو تفتح المصدر وتتأكد بنفسك.'
+          : 'This proposal has no verified value, so it cannot be approved. Reject it or open the source yourself.'
+      );
+      return;
+    }
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      const overrides = await fetchCatalogRequirements();
+      const base =
+        overrides.find((record) => record.id === proposal.targetId) ??
+        requirementDefaults[proposal.targetId];
+      if (!base) throw new Error('REQUIREMENT_NOT_FOUND');
+      const next: CatalogRequirementRecord = {
+        ...base,
+        checkedOn: proposal.checkedAt.slice(0, 10),
+        sourceUrl: proposal.sourceUrl,
+      };
+      if (proposal.field === 'amountLocal') {
+        next.amountLocal = Number(proposal.proposedValue);
+      } else if (proposal.field === 'statementAr') {
+        next.statementAr = proposal.proposedValue;
+      } else {
+        next.statementEn = proposal.proposedValue;
+      }
+      await saveCatalogRequirementAdmin(
+        next,
+        user?.email ?? 'unknown',
+        `Approved change from ${proposal.sourceUrl} (checked ${proposal.checkedAt})`
+      );
+      await resolveProposedChangeAdmin(proposal.id, 'approved', user?.email ?? 'unknown');
+      await reloadCatalog();
+      setProposals(await fetchProposedChangesAdmin());
+      setNotice(lang === 'ar' ? 'تم اعتماد التغيير وكتابته في البيانات.' : 'Change approved and written.');
+    } catch (error) {
+      setErrorMsg(formatFirestoreUiError(error, lang));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRejectProposal = async (proposal: ProposedChangeRecord) => {
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      await resolveProposedChangeAdmin(proposal.id, 'rejected', user?.email ?? 'unknown');
+      setProposals(await fetchProposedChangesAdmin());
+      setNotice(
+        lang === 'ar'
+          ? 'تم رفض الاقتراح. هيفضل مسجل، ومش هيتقترح تاني بنفس النص.'
+          : 'Proposal rejected. It stays on record and will not be proposed again unchanged.'
+      );
+    } catch (error) {
+      setErrorMsg(formatFirestoreUiError(error, lang));
+    } finally {
+      setBusy(false);
+    }
+  };
+
 
   // Zones state
   const [selectedZoneId, setSelectedZoneId] = useState<ZoneId>('sczone');
@@ -430,6 +658,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
               { id: 'regulations', icon: BookOpen, ar: 'التشريعات والمصادر', en: 'Laws & Sources' },
               { id: 'scoring', icon: Sliders, ar: 'أوزان التقييم', en: 'Scoring Weights' },
               { id: 'users', icon: Users, ar: 'الحسابات', en: 'Users' },
+              { id: 'changes', icon: RefreshCw, ar: 'تغييرات مقترحة', en: 'Proposed Changes' },
               { id: 'history', icon: History, ar: 'سجل التعديلات', en: 'Audit Log' },
             ] as const
           ).map((tItem) => {
@@ -1062,6 +1291,171 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
       )}
 
       {/* TAB 4: SCORING CALIBRATION */}
+      {tab === 'changes' && (
+        <section className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-4">
+          <div className="space-y-1.5">
+            <h3 className="text-base font-bold text-[#0B192C]">
+              {lang === 'ar' ? 'تغييرات مقترحة من المصادر المنشورة' : 'Proposed changes from published sources'}
+            </h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              {lang === 'ar'
+                ? 'الفحص بيقرأ صفحات المصادر الرسمية ويقارنها بالقيم المحفوظة. مفيش أي قيمة بتتغير لوحدها: كل تغيير بيظهر هنا كنص مقتبس من المصدر، وتقدر تفتح المصدر بنفسك، وبعدين تعتمد أو ترفض. الرفض بيتسجل عشان ميتقترحش تاني بنفس النص.'
+                : 'The check re-reads the official source pages and compares them with the stored values. Nothing changes on its own: every change appears here with the quoted source text, you can open the source yourself, then approve or reject. A rejection is recorded so the same text is not proposed again.'}
+            </p>
+            <p className="text-[11px] text-slate-500">
+              {lang === 'ar'
+                ? `المصادر المراقبة حالياً: ${MONITORED_SOURCES.length} مصادر (الحد الأدنى لرأس المال: SCZone، جافزا، دليل هيئة الاستثمار، قانون 159/1981).`
+                : `Currently monitored: ${MONITORED_SOURCES.length} sources (capital requirements: SCZone, JAFZA, GAFI guide, Law 159/1981).`}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <MotionButton
+              type="button"
+              disabled={checkingSources || busy}
+              onClick={() => void handleCheckSources()}
+              className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B192C] hover:bg-[#16294a] text-xs font-bold text-amber-300 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${checkingSources ? 'animate-spin' : ''}`} />
+              <span>
+                {checkingSources
+                  ? lang === 'ar'
+                    ? 'جاري فحص المصادر...'
+                    : 'Checking sources...'
+                  : lang === 'ar'
+                    ? 'افحص التحديثات'
+                    : 'Check for updates'}
+              </span>
+            </MotionButton>
+            {checkNote && <span className="text-xs text-emerald-800">{checkNote}</span>}
+          </div>
+
+          {proposalsLoading ? (
+            <p className="text-xs text-slate-500">
+              {lang === 'ar' ? 'جاري تحميل الاقتراحات...' : 'Loading proposals...'}
+            </p>
+          ) : proposals.length === 0 ? (
+            <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-3">
+              {lang === 'ar'
+                ? 'مفيش اقتراحات. اضغط «افحص التحديثات» عشان تقارن المصادر بالقيم الحالية.'
+                : 'No proposals yet. Press "Check for updates" to compare the sources with the stored values.'}
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {proposals.map((proposal) => (
+                <article
+                  key={proposal.id}
+                  className={`border rounded-xl p-4 space-y-2.5 ${
+                    proposal.status === 'pending'
+                      ? 'border-amber-300 bg-amber-50/40'
+                      : proposal.status === 'approved'
+                        ? 'border-emerald-200 bg-emerald-50/40'
+                        : 'border-slate-200 bg-slate-50'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-bold text-[#0B192C]">
+                        {proposal.fieldLabel[lang] || proposal.targetId}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {proposal.sourceName[lang] || proposal.sourceUrl}
+                        {' · '}
+                        {lang === 'ar' ? 'تاريخ الفحص: ' : 'checked '}
+                        {proposal.checkedAt.slice(0, 10)}
+                      </p>
+                    </div>
+                    <span
+                      className={`text-[11px] font-bold px-2 py-1 rounded-lg ${
+                        proposal.status === 'pending'
+                          ? 'bg-amber-100 text-amber-900'
+                          : proposal.status === 'approved'
+                            ? 'bg-emerald-100 text-emerald-900'
+                            : 'bg-slate-200 text-slate-700'
+                      }`}
+                    >
+                      {proposal.status === 'pending'
+                        ? lang === 'ar'
+                          ? 'بانتظار قرارك'
+                          : 'Awaiting your decision'
+                        : proposal.status === 'approved'
+                          ? lang === 'ar'
+                            ? 'معتمد'
+                            : 'Approved'
+                          : lang === 'ar'
+                            ? 'مرفوض'
+                            : 'Rejected'}
+                    </span>
+                  </div>
+
+                  <div className="grid sm:grid-cols-2 gap-2 text-xs">
+                    <div className="bg-white border border-slate-200 rounded-lg p-2.5">
+                      <p className="text-[11px] text-slate-500">
+                        {lang === 'ar' ? 'القيمة الحالية' : 'Current value'}
+                      </p>
+                      <p className="text-slate-800 leading-relaxed break-words">
+                        {proposal.currentValue || '—'}
+                      </p>
+                    </div>
+                    <div className="bg-white border border-slate-200 rounded-lg p-2.5">
+                      <p className="text-[11px] text-slate-500">
+                        {lang === 'ar' ? 'القيمة المقترحة' : 'Proposed value'}
+                      </p>
+                      <p className="text-slate-800 leading-relaxed break-words">
+                        {proposal.proposedValue
+                          ? proposal.proposedValue
+                          : lang === 'ar'
+                            ? 'تعذّر التحقق — المصدر مش مقروء أو مافيهوش نص واضح'
+                            : 'Could not verify — the source was unreadable or had no clear text'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {proposal.quote && (
+                    <blockquote className="text-xs text-slate-700 bg-white border-s-4 border-amber-400 rounded-lg p-2.5 leading-relaxed">
+                      «{proposal.quote}»
+                    </blockquote>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <a
+                      href={proposal.sourceUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[11px] text-emerald-800 underline break-all"
+                    >
+                      {lang === 'ar' ? 'افتح المصدر واتأكد بنفسك' : 'Open the source yourself'}
+                    </a>
+                    {proposal.status === 'pending' && (
+                      <div className="flex items-center gap-2">
+                        <MotionButton
+                          type="button"
+                          disabled={busy || !proposal.proposedValue}
+                          onClick={() => void handleApproveProposal(proposal)}
+                          className="min-h-[34px] inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-[11px] font-bold text-white cursor-pointer disabled:opacity-40"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>{lang === 'ar' ? 'اعتماد' : 'Approve'}</span>
+                        </MotionButton>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void handleRejectProposal(proposal)}
+                          className="min-h-[34px] inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700 border border-slate-300 cursor-pointer disabled:opacity-40"
+                        >
+                          <XCircle className="w-3.5 h-3.5" />
+                          <span>{lang === 'ar' ? 'رفض' : 'Reject'}</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
       {tab === 'scoring' && (
         <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
