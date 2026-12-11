@@ -10,6 +10,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
 const GEMINI_MODEL = 'gemini-3.8-flash'; // Google AI Studio Developer API free-tier model
+const AI_RESPONSE_TIMEOUT_MS = 5_000; // Hard 5-second end-to-end generation deadline
 
 const GROUNDING_CONTEXT = `
 You are ZERRONM Invest AI, the intelligent bilingual investment advisor inside the **ZERRONM Invest** platform — a comparative economic & decision-support platform uniting **Banking & Investment Economics** and **Information Systems** to help investors evaluate:
@@ -438,10 +439,15 @@ async function createAppServer() {
         .filter(Boolean)
         .join('\n');
 
+      const generationAbort = new AbortController();
+      const generationTimeout = setTimeout(() => generationAbort.abort(), AI_RESPONSE_TIMEOUT_MS);
       const stream = await ai.models.generateContentStream({
           model: GEMINI_MODEL,
           contents: prompt,
           config: {
+            abortSignal: generationAbort.signal,
+            maxOutputTokens: 350,
+            automaticContinuation: false,
             systemInstruction: GROUNDING_CONTEXT,
             thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
             responseMimeType: 'application/json',
@@ -657,6 +663,13 @@ async function createAppServer() {
       })}\n`);
       return res.end();
     } catch (error: unknown) {
+      if (res.headersSent && !res.writableEnded) {
+        const timedOut = error instanceof Error && /abort|timeout/i.test(error.message);
+        res.write(`${JSON.stringify({ type: 'error', message: timedOut
+          ? (lang === 'ar' ? 'الرد استغرق أكثر من 5 ثوانٍ. جرّب سؤالًا أقصر.' : 'The response exceeded 5 seconds. Try a shorter question.')
+          : (lang === 'ar' ? 'حصل تأخير أثناء تجهيز الرد. جرّب مرة أخرى.' : 'The response was interrupted. Please try again.') })}\n`);
+        return res.end();
+      }
       const formatted = formatGeminiError(error, lang);
       console.error('Gemini API /api/ai/chat error:', formatted.raw);
       if (res.headersSent) {
@@ -856,6 +869,8 @@ async function createAppServer() {
         error: 'GEMINI_UPSTREAM_ERROR',
         message: formatted.message,
       });
+    } finally {
+      clearTimeout(generationTimeout);
     }
   });
 
