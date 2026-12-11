@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useExplainSnapshot } from '../context/ExplainContext';
 import {
   AlertTriangle,
   BookOpen,
@@ -514,6 +515,29 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       depreciationYears: numericInputs.depYears,
     });
   }, [numericInputs, zoneId, sectorAShieldEnabled]);
+
+  useExplainSnapshot('calculator', {
+    screen: 'Financial feasibility calculator',
+    zone: zoneId,
+    currency,
+    initialInvestment,
+    annualRevenue,
+    annualOpex,
+    durationYears,
+    discountRatePct,
+    taxRatePct,
+    valid: parsed.isValid,
+    ...(parsed.isValid
+      ? {
+          npv: parsed.npv,
+          irrPct: parsed.irrPct,
+          roiPct: parsed.roiPct,
+          paybackYears: parsed.simplePayback,
+          ebitdaMarginYr1Pct: parsed.ebitdaMarginYr1Pct,
+          effectiveTaxRatePct: parsed.effectiveTaxRatePct,
+        }
+      : {}),
+  });
 
   const sensitivityMatrix = useMemo(() => {
     if (!numericInputs.isValid) return null;

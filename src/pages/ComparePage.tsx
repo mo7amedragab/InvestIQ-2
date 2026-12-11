@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useExplainSnapshot } from '../context/ExplainContext';
 import {
   AlertTriangle,
   BookmarkPlus,
@@ -136,6 +137,13 @@ export const ComparePage: React.FC<ComparePageProps> = ({
     () => computeWeightedComparisonScores(activePriorities, profile, scoringConfig),
     [activePriorities, profile, scoringConfig]
   );
+
+  useExplainSnapshot('compare', {
+    screen: 'Priority-weighted comparison of SCZone and JAFZA',
+    weights: activePriorities,
+    sczoneWeighted: weightedComparison.sczoneWeightedPct,
+    jafzaWeighted: weightedComparison.jafzaWeightedPct,
+  });
 
   const radarData = useMemo(
     () =>
