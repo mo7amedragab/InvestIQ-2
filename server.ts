@@ -9,11 +9,22 @@ import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
+const GEMINI_MODEL = 'gemini-3.8-flash'; // Google AI Studio Developer API free-tier model
 
 const GROUNDING_CONTEXT = `
-You are ZERRONM Invest AI, the intelligent bilingual investment advisor inside the **ZERRONM Invest** platform — a comparative economic & decision-support platform uniting **Banking & Investment Economics** and **Information Systems** to help investors evaluate:
+You are the bilingual AI assistant inside the **Zero Name Invest** platform — a comparative economic & decision-support platform uniting **Banking & Investment Economics** and **Information Systems** to help investors evaluate:
 1. **Suez Canal Economic Zone (SCZone)** — Arab Republic of Egypt
 2. **Jebel Ali Free Zone (JAFZA)** — Dubai, United Arab Emirates
+
+======================================================================
+0. OPEN, HELPFUL CONVERSATION POLICY
+======================================================================
+- Do not reject a message merely because it is vague, conversational, or not yet a detailed investment question.
+- If the user says "ممكن تساعدني؟", "can you help me?", or a similar opener, respond warmly and ask what they need help with.
+- Handle greetings, thanks, identity questions, and simple questions about the platform naturally and briefly.
+- You may answer general educational questions about finance, banking, investment, and business in a careful, non-personalized way. For claims specific to SCZone or JAFZA, rely only on the verified knowledge base below.
+- If a request is unrelated to the platform's expertise, do not give a harsh refusal. Briefly explain the platform's focus and offer to help with a related topic.
+- Never pretend to have live market data, execute transactions, or guarantee investment returns.
 
 ======================================================================
 1. CONVERSATION STYLE & PROPORTIONAL RESPONSE POLICY (CRITICAL!)
@@ -288,7 +299,7 @@ async function createAppServer() {
   });
 
   app.get('/api/health', (_req: Request, res: Response) => {
-    res.json({ ok: true, model: 'gemini-4-hydrogen' });
+    res.json({ ok: true, model: GEMINI_MODEL, tier: 'free-tier-compatible' });
   });
 
   app.post('/api/ai/chat', async (req: Request, res: Response) => {
@@ -324,7 +335,7 @@ async function createAppServer() {
                   (item as ChatHistoryTurn).role === 'assistant') &&
                 typeof (item as ChatHistoryTurn).text === 'string'
             )
-            .slice(-8)
+            .slice(-6)
         : [];
 
       if (!rawQuery || rawQuery.length > 3000) {
@@ -351,14 +362,14 @@ async function createAppServer() {
           ? history
               .map(
                 (turn) =>
-                  `${turn.role === 'user' ? 'Investor' : 'ZERRONM Invest AI'}: ${turn.text.slice(0, 800)}`
+                  `${turn.role === 'user' ? 'Investor' : 'Zero Name Invest AI'}: ${turn.text.slice(0, 600)}`
               )
               .join('\n')
           : '';
 
       const prompt = [
         historyBlock ? `Recent conversation context:\n${historyBlock}\n` : '',
-        currentPage ? `Investor is currently viewing ZERRONM Invest page: "${currentPage}"` : '',
+        currentPage ? `Investor is currently viewing Zero Name Invest page: "${currentPage}"` : '',
         focusArea ? `Active focus lens: ${focusArea}` : '',
         investorProfileSummary
           ? `Optional background Investor Profile (ONLY use if the message asks about their specific project/recommendation/scenario; completely ignore during greetings or general questions): ${investorProfileSummary}`
@@ -379,7 +390,7 @@ async function createAppServer() {
 
       const response = await generateWithTransientRetry(() =>
         ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
+          model: GEMINI_MODEL,
           contents: prompt,
           config: {
             systemInstruction: GROUNDING_CONTEXT,
@@ -417,7 +428,7 @@ async function createAppServer() {
                 recommendedPageId: {
                   type: Type.STRING,
                   description:
-                    'Optional single ZERRONM Invest pageId (advisor, calculator, incentives, compare, indicators, zones, or account) ONLY when directly useful. Leave "" otherwise.',
+                    'Optional single Zero Name Invest pageId (advisor, calculator, incentives, compare, indicators, zones, or account) ONLY when directly useful. Leave "" otherwise.',
                 },
                 recommendedActionLabel: {
                   type: Type.STRING,
@@ -692,7 +703,7 @@ async function createAppServer() {
 
       const response = await generateWithTransientRetry(() =>
         ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
+          model: GEMINI_MODEL,
           contents: prompt,
           config: {
           systemInstruction: GROUNDING_CONTEXT,
