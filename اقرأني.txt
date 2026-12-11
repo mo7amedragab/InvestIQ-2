@@ -1,5 +1,5 @@
-التعديل ده بيخلي المساعد يعرف اسمك ويسلم عليك بيه.
+التعديل ده بيخلي المساعد ياخد اسمك من حساب جوجل اللي بتسجل بيه، من غير ما تكتبه في الإعدادات.
 
-1. فك الضغط جوه فولدر InvestIQ-2 واستبدل الملفين.
-2. من VS Code: Source Control ← اكتب ai knows my name ← Commit ← Sync Changes.
-3. استنى deploy دقيقتين.
+1. فك الضغط جوه فولدر InvestIQ-2 واستبدل الملف.
+2. من VS Code: Source Control ← اكتب ai knows login name ← Commit ← Sync Changes.
+3. هبعتلك بعدها لينك تلمس فيه Merge.
