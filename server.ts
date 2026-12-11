@@ -439,7 +439,13 @@ function parseGeminiJson<T>(rawText: string): T | null {
   }
 }
 
-async function createAppServer() {
+/**
+ * The API itself: /api/health, /api/ai/status, /api/ai/chat and /api/ai/recommend.
+ * No listen, no static hosting, no Vite. The local entry point below adds those,
+ * and api/[...route].ts hands this same app to Vercel's serverless runtime, so a
+ * request behaves identically on localhost and on the deployed URL.
+ */
+export function createApiApp() {
   const app = express();
   app.disable('x-powered-by');
   app.use((_req: Request, res: Response, next: express.NextFunction) => {
@@ -925,6 +931,11 @@ async function createAppServer() {
     }
   });
 
+  return app;
+}
+
+async function createAppServer() {
+  const app = createApiApp();
   const httpServer = http.createServer(app);
 
   if (process.env.NODE_ENV !== 'production') {
@@ -1000,7 +1011,15 @@ export class ErrorOverlay {}
       });
     }
 
-    const { createServer: createViteServer } = await import('vite');
+    // Loaded through a variable on purpose: the bundler that packages the
+    // serverless function must not follow this import and pull the whole Vite dev
+    // server into the deployed bundle. This branch never runs in production.
+    const vitePackage = 'vite';
+    const { createServer: createViteServer } = (await import(vitePackage)) as {
+      createServer: (options: Record<string, unknown>) => Promise<{
+        middlewares: express.RequestHandler;
+      }>;
+    };
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
@@ -1029,7 +1048,18 @@ export class ErrorOverlay {}
   });
 }
 
-createAppServer().catch((err) => {
-  console.error('Failed to start ZERRONM Invest server:', err);
-  process.exit(1);
-});
+// Start the standalone server only when this file is the entry point. On Vercel
+// the API is served by api/[...route].ts, which imports createApiApp() and never
+// opens a port; importing this file anywhere else must not start a listener.
+const startedAsScript = (() => {
+  const entry = process.argv[1];
+  if (!entry) return true;
+  return path.resolve(entry) === path.resolve(fileURLToPath(import.meta.url));
+})();
+
+if (!process.env.VERCEL && startedAsScript) {
+  createAppServer().catch((err) => {
+    console.error('Failed to start ZERRONM Invest server:', err);
+    process.exit(1);
+  });
+}
