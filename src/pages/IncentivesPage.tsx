@@ -406,45 +406,54 @@ export const IncentivesPage: React.FC<IncentivesPageProps> = ({ lang }) => {
                     <span aria-hidden="true">·</span>
                     <span>{t(UI_TEXT.categories[inc.category], lang)}</span>
                     <span aria-hidden="true">·</span>
-                    <span
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] font-semibold ${VERIFICATION_BADGE_STYLE[badge]}`}
-                    >
-                      <ShieldCheck className="w-3 h-3 shrink-0" />
-                      <span>{t(UI_TEXT.verificationBadges[badge], lang)}</span>
+                    <span className="text-[11px] text-slate-400">
+                      {lang === 'ar' ? 'جودة البيانات: ' : 'Data quality: '}
+                      {t(UI_TEXT.verificationBadges[badge], lang)}
                     </span>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
-                    {fitEval && (
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                    {fitEval ? (
                       <span
-                        className={`inline-flex items-center gap-1 ${
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border ${
                           fitEval.applicability === 'applicable'
-                            ? 'text-emerald-700'
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
                             : fitEval.applicability === 'conditional'
-                              ? 'text-amber-700'
-                              : 'text-slate-400'
+                              ? 'bg-amber-50 border-amber-200 text-amber-900'
+                              : 'bg-slate-50 border-slate-200 text-slate-600'
                         }`}
                       >
-                        <Compass className="w-3.5 h-3.5 shrink-0" />
+                        {fitEval.applicability === 'applicable' ? (
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        ) : fitEval.applicability === 'conditional' ? (
+                          <Info className="w-3.5 h-3.5 shrink-0" />
+                        ) : (
+                          <XCircle className="w-3.5 h-3.5 shrink-0" />
+                        )}
                         <span>
                           {fitEval.applicability === 'applicable'
                             ? lang === 'ar'
-                              ? 'منطبق على مشروعك'
-                              : 'Matches Your Profile'
+                              ? 'ينطبق على مشروعك'
+                              : 'Applies to your project'
                             : fitEval.applicability === 'conditional'
                               ? lang === 'ar'
-                                ? 'منطبق بشروط لمشروعك'
-                                : 'Conditional Fit'
+                                ? 'ينطبق بشروط'
+                                : 'Applies with conditions'
                               : lang === 'ar'
-                                ? 'غير منطبق لمشروعك'
-                                : 'Not Applicable'}
+                                ? 'لا ينطبق'
+                                : 'Does not apply'}
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border bg-slate-50 border-slate-200 text-slate-600">
+                        <Compass className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          {lang === 'ar'
+                            ? 'لسه مفيش مشروع مسجل للحكم'
+                            : 'No saved project to judge against'}
                         </span>
                       </span>
                     )}
-                    <span className={`inline-flex items-center gap-1.5 ${STATUS_STYLE[inc.status]}`}>
-                      <StatusIcon className="w-3.5 h-3.5 shrink-0" />
-                      <span>{t(UI_TEXT.statuses[inc.status], lang)}</span>
-                    </span>
                   </div>
                 </div>
 
@@ -519,12 +528,16 @@ export const IncentivesPage: React.FC<IncentivesPageProps> = ({ lang }) => {
                 {/* Legal Basis, Source + Link, Effective Dates & Last Verified Footer */}
                 <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500">
                   <div className="space-y-0.5">
-                    <p>
-                      <span className="font-semibold text-slate-700">
-                        {lang === 'ar' ? 'السند القانوني:' : 'Legal Basis:'}
-                      </span>{' '}
-                      {renderFieldOrUnavailable(inc.legalBasis)}
-                    </p>
+                    <details className="group">
+                      <summary className="cursor-pointer list-none font-semibold text-slate-700 hover:text-[#0B192C]">
+                        {lang === 'ar' ? 'السند القانوني والتفاصيل' : 'Legal basis & details'}
+                        <span className="ms-1 text-slate-400 group-open:hidden">+</span>
+                        <span className="ms-1 text-slate-400 hidden group-open:inline">−</span>
+                      </summary>
+                      <p className="mt-1 leading-relaxed text-slate-600">
+                        {renderFieldOrUnavailable(inc.legalBasis)}
+                      </p>
+                    </details>
                     <p>
                       <span className="font-semibold text-slate-700">
                         {t(UI_TEXT.common.sourceLabel, lang)}:

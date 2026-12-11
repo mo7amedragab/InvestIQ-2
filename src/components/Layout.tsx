@@ -64,8 +64,6 @@ const EXTRA_NAV_ITEMS: {
   adminOnly?: boolean;
 }[] = [
   { id: 'incentives', icon: Award },
-  { id: 'simulator', icon: FlaskConical },
-  { id: 'reports', icon: FileText },
   { id: 'zones', icon: MapPinned },
   { id: 'indicators', icon: Activity },
   { id: 'account', icon: UserCheck },
@@ -522,7 +520,7 @@ export const Layout: React.FC<LayoutProps> = ({
               className="w-full flex items-center justify-between px-3.5 py-1.5 text-[11px] font-semibold text-slate-400 hover:text-white transition-colors cursor-pointer"
             >
               <span>
-                {lang === 'ar' ? 'أدوات متقدمة وإضافية' : 'Advanced & Extra Tools'}
+                {lang === 'ar' ? 'صفحات وبيانات إضافية' : 'More pages & data'}
               </span>
               <span>{extraToolsExpanded ? '−' : '+'}</span>
             </button>

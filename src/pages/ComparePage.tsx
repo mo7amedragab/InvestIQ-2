@@ -392,14 +392,14 @@ export const ComparePage: React.FC<ComparePageProps> = ({
               <div>
                 <p className="text-slate-400">SCZone</p>
                 <p className="text-lg font-bold font-mono-num text-white">
-                  {weightedComparison.sczoneWeightedPct}
+                  {Math.round(weightedComparison.sczoneWeightedPct)}
                   <span className="text-[11px] font-normal text-slate-400">/100</span>
                 </p>
               </div>
               <div className="border-s border-slate-700 ps-3">
                 <p className="text-slate-400">JAFZA</p>
                 <p className="text-lg font-bold font-mono-num text-emerald-300">
-                  {weightedComparison.jafzaWeightedPct}
+                  {Math.round(weightedComparison.jafzaWeightedPct)}
                   <span className="text-[11px] font-normal text-slate-400">/100</span>
                 </p>
               </div>

@@ -1,3 +1,4 @@
+import { formatMoney } from '../utils/money';
 import React, { createContext, useCallback, useContext, useState, useEffect } from 'react';
 import { ELIGIBLE_ACTIVITIES_DATA } from '../data/researchData';
 import { DEFAULT_PRIORITIES } from '../engine/decisionEngine';
@@ -213,7 +214,7 @@ export const AIChatProvider: React.FC<{
       const investorProfileSummary = [
         profile.projectName.trim() ? `Project="${profile.projectName.trim()}"` : '',
         `Activity="${activityObj?.label.en ?? profile.activityId}"`,
-        `CAPEX=$${profile.capexUsd.toLocaleString('en-US')} (${profile.currency ?? 'USD'})`,
+        `CAPEX=${formatMoney(profile.capexUsd, profile.currency, 'en')}`,
         `Scale=${profile.projectScale ?? 'large'}`,
         `Jobs=${profile.expectedJobs}`,
         `Markets=[${profile.targetMarkets.join(', ')}]`,

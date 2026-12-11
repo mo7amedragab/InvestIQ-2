@@ -43,6 +43,9 @@ import {
   YAxis,
 } from 'recharts';
 import { DecisionReportView } from '../components/DecisionReportView';
+import { ResultGateCard } from '../components/ResultGateCard';
+import { evaluateCapitalGate } from '../data/capitalRequirements';
+import { currencyUnit, formatMoney, fromUsd, toUsd } from '../utils/money';
 import {
   AnimatedIconBadge,
   AnimatedNumber,
@@ -285,6 +288,28 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
     }
   });
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1);
+  // The platform only scores a project the investor actually described.
+  const [answers, setAnswers] = useState<{ sector: boolean; budget: boolean }>(() => {
+    try {
+      const raw = window.localStorage.getItem('zerronm_wizard_answers_v1');
+      const parsed = raw ? (JSON.parse(raw) as { sector?: boolean; budget?: boolean }) : null;
+      return { sector: Boolean(parsed?.sector), budget: Boolean(parsed?.budget) };
+    } catch {
+      return { sector: false, budget: false };
+    }
+  });
+  const markAnswer = (key: 'sector' | 'budget') =>
+    setAnswers((prev) => {
+      if (prev[key]) return prev;
+      const next = { ...prev, [key]: true };
+      try {
+        window.localStorage.setItem('zerronm_wizard_answers_v1', JSON.stringify(next));
+      } catch {
+        /* storage blocked: keep the in-memory answer */
+      }
+      return next;
+    });
+  const hasAnswers = answers.sector && answers.budget;
   const [simpleFocus, setSimpleFocus] = useState<'cost' | 'speed' | 'egypt_market' | 'balanced'>('balanced');
 
   const toggleGuidedMode = (next: boolean) => {
@@ -329,16 +354,20 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [indicativeEgpRate, setIndicativeEgpRate] = useState<string>('50');
-  const [capexDraft, setCapexDraft] = useState<string>(String(input.capexUsd));
-  const [whatIfCapexDraft, setWhatIfCapexDraft] = useState<string>(String(input.capexUsd * 2));
+  const [capexDraft, setCapexDraft] = useState<string>(
+    String(Math.round(fromUsd(input.capexUsd, input.currency)))
+  );
+  const [whatIfCapexDraft, setWhatIfCapexDraft] = useState<string>(
+    String(Math.round(fromUsd(input.capexUsd * 2, input.currency)))
+  );
 
   useEffect(() => {
-    setCapexDraft(String(input.capexUsd));
-  }, [input.capexUsd]);
+    setCapexDraft(String(Math.round(fromUsd(input.capexUsd, input.currency))));
+  }, [input.capexUsd, input.currency]);
 
   useEffect(() => {
-    setWhatIfCapexDraft(String(whatIfInput.capexUsd));
-  }, [whatIfInput.capexUsd]);
+    setWhatIfCapexDraft(String(Math.round(fromUsd(whatIfInput.capexUsd, whatIfInput.currency))));
+  }, [whatIfInput.capexUsd, whatIfInput.currency]);
 
   const [aiLoading, setAiLoading] = useState(false);
   const [aiMemo, setAiMemo] = useState<AiAdvisoryMemo | null>(null);
@@ -364,6 +393,32 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
     () => analyzeProjectFit(input, { incentives, scoringConfig, sources }),
     [input, incentives, scoringConfig, sources]
   );
+  const capitalGate = useMemo(() => evaluateCapitalGate(input, lang), [input, lang]);
+  const gateCard =
+    !hasAnswers ? (
+      <ResultGateCard
+        lang={lang}
+        variant="empty"
+        onUseSaved={
+          input.capexUsd > 0 && input.projectName.trim().length > 0
+            ? () => {
+                markAnswer('sector');
+                markAnswer('budget');
+              }
+            : undefined
+        }
+      />
+    ) : !capitalGate.ok ? (
+      <ResultGateCard
+        lang={lang}
+        variant="capital"
+        gate={capitalGate}
+        activityId={input.activityId}
+        currency={input.currency}
+        onStart={() => setWizardStep(2)}
+      />
+    ) : null;
+
   const simComparison = useMemo(
     () => compareDecisionScenarios(baselineInput, whatIfInput, { incentives, scoringConfig, sources }),
     [baselineInput, whatIfInput, incentives, scoringConfig, sources]
@@ -772,8 +827,8 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
             : 'Dual-Hub Fit (SCZone & JAFZA)';
     const prompt =
       lang === 'ar'
-        ? `لدي مشروع «${input.projectName || t(result.activityProfile.label, lang)}» في نشاط ${t(result.activityProfile.label, lang)} باستثمار مبدئي $${input.capexUsd.toLocaleString('en-US')} و${input.expectedJobs} فرصة عمل، وأظهر التقييم ${zoneLabel} (SCZone: ${result.sczoneTotalScore}/100 مقابل JAFZA: ${result.jafzaTotalScore}/100). ما أهم الشروط الضريبية والجمركية التي يجب التحقق منها قبل التأسيس؟`
-        : `I am evaluating "${input.projectName || t(result.activityProfile.label, lang)}" in ${t(result.activityProfile.label, lang)} with $${input.capexUsd.toLocaleString('en-US')} CAPEX and ${input.expectedJobs} jobs. The ZERRONM Invest Engine scored SCZone ${result.sczoneTotalScore}/100 vs JAFZA ${result.jafzaTotalScore}/100 (${zoneLabel}). Which statutory tax, customs, and compliance conditions should I verify next?`;
+        ? `لدي مشروع «${input.projectName || t(result.activityProfile.label, lang)}» في نشاط ${t(result.activityProfile.label, lang)} باستثمار مبدئي ${formatMoney(input.capexUsd, input.currency, 'ar')}${input.expectedJobs > 0 ? ` و${input.expectedJobs} فرصة عمل` : ''}، وأظهر التقييم ${zoneLabel} (SCZone: ${result.sczoneTotalScore}/100 مقابل JAFZA: ${result.jafzaTotalScore}/100). ما أهم الشروط الضريبية والجمركية التي يجب التحقق منها قبل التأسيس؟`
+        : `I am evaluating "${input.projectName || t(result.activityProfile.label, lang)}" in ${t(result.activityProfile.label, lang)} with ${formatMoney(input.capexUsd, input.currency, 'en')} CAPEX${input.expectedJobs > 0 ? ` and ${input.expectedJobs} jobs` : ''}. The ZERRONM Invest Engine scored SCZone ${result.sczoneTotalScore}/100 vs JAFZA ${result.jafzaTotalScore}/100 (${zoneLabel}). Which statutory tax, customs, and compliance conditions should I verify next?`;
     onOpenInAssistant(prompt);
   };
 
@@ -807,12 +862,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
       ? Number(indicativeEgpRate)
       : 50;
 
-  const eqBudgetText =
-    input.currency === 'EGP'
-      ? `≈ ${(input.capexUsd * parsedEgpFx).toLocaleString('en-US', { maximumFractionDigits: 0 })} EGP`
-      : input.currency === 'AED'
-        ? `≈ ${(input.capexUsd * 3.6725).toLocaleString('en-US', { maximumFractionDigits: 0 })} AED`
-        : `$${input.capexUsd.toLocaleString('en-US')} USD`;
+  const eqBudgetText = formatMoney(input.capexUsd, input.currency, lang);
 
   const resolvedCalculatorSeed = useMemo<CalculatorSeedConfig>(() => {
     const base = result.calculatorSeed;
@@ -1051,17 +1101,19 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
 
       {/* VIEW MODE 3: 11-SECTION DECISION REPORT */}
       {viewMode === 'report' && (
-        <DecisionReportView
-          lang={lang}
-          input={input}
-          result={result}
-          onNavigate={onNavigate}
-          onOpenInCalculator={(seed) =>
-            onOpenInCalculator(
-              seed === result.calculatorSeed ? resolvedCalculatorSeed : seed
-            )
-          }
-        />
+        gateCard ?? (
+          <DecisionReportView
+            lang={lang}
+            input={input}
+            result={result}
+            onNavigate={onNavigate}
+            onOpenInCalculator={(seed) =>
+              onOpenInCalculator(
+                seed === result.calculatorSeed ? resolvedCalculatorSeed : seed
+              )
+            }
+          />
+        )
       )}
 
       {/* VIEW MODE 2: WHAT-IF DECISION SIMULATOR */}
@@ -1296,12 +1348,15 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                       type="number"
                       min={1}
                       max={50000}
-                      value={whatIfInput.expectedJobs}
+                      value={whatIfInput.expectedJobs > 0 ? whatIfInput.expectedJobs : ''}
+                      placeholder={lang === 'ar' ? 'غير محددة' : 'Not specified'}
                       onChange={(e) => {
-                        const val = Math.round(Number(e.target.value));
+                        const raw = e.target.value;
+                        const val = Math.round(Number(raw));
                         setWhatIfInput((prev) => ({
                           ...prev,
-                          expectedJobs: Number.isFinite(val) ? Math.max(1, val) : 1,
+                          expectedJobs:
+                            raw.trim().length === 0 || !Number.isFinite(val) || val < 0 ? 0 : val,
                         }));
                       }}
                       className="w-full min-h-[42px] px-3 py-2 text-xs font-mono-num border border-slate-200 rounded-xl bg-slate-50"
@@ -1609,12 +1664,13 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                         <button
                           key={act.id}
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
                             setInput((prev) => ({
                               ...prev,
                               activityId: act.id,
-                            }))
-                          }
+                            }));
+                            markAnswer('sector');
+                          }}
                           className={`p-3.5 rounded-xl border text-start transition-colors cursor-pointer ${
                             active
                               ? 'bg-[#0B192C] text-white border-[#0B192C]'
@@ -1624,8 +1680,16 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                           <p className="text-xs sm:text-sm font-bold leading-snug">
                             {t(act.label, lang)}
                           </p>
-                          <p className={`text-[11px] mt-1 leading-relaxed ${active ? 'text-slate-300' : 'text-slate-500'}`}>
-                            {t(act.eligibilitySummary, lang).slice(0, 95)}...
+                          <p
+                            className={`text-[11px] mt-1 leading-relaxed ${active ? 'text-slate-300' : 'text-slate-500'}`}
+                            style={{
+                              display: '-webkit-box',
+                              WebkitLineClamp: 3,
+                              WebkitBoxOrient: 'vertical',
+                              overflow: 'hidden',
+                            }}
+                          >
+                            {t(act.eligibilitySummary, lang)}
                           </p>
                         </button>
                       );
@@ -1711,14 +1775,14 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                         <button
                           key={tier.id}
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
                             setInput((prev) => ({
                               ...prev,
                               capexUsd: tier.capex,
                               projectScale: tier.scale,
-                              expectedJobs: tier.jobs,
-                            }))
-                          }
+                            }));
+                            markAnswer('budget');
+                          }}
                           className={`p-3 rounded-xl border text-xs font-bold text-start transition-colors cursor-pointer ${
                             active
                               ? 'bg-[#0B192C] text-amber-300 border-[#0B192C]'
@@ -1734,20 +1798,26 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                   <div className="grid grid-cols-2 gap-3 pt-2">
                     <div>
                       <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        {lang === 'ar' ? 'أو اكتب المبلغ بالدولار:' : 'Or enter exact USD:'}
+                        {lang === 'ar'
+                          ? `أو اكتب المبلغ (${currencyUnit(input.currency, lang)}):`
+                          : `Or enter the exact amount (${currencyUnit(input.currency, lang)}):`}
                       </label>
                       <input
                         type="number"
                         inputMode="numeric"
-                        min={10000}
-                        step={50000}
+                        min={1}
+                        step={1000}
                         value={capexDraft}
                         onChange={(e) => {
                           const raw = e.target.value;
                           setCapexDraft(raw);
                           const val = Number(raw);
-                          if (raw.trim().length > 0 && Number.isFinite(val) && val >= 10000) {
-                            setInput((prev) => ({ ...prev, capexUsd: val }));
+                          if (raw.trim().length > 0 && Number.isFinite(val) && val > 0) {
+                            setInput((prev) => ({
+                              ...prev,
+                              capexUsd: toUsd(val, prev.currency),
+                            }));
+                            markAnswer('budget');
                           }
                         }}
                         className="w-full min-h-[42px] px-3 py-2 text-xs font-mono-num border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
@@ -1963,7 +2033,10 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
           </section>
 
           {/* Right: Live Plain-Language Recommendation Result */}
-          <section className="lg:col-span-5 bg-[#0B192C] text-white border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5">
+          {gateCard && <div className="lg:col-span-5">{gateCard}</div>}
+          <section
+            className={`lg:col-span-5 bg-[#0B192C] text-white border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5 ${gateCard ? 'hidden' : ''}`}
+          >
             <div className="space-y-1.5 border-b border-white/10 pb-4">
               <p className="text-xs font-bold text-amber-300">
                 {lang === 'ar' ? 'النتيجة الفورية لمشروعك' : 'Your Live Recommendation'}
@@ -2336,30 +2409,33 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
 
                   <div>
                     <label className="block text-xs font-semibold text-slate-600 mb-1">
-                      {lang === 'ar' ? 'رأس المال (USD)' : 'CAPEX (USD)'}
+                      {lang === 'ar'
+                        ? `رأس المال (${currencyUnit(input.currency, lang)})`
+                        : `CAPEX (${currencyUnit(input.currency, lang)})`}
                     </label>
                     <input
                       type="number"
                       inputMode="numeric"
-                      min={10000}
-                      step={100000}
+                      min={1}
+                      step={1000}
                       value={capexDraft}
                       onChange={(e) => {
                         const raw = e.target.value;
                         setCapexDraft(raw);
                         const val = Number(raw);
-                        if (raw.trim().length > 0 && Number.isFinite(val) && val >= 10000) {
+                        if (raw.trim().length > 0 && Number.isFinite(val) && val > 0) {
                           setInput((prev) => ({
                             ...prev,
-                            capexUsd: val,
+                            capexUsd: toUsd(val, prev.currency),
                           }));
+                          markAnswer('budget');
                         }
                       }}
                       onBlur={() => {
                         const val = Number(capexDraft);
-                        const normalized = Number.isFinite(val) && val >= 10000 ? val : 10000;
+                        const normalized = Number.isFinite(val) && val > 0 ? val : 0;
                         setCapexDraft(String(normalized));
-                        setInput((prev) => ({ ...prev, capexUsd: normalized }));
+                        setInput((prev) => ({ ...prev, capexUsd: toUsd(normalized, prev.currency) }));
                       }}
                       className="w-full min-h-[44px] px-3 py-2 text-xs font-mono-num border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
                     />
@@ -2374,12 +2450,15 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                       inputMode="numeric"
                       min={1}
                       max={50000}
-                      value={input.expectedJobs}
+                      value={input.expectedJobs > 0 ? input.expectedJobs : ''}
+                      placeholder={lang === 'ar' ? 'غير محددة' : 'Not specified'}
                       onChange={(e) => {
-                        const val = Math.round(Number(e.target.value));
+                        const raw = e.target.value;
+                        const val = Math.round(Number(raw));
                         setInput((prev) => ({
                           ...prev,
-                          expectedJobs: Number.isFinite(val) ? Math.max(1, val) : 1,
+                          expectedJobs:
+                            raw.trim().length === 0 || !Number.isFinite(val) || val < 0 ? 0 : val,
                         }));
                       }}
                       className="w-full min-h-[44px] px-3 py-2 text-xs font-mono-num border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
@@ -2678,7 +2757,8 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
             </section>
 
             {/* Right: Analytical Recommendation & Priority Matrix Output */}
-            <div className="lg:col-span-7 space-y-6">
+            {gateCard && <div className="lg:col-span-7">{gateCard}</div>}
+            <div className={`lg:col-span-7 space-y-6 ${gateCard ? 'hidden' : ''}`}>
               {result.isInconclusive && result.inconclusiveReason && (
                 <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-3 text-xs sm:text-sm text-amber-950">
                   <ShieldAlert className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
