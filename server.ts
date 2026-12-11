@@ -19,10 +19,12 @@ const GEMINI_MODEL = process.env.GEMINI_MODEL?.trim() || 'gemini-3.8-flash';
 const MODEL_CANDIDATES: string[] = Array.from(
   new Set(
     [
-      GEMINI_MODEL,
+      // Fastest first: latency is the whole problem on this route.
+      process.env.GEMINI_MODEL?.trim(),
+      'gemini-3.5-flash-lite',
+      'gemini-3.1-flash-lite',
       'gemini-3.8-flash',
       'gemini-3.6-flash',
-      'gemini-3.5-flash-lite',
       'gemini-4-hydrogen',
     ].filter((id): id is string => Boolean(id && id.trim()))
   )
@@ -30,8 +32,8 @@ const MODEL_CANDIDATES: string[] = Array.from(
 // Hard ceiling for one hosted answer. Past this the request is abandoned and the
 // app answers from the verified knowledge base instead of leaving the user waiting.
 const GEMINI_TIMEOUT_MS = Math.min(
-  60000,
-  Math.max(5000, Number(process.env.GEMINI_TIMEOUT_MS) || 25000)
+  120000,
+  Math.max(5000, Number(process.env.GEMINI_TIMEOUT_MS) || 60000)
 );
 
 const GROUNDING_CONTEXT = `
@@ -241,9 +243,7 @@ function withHardTimeout<T>(promise: Promise<T>, ms: number, label: string): Pro
   });
 }
 
-async function generateWithTransientRetry(
-  fn: () => Promise<Awaited<ReturnType<GoogleGenAI['models']['generateContent']>>>
-) {
+async function generateWithTransientRetry<T>(fn: () => Promise<T>): Promise<T> {
   let lastError: unknown;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -261,21 +261,124 @@ async function generateWithTransientRetry(
   throw lastError;
 }
 
+interface RestGenerateParams {
+  model: string;
+  contents: string;
+  config: {
+    systemInstruction?: string;
+    responseMimeType?: string;
+    responseSchema?: unknown;
+    thinkingConfig?: { thinkingLevel?: string; thinkingBudget?: number };
+    maxOutputTokens?: number;
+  };
+}
+
+/**
+ * Direct REST call to the Generative Language API. The official SDK was hanging
+ * until our own ceiling with no HTTP error, so this replaces it: one plain fetch,
+ * an explicit abort, and the real status and body logged when it fails.
+ */
+async function generateContentRest(
+  apiKey: string,
+  params: RestGenerateParams
+): Promise<{ text: string }> {
+  const { model, contents, config } = params;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    model
+  )}:generateContent`;
+
+  const body: Record<string, unknown> = {
+    contents: [{ role: 'user', parts: [{ text: contents }] }],
+    generationConfig: {
+      ...(config.responseMimeType ? { responseMimeType: config.responseMimeType } : {}),
+      ...(config.responseSchema ? { responseSchema: config.responseSchema } : {}),
+      ...(config.thinkingConfig ? { thinkingConfig: config.thinkingConfig } : {}),
+      ...(config.maxOutputTokens ? { maxOutputTokens: config.maxOutputTokens } : {}),
+    },
+  };
+  if (config.systemInstruction) {
+    body.systemInstruction = { parts: [{ text: config.systemInstruction }] };
+  }
+
+  const serialized = JSON.stringify(body);
+  console.log(
+    `[ai] request ${model}: system ${config.systemInstruction?.length ?? 0} chars, user ${contents.length} chars, body ${serialized.length} bytes, ceiling ${GEMINI_TIMEOUT_MS}ms`
+  );
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
+  const startedAt = Date.now();
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+      body: serialized,
+      signal: controller.signal,
+    });
+    const raw = await res.text();
+    if (!res.ok) {
+      const compact = raw.replace(/\s+/g, ' ').trim();
+      console.error(
+        `[ai] REST ${res.status} ${res.statusText} from ${model} after ${Date.now() - startedAt}ms: ${compact.slice(0, 900)}`
+      );
+      throw new Error(`Gemini REST ${res.status} from ${model}: ${raw.slice(0, 300)}`);
+    }
+    let parsedResponse: {
+      candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[];
+      promptFeedback?: unknown;
+    };
+    try {
+      parsedResponse = JSON.parse(raw);
+    } catch {
+      console.error(`[ai] REST returned non-JSON from ${model}: ${raw.replace(/\s+/g, ' ').slice(0, 500)}`);
+      throw new Error(`Gemini REST non-JSON response from ${model}`);
+    }
+    const parts = parsedResponse.candidates?.[0]?.content?.parts ?? [];
+    const text = parts.map((part) => part.text ?? '').join('').trim();
+    if (!text) {
+      console.error(
+        `[ai] REST empty text from ${model} after ${Date.now() - startedAt}ms: ${raw.replace(/\s+/g, ' ').slice(0, 600)}`
+      );
+    } else {
+      console.log(
+        `[ai] REST ok ${model} in ${Date.now() - startedAt}ms (${text.length} chars)`
+      );
+    }
+    return { text };
+  } catch (error: unknown) {
+    if (error instanceof Error && error.name === 'AbortError') {
+      console.error(`[ai] REST timeout after ${GEMINI_TIMEOUT_MS}ms on ${model}`);
+      throw new Error(`Gemini REST timed out after ${GEMINI_TIMEOUT_MS}ms on ${model}`);
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Calls the model, falling through the candidate list when a model id is rejected. */
 async function generateAcrossModels<T>(
   call: (model: string) => Promise<T>
 ): Promise<{ result: T; model: string }> {
   let lastError: unknown;
+  // Overall budget across the whole chain, so five slow models cannot add up to
+  // minutes of waiting. The client aborts at 70s.
+  const deadline = Date.now() + 65000;
   for (const model of MODEL_CANDIDATES) {
+    if (Date.now() > deadline) {
+      console.error('[ai] chain budget exhausted before trying', model);
+      break;
+    }
     try {
       const result = await call(model);
       return { result, model };
     } catch (error: unknown) {
       lastError = error;
       const msg = error instanceof Error ? error.message : String(error);
-      const modelMissing = /404|NOT_FOUND|not found|unsupported|not supported|does not support|INVALID_ARGUMENT.*model/i.test(
-        msg
-      );
+      const modelMissing =
+        /404|NOT_FOUND|not found|unsupported|not supported|does not support|INVALID_ARGUMENT|500|502|503|504|DEADLINE_EXCEEDED|RESOURCE_EXHAUSTED|UNAVAILABLE|deadline/i.test(
+          msg
+        );
       console.error(`[ai] model ${model} failed:`, msg.slice(0, 400));
       if (!modelMissing) throw error;
     }
@@ -418,16 +521,6 @@ async function createAppServer() {
         });
       }
 
-      const ai = new GoogleGenAI({
-        apiKey,
-        httpOptions: {
-          headers: {
-            'User-Agent': 'aistudio-build',
-          },
-          timeout: GEMINI_TIMEOUT_MS,
-        },
-      });
-
       const historyBlock =
         history.length > 0
           ? history
@@ -462,7 +555,7 @@ async function createAppServer() {
       const { result: response, model: usedModel } = await generateAcrossModels((model) =>
         withHardTimeout(
         generateWithTransientRetry(() =>
-        ai.models.generateContent({
+        generateContentRest(apiKey, {
           model,
           contents: prompt,
           config: {
@@ -471,94 +564,23 @@ async function createAppServer() {
               ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
               : {}),
             responseMimeType: 'application/json',
+            maxOutputTokens: 900,
+            ...(model.startsWith('gemini-4')
+              ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+              : { thinkingConfig: { thinkingBudget: 0 } }),
             responseSchema: {
               type: Type.OBJECT,
               properties: {
                 replyStyle: {
                   type: Type.STRING,
-                  enum: ['conversational', 'focused', 'comprehensive'],
+                  enum: ['conversational', 'focused'],
                   description:
-                    'conversational for greetings/small talk; focused for quick factual/platform questions; comprehensive ONLY for multi-factor analysis, comparisons, or project feasibility requests.',
-                },
-                headline: {
-                  type: Type.STRING,
-                  description:
-                    'Optional 4–10 word executive title ONLY for comprehensive (or complex) briefs. Leave empty string "" for conversational and simple focused replies.',
-                },
-                summary: {
-                  type: Type.STRING,
-                  description:
-                    'Optional 1–2 sentence bottom-line summary ONLY when helpful in comprehensive replies. Leave empty string "" for conversational and simple focused replies.',
+                    'conversational for greetings and small talk; focused for everything else.',
                 },
                 answer: {
                   type: Type.STRING,
                   description:
-                    'Primary reply text strictly proportional to the message: 1–2 short warm sentences for conversational; 2–5 crisp sentences for focused; structured breakdown (~130–260 words) for comprehensive.',
-                },
-                investorGuidance: {
-                  type: Type.STRING,
-                  description:
-                    'Optional 1–2 sentence practical next step ONLY for analytical/comprehensive replies. Leave empty string "" for conversational or simple replies.',
-                },
-                recommendedPageId: {
-                  type: Type.STRING,
-                  description:
-                    'Optional single ZERRONM Invest pageId (advisor, calculator, incentives, compare, indicators, zones, or account) ONLY when directly useful. Leave "" otherwise.',
-                },
-                recommendedActionLabel: {
-                  type: Type.STRING,
-                  description:
-                    'Short 2–5 word CTA label matching recommendedPageId. Leave "" if no recommendedPageId.',
-                },
-                keyHighlights: {
-                  type: Type.ARRAY,
-                  items: { type: Type.STRING },
-                  description:
-                    'Optional 2–3 key takeaways ONLY for comprehensive replies. Leave empty [] for conversational and focused replies.',
-                },
-                followUps: {
-                  type: Type.ARRAY,
-                  items: { type: Type.STRING },
-                  description:
-                    'Optional 2–3 follow-up suggestions ONLY for comprehensive analytical replies. Leave empty [] for conversational/greeting messages.',
-                },
-                sources: {
-                  type: Type.ARRAY,
-                  items: { type: Type.STRING },
-                  description:
-                    'Optional 1–5 verified sources when citing specific laws or numbers. Leave empty [] for greetings/casual/meta chat.',
-                },
-                dataGapDisclosure: {
-                  type: Type.STRING,
-                  description:
-                    'Optional missing-data notice ONLY when the user asks for unpublished metrics (e.g. fixed per-sqm tariffs, SCZone cash FDI inflows, Art. 38 bis A grants, JAFZA standalone annual series). Return "" otherwise.',
-                },
-                factSplit: {
-                  type: Type.OBJECT,
-                  description:
-                    'ONLY populate for replyStyle="comprehensive" responses to clearly separate verified official facts, analytical interpretations, user-dependent estimates, and missing/unavailable data. Leave empty arrays for conversational and focused replies.',
-                  properties: {
-                    verifiedFacts: {
-                      type: Type.ARRAY,
-                      items: { type: Type.STRING },
-                      description: '1–3 verified statutory facts or published official stats.',
-                    },
-                    analyticalInterpretations: {
-                      type: Type.ARRAY,
-                      items: { type: Type.STRING },
-                      description: '1–2 strategic interpretations derived from those facts.',
-                    },
-                    estimates: {
-                      type: Type.ARRAY,
-                      items: { type: Type.STRING },
-                      description: '0–2 conditional projections or model-dependent estimates.',
-                    },
-                    missingData: {
-                      type: Type.ARRAY,
-                      items: { type: Type.STRING },
-                      description: '0–2 unpublished/missing official items if relevant.',
-                    },
-                  },
+                    'The answer itself: 1-2 sentences for conversational, at most 180 words for focused. Plain Arabic, no markdown.',
                 },
               },
               required: ['replyStyle', 'answer'],
@@ -748,16 +770,6 @@ async function createAppServer() {
         });
       }
 
-      const ai = new GoogleGenAI({
-        apiKey,
-        httpOptions: {
-          headers: {
-            'User-Agent': 'aistudio-build',
-          },
-          timeout: GEMINI_TIMEOUT_MS,
-        },
-      });
-
       const safeSummary = JSON.stringify({
         projectName: String(projectInput.projectName || '').slice(0, 140),
         activityId: String(projectInput.activityId || ''),
@@ -800,7 +812,7 @@ async function createAppServer() {
 
       const response = await withHardTimeout(
         generateWithTransientRetry(() =>
-        ai.models.generateContent({
+        generateContentRest(apiKey, {
           model: GEMINI_MODEL,
           contents: prompt,
           config: {
