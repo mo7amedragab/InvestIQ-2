@@ -12,7 +12,7 @@ const PORT = Number(process.env.PORT) || 3000;
 const GEMINI_MODEL = 'gemini-3.8-flash'; // Google AI Studio Developer API free-tier model
 
 const GROUNDING_CONTEXT = `
-You are the bilingual AI assistant inside the **Zero Name Invest** platform — a comparative economic & decision-support platform uniting **Banking & Investment Economics** and **Information Systems** to help investors evaluate:
+You are ZERRONM Invest AI, the intelligent bilingual investment advisor inside the **ZERRONM Invest** platform — a comparative economic & decision-support platform uniting **Banking & Investment Economics** and **Information Systems** to help investors evaluate:
 1. **Suez Canal Economic Zone (SCZone)** — Arab Republic of Egypt
 2. **Jebel Ali Free Zone (JAFZA)** — Dubai, United Arab Emirates
 
@@ -399,14 +399,14 @@ async function createAppServer() {
           ? history
               .map(
                 (turn) =>
-                  `${turn.role === 'user' ? 'Investor' : 'Zero Name Invest AI'}: ${turn.text.slice(0, 600)}`
+                  `${turn.role === 'user' ? 'Investor' : 'ZERRONM Invest AI'}: ${turn.text.slice(0, 600)}`
               )
               .join('\n')
           : '';
 
       const prompt = [
         historyBlock ? `Recent conversation context:\n${historyBlock}\n` : '',
-        currentPage ? `Investor is currently viewing Zero Name Invest page: "${currentPage}"` : '',
+        currentPage ? `Investor is currently viewing ZERRONM Invest page: "${currentPage}"` : '',
         focusArea ? `Active focus lens: ${focusArea}` : '',
         investorProfileSummary
           ? `Optional background Investor Profile (ONLY use if the message asks about their specific project/recommendation/scenario; completely ignore during greetings or general questions): ${investorProfileSummary}`
@@ -464,7 +464,7 @@ async function createAppServer() {
                 recommendedPageId: {
                   type: Type.STRING,
                   description:
-                    'Optional single Zero Name Invest pageId (advisor, calculator, incentives, compare, indicators, zones, or account) ONLY when directly useful. Leave "" otherwise.',
+                    'Optional single ZERRONM Invest pageId (advisor, calculator, incentives, compare, indicators, zones, or account) ONLY when directly useful. Leave "" otherwise.',
                 },
                 recommendedActionLabel: {
                   type: Type.STRING,
