@@ -504,6 +504,8 @@ export function createApiApp() {
         typeof req.body?.investorProfileSummary === 'string'
           ? req.body.investorProfileSummary.trim().slice(0, 600)
           : '';
+      const userName =
+        typeof req.body?.userName === 'string' ? req.body.userName.trim().slice(0, 40) : '';
       const history: ChatHistoryTurn[] = Array.isArray(req.body?.history)
         ? req.body.history
             .filter(
@@ -553,6 +555,9 @@ export function createApiApp() {
 - If the message is a greeting, small talk, thank-you, or casual phrase (e.g. "عامل ايه", "ازيك", "سلام عليكم", "شكرا", "hi"), use replyStyle="conversational", write ONLY 1–2 warm short sentences in "answer", and set ALL other fields (headline, summary, investorGuidance, dataGapDisclosure, recommendedPageId, recommendedActionLabel) to "" and arrays (keyHighlights, followUps, sources) to [].
 - If it is a short direct question, use replyStyle="focused", answer crisply in 2–5 sentences or a brief bullet list without bloating or adding unnecessary panels.
 - Only use replyStyle="comprehensive" with full structured sections when the user asks a substantive comparative, strategic, legal, or project-analysis question.`,
+        userName
+          ? `The signed-in user's first name is "${userName}". Address them by it warmly and naturally, especially in greetings (e.g. "أهلاً يا ${userName}"). Never invent a different name.`
+          : '',
         `User message: ${rawQuery}`,
       ]
         .filter(Boolean)
