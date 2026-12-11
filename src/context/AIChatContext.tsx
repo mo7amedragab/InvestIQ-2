@@ -45,7 +45,7 @@ export const AI_FOCUS_MODES: {
     id: 'general',
     label: { ar: 'استشارة شاملة', en: 'Full Advisory' },
     lensInstruction:
-      'Comprehensive comparative executive guidance covering strategy, legality, costs, markets, and operations across SCZone and JAFZA',
+      'Natural general-purpose chat. Answer only the exact question asked; do not assume a comparison, project analysis, customs/tax transaction, or incentive request. Ask one short clarifying question when the request is vague.',
   },
   {
     id: 'tax_customs',
