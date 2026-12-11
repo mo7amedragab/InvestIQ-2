@@ -540,12 +540,12 @@ async function createAppServer() {
         if (partialAnswer !== null && partialAnswer.length > streamedAnswer.length) {
           const delta = partialAnswer.slice(streamedAnswer.length);
           streamedAnswer = partialAnswer;
-          res.write(\`\${JSON.stringify({ type: 'delta', text: delta })}\n\`);
+          res.write(`${JSON.stringify({ type: 'delta', text: delta })}\n`);
         }
       }
       rawText = rawText.trim();
       if (!rawText) {
-        res.write(\`\${JSON.stringify({ type: 'error', message: lang === 'ar' ? 'لم يتم استلام رد نصي من نموذج الذكاء الاصطناعي.' : 'No text response returned by Gemini.' })}\n\`);
+        res.write(`${JSON.stringify({ type: 'error', message: lang === 'ar' ? 'لم يتم استلام رد نصي من نموذج الذكاء الاصطناعي.' : 'No text response returned by Gemini.' })}\n`);
         return res.end();
       }
 
@@ -570,7 +570,7 @@ async function createAppServer() {
       }>(rawText);
 
       if (!parsed) {
-        res.write(\`\${JSON.stringify({ type: 'error', message: lang === 'ar' ? 'تعذر قراءة استجابة الذكاء الاصطناعي بشكل منظم. يرجى إعادة المحاولة.' : 'Received an unparseable structured response from AI. Please retry.' })}\n\`);
+        res.write(`${JSON.stringify({ type: 'error', message: lang === 'ar' ? 'تعذر قراءة استجابة الذكاء الاصطناعي بشكل منظم. يرجى إعادة المحاولة.' : 'Received an unparseable structured response from AI. Please retry.' })}\n`);
         return res.end();
       }
 
@@ -638,7 +638,7 @@ async function createAppServer() {
           }
         : undefined;
 
-      res.write(\`\${JSON.stringify({
+      res.write(`${JSON.stringify({
         type: 'done',
         data: { replyStyle, headline, summary, answer, investorGuidance, dataGapDisclosure, recommendedAction, keyHighlights, followUps, sources, factSplit },
       })}\n\`);
@@ -647,7 +647,7 @@ async function createAppServer() {
       const formatted = formatGeminiError(error, lang);
       console.error('Gemini API /api/ai/chat error:', formatted.raw);
       if (res.headersSent) {
-        res.write(\`\${JSON.stringify({ type: 'error', message: formatted.message })}\n\`);
+        res.write(`${JSON.stringify({ type: 'error', message: formatted.message })}\n`);
         return res.end();
       }
       return res.status(formatted.status).json({ error: 'GEMINI_UPSTREAM_ERROR', message: formatted.message });
