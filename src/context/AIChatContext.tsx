@@ -163,7 +163,7 @@ export const AIChatProvider: React.FC<{
 
       const historySnapshot = messages
         .filter((m) => !m.isError && m.id !== 'welcome')
-        .slice(-8)
+        .slice(-6)
         .map((m) => ({
           role: m.role,
           text: [m.summary, m.text].filter(Boolean).join('\n'),
