@@ -210,7 +210,34 @@ export const AIChatProvider: React.FC<{
           }),
         });
 
-        const data = (await response.json()) as {
+        if (!response.ok) {
+          const errorData = (await response.json().catch(() => ({}))) as { message?: string };
+          const errText =
+            errorData.message ||
+            (lang === 'ar'
+              ? 'تعذر الاتصال بخدمة الذكاء الاصطناعي حاليًا.'
+              : 'Unable to reach Gemini AI service right now.');
+          setLastFailedQuery(trimmed);
+          setMessages((prev) => [
+            ...prev,
+            { id: \`err-\${Date.now()}\`, role: 'assistant', text: errText, isError: true },
+          ]);
+          return;
+        }
+
+        if (!response.body) {
+          throw new Error(lang === 'ar' ? 'المتصفح لم يتمكن من قراءة الرد المتدفق.' : 'Streaming response is unavailable.');
+        }
+
+        const assistantId = \`a-\${Date.now()}\`;
+        setMessages((prev) => [...prev, { id: assistantId, role: 'assistant', text: '' }]);
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let completed = false;
+
+        const applyFinalData = (data: {
           replyStyle?: ReplyStyle;
           headline?: string;
           summary?: string;
@@ -222,47 +249,65 @@ export const AIChatProvider: React.FC<{
           followUps?: string[];
           sources?: string[];
           factSplit?: FactSplitPayload;
-          message?: string;
+        }) => {
+          setMessages((prev) =>
+            prev.map((message) =>
+              message.id === assistantId
+                ? {
+                    ...message,
+                    replyStyle: data.replyStyle,
+                    headline: data.headline,
+                    summary: data.summary,
+                    text: data.answer || message.text,
+                    investorGuidance: data.investorGuidance,
+                    dataGapDisclosure:
+                      typeof data.dataGapDisclosure === 'string' ? data.dataGapDisclosure.trim() : '',
+                    recommendedAction: data.recommendedAction,
+                    keyHighlights: Array.isArray(data.keyHighlights) ? data.keyHighlights : [],
+                    followUps: Array.isArray(data.followUps) ? data.followUps : [],
+                    sources: Array.isArray(data.sources) ? data.sources : [],
+                    factSplit: data.factSplit,
+                  }
+                : message
+            )
+          );
         };
 
-        if (!response.ok) {
-          const errText =
-            data.message ||
-            (lang === 'ar'
-              ? 'تعذر الاتصال بخدمة الذكاء الاصطناعي حاليًا.'
-              : 'Unable to reach Gemini AI service right now.');
-          setLastFailedQuery(trimmed);
-          setMessages((prev) => [
-            ...prev,
-            {
-              id: `err-${Date.now()}`,
-              role: 'assistant',
-              text: errText,
-              isError: true,
-            },
-          ]);
-          return;
-        }
+        const processStreamLine = (line: string) => {
+          if (!line.trim()) return;
+          const event = JSON.parse(line) as
+            | { type: 'delta'; text: string }
+            | { type: 'done'; data: Parameters<typeof applyFinalData>[0] }
+            | { type: 'error'; message: string };
 
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `a-${Date.now()}`,
-            role: 'assistant',
-            replyStyle: data.replyStyle,
-            headline: data.headline,
-            summary: data.summary,
-            text: data.answer || '',
-            investorGuidance: data.investorGuidance,
-            dataGapDisclosure:
-              typeof data.dataGapDisclosure === 'string' ? data.dataGapDisclosure.trim() : '',
-            recommendedAction: data.recommendedAction,
-            keyHighlights: Array.isArray(data.keyHighlights) ? data.keyHighlights : [],
-            followUps: Array.isArray(data.followUps) ? data.followUps : [],
-            sources: Array.isArray(data.sources) ? data.sources : [],
-            factSplit: data.factSplit,
-          },
-        ]);
+          if (event.type === 'delta') {
+            setMessages((prev) =>
+              prev.map((message) =>
+                message.id === assistantId ? { ...message, text: message.text + event.text } : message
+              )
+            );
+          } else if (event.type === 'done') {
+            applyFinalData(event.data);
+            completed = true;
+          } else if (event.type === 'error') {
+            throw new Error(event.message);
+          }
+        };
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() ?? '';
+          for (const line of lines) processStreamLine(line);
+        }
+        buffer += decoder.decode();
+        if (buffer.trim()) processStreamLine(buffer);
+
+        if (!completed) {
+          throw new Error(lang === 'ar' ? 'انقطع الاتصال قبل اكتمال رد المساعد.' : 'The assistant stream ended before completion.');
+        }
       } catch (error) {
         const msg =
           error instanceof Error
