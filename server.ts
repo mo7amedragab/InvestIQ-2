@@ -641,7 +641,7 @@ async function createAppServer() {
       res.write(`${JSON.stringify({
         type: 'done',
         data: { replyStyle, headline, summary, answer, investorGuidance, dataGapDisclosure, recommendedAction, keyHighlights, followUps, sources, factSplit },
-      })}\n\`);
+      })}\n`);
       return res.end();
     } catch (error: unknown) {
       const formatted = formatGeminiError(error, lang);
