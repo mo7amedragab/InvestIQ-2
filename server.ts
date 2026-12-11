@@ -350,7 +350,22 @@ async function createAppServer() {
 
   app.post('/api/ai/chat', async (req: Request, res: Response) => {
     const lang = req.body?.lang === 'en' ? 'en' : 'ar';
+    const generationAbort = new AbortController();
+    const generationTimeout = setTimeout(() => generationAbort.abort(), AI_RESPONSE_TIMEOUT_MS);
     try {
+      const rawQuery = typeof req.body?.query === 'string' ? req.body.query.trim() : '';
+      const vagueRequest = /^(?:اعملي|اعمللي|اعمل(?:ي)?|أعمل(?:ي)?|ممكن تساعدني|ساعدني|أعمل إيه|اعمل ايه|ابدأ منين|مش فاهم|help|can you help me)[؟?!.\\s]*$/i.test(rawQuery);
+      if (vagueRequest) {
+        res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache, no-transform');
+        const clarification = lang === 'ar'
+          ? 'أكيد، تحب أعملك إيه تحديدًا؟ اكتبلي المطلوب أو اشرحلي فكرتك في جملة واحدة.'
+          : 'Of course. What exactly would you like me to do? Describe it in one sentence.';
+        res.write(`${JSON.stringify({ type: 'delta', text: clarification })}\\n`);
+        res.write(`${JSON.stringify({ type: 'done', data: { replyStyle: 'conversational', answer: clarification } })}\\n`);
+        return res.end();
+      }
+
       const apiKey = process.env.GEMINI_API_KEY;
       if (!apiKey) {
         return res.status(503).json({
@@ -362,7 +377,6 @@ async function createAppServer() {
         });
       }
 
-      const rawQuery = typeof req.body?.query === 'string' ? req.body.query.trim() : '';
       const focusArea =
         typeof req.body?.focusArea === 'string' ? req.body.focusArea.trim().slice(0, 300) : '';
       const currentPage =
@@ -439,8 +453,6 @@ async function createAppServer() {
         .filter(Boolean)
         .join('\n');
 
-      const generationAbort = new AbortController();
-      const generationTimeout = setTimeout(() => generationAbort.abort(), AI_RESPONSE_TIMEOUT_MS);
       const stream = await ai.models.generateContentStream({
           model: GEMINI_MODEL,
           contents: prompt,
@@ -677,6 +689,8 @@ async function createAppServer() {
         return res.end();
       }
       return res.status(formatted.status).json({ error: 'GEMINI_UPSTREAM_ERROR', message: formatted.message });
+    } finally {
+      clearTimeout(generationTimeout);
     }
   });
 
@@ -869,8 +883,6 @@ async function createAppServer() {
         error: 'GEMINI_UPSTREAM_ERROR',
         message: formatted.message,
       });
-    } finally {
-      clearTimeout(generationTimeout);
     }
   });
 
