@@ -7,12 +7,18 @@ export type PageId =
   | 'zones'
   | 'incentives'
   | 'compare'
+  | 'simulator'
+  | 'reports'
   | 'indicators'
   | 'calculator'
   | 'assistant'
-  | 'account';
+  | 'account'
+  | 'settings'
+  | 'admin';
 
 export type ZoneId = 'sczone' | 'jafza';
+
+export type VerificationBadge = 'Verified' | 'Needs Review' | 'Demo Data' | 'Unavailable';
 
 export type IncentiveCategory =
   | 'tax'
@@ -63,6 +69,7 @@ export interface SourceRef {
   url?: string;
   lastVerified: string;
   supports: LocalizedText;
+  verificationBadge?: VerificationBadge;
 }
 
 export interface ZoneProfile {
@@ -93,6 +100,7 @@ export interface ZoneProfile {
   }[];
   dataAvailabilityNote: LocalizedText;
   sourceIds: string[];
+  verificationStatus?: VerificationBadge;
 }
 
 export interface IncentiveItem {
@@ -108,6 +116,8 @@ export interface IncentiveItem {
   effectiveEnd?: string;
   legalBasis: LocalizedText;
   status: IncentiveStatus;
+  verificationBadge?: VerificationBadge;
+  applicableActivities?: ActivityId[];
   sourceId: string;
   lastVerified: string;
 }
@@ -217,6 +227,7 @@ export interface EligibleActivityProfile {
 
 export interface InvestorProjectInput {
   projectName: string;
+  projectDescription?: string;
   activityId: ActivityId;
   primaryGoal: PrimaryGoalId;
   targetMarkets: TargetMarketId[];
@@ -235,6 +246,9 @@ export interface InvestorProjectInput {
   projectScale?: ProjectScaleId;
   productsServices?: string;
   infrastructureNeed?: InfrastructureNeedId;
+  transportRequirements?: string;
+  shippingRequirements?: string;
+  portAccessNeed?: string;
   priorities?: Record<InvestorPriorityKey, number>;
 }
 
@@ -348,4 +362,46 @@ export interface WhatIfComparisonResult {
   causalSummary: LocalizedText[];
 }
 
+export interface ScoringConfigValues {
+  id: string;
+  sczoneCalibration: number;
+  jafzaCalibration: number;
+  incentiveWeightMultiplier: number;
+  logisticsWeightMultiplier: number;
+  infrastructureWeightMultiplier: number;
+  notes: string;
+  updatedBy?: string;
+  updatedAtMs?: number;
+}
 
+export interface CatalogRegulationItem {
+  id: string;
+  zoneId: ZoneId | 'both';
+  titleAr: string;
+  titleEn: string;
+  lawReference: string;
+  summaryAr: string;
+  summaryEn: string;
+  status: IncentiveStatus;
+  verificationBadge: VerificationBadge;
+  sourceId: string;
+  updatedBy: string;
+  updatedAtMs: number;
+}
+
+export interface UpdateHistoryEntry {
+  id: string;
+  entityType: 'zone' | 'incentive' | 'regulation' | 'source' | 'scoring' | 'user_role';
+  entityId: string;
+  action: 'create' | 'update' | 'delete';
+  summary: string;
+  adminEmail: string;
+  createdAtMs: number;
+}
+
+export interface FactSplitPayload {
+  verifiedFacts?: string[];
+  analyticalInterpretations?: string[];
+  estimates?: string[];
+  missingData?: string[];
+}

@@ -4,19 +4,28 @@ import {
   ArrowLeft,
   ArrowRight,
   BadgePercent,
-  BrainCircuit,
+  BarChart3,
+  BotMessageSquare,
   Calculator,
+  CheckCircle2,
   CircleUserRound,
+  Compass,
+  FileText,
+  FlaskConical,
   Globe2,
+  GraduationCap,
+  HelpCircle,
+  Layers,
   Scale,
   ShieldCheck,
-  TrendingUp,
+  SlidersHorizontal,
+  UserCheck,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
 import { Language, PageId } from '../types';
 import { UI_TEXT, t } from '../i18n/translations';
-import { InvestIQLogo } from '../components/Layout';
+import { ZERRONMInvestLogo } from '../components/Layout';
 import { PWAInstallButton } from '../components/PWAInstallButton';
 import {
   AnimatedIconBadge,
@@ -31,25 +40,54 @@ import {
   StaggerSection,
 } from '../components/MotionPrimitives';
 
+import heroCorridorImg from '../assets/images/hero_corridor_port_1796594368401.jpg';
+import sczoneAerialImg from '../assets/images/sczone_hub_aerial_1796594369360.jpg';
+import jafzaAerialImg from '../assets/images/jafza_hub_aerial_1796594369877.jpg';
+
 interface LandingPageProps {
   lang: Language;
   onNavigate: (page: PageId) => void;
+  onOpenAdvisorMode?: (mode: 'analysis' | 'simulator' | 'report') => void;
 }
 
-const HERO_IMG = '/src/assets/images/hero_corridor_port_1796594368401.jpg';
-const SCZONE_IMG = '/src/assets/images/sczone_hub_aerial_1796594369360.jpg';
-const JAFZA_IMG = '/src/assets/images/jafza_hub_aerial_1796594369877.jpg';
+const HERO_IMG = heroCorridorImg;
+const SCZONE_IMG = sczoneAerialImg;
+const JAFZA_IMG = jafzaAerialImg;
 
-export const LandingPage: React.FC<LandingPageProps> = ({ lang, onNavigate }) => {
+export const LandingPage: React.FC<LandingPageProps> = ({
+  lang,
+  onNavigate,
+  onOpenAdvisorMode,
+}) => {
   const { user } = useAuth();
   const ArrowIcon = lang === 'ar' ? ArrowLeft : ArrowRight;
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [sczImgFailed, setSczImgFailed] = useState(false);
   const [jafImgFailed, setJafImgFailed] = useState(false);
+  const [selectedMapNode, setSelectedMapNode] = useState<
+    'sczone' | 'jafza' | 'eu_africa' | 'gcc_asia'
+  >('sczone');
+  const [showDetailedMethodology, setShowDetailedMethodology] = useState(false);
+
+  const openAdvisorTab = (mode: 'analysis' | 'simulator' | 'report') => {
+    if (mode === 'simulator') {
+      onNavigate('simulator');
+      return;
+    }
+    if (mode === 'report') {
+      onNavigate('reports');
+      return;
+    }
+    if (onOpenAdvisorMode) {
+      onOpenAdvisorMode(mode);
+    } else {
+      onNavigate('advisor');
+    }
+  };
 
   return (
     <div className="bg-slate-50">
-      {/* Global Executive Hero Section */}
+      {/* Executive Maritime Hero Section (PDF Pages 1, 4, 12, 13) */}
       <section className="relative bg-[#0B192C] text-white border-b border-slate-800 overflow-hidden">
         <CorridorFlowBackdrop />
         <div className="relative z-10 max-w-[1360px] mx-auto px-4 sm:px-8 py-10 sm:py-14 lg:py-16 grid lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
@@ -58,42 +96,44 @@ export const LandingPage: React.FC<LandingPageProps> = ({ lang, onNavigate }) =>
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.44, ease: EASE_EXPO }}
-            className="lg:col-span-6 flex flex-col justify-between space-y-7"
+            className="lg:col-span-6 flex flex-col justify-between space-y-6"
           >
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-emerald-300 font-medium">
-                <span>
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                <span className="text-amber-300">ZERRONM Invest</span>
+                <span aria-hidden="true" className="text-slate-500">·</span>
+                <span className="text-emerald-300">
                   {lang === 'ar'
-                    ? 'ابدأ رحلتك الاستثمارية هنا'
-                    : 'Start Your Investment Journey Here'}
+                    ? 'منصة ذكية لدعم القرار الاستثماري'
+                    : 'Smart Investment Decision Support Platform'}
                 </span>
-                <span aria-hidden="true">·</span>
-                <span>
+                <span aria-hidden="true" className="text-slate-500">·</span>
+                <span className="text-slate-300">
                   {lang === 'ar'
-                    ? 'استثمار ذكي، قرارات أذكى'
-                    : 'Smart Investment, Smarter Decisions'}
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>
-                  {lang === 'ar'
-                    ? 'قناة السويس (SCZone) × جبل علي (JAFZA)'
-                    : 'SCZone Egypt × JAFZA UAE'}
+                    ? 'استثمار ذكي. قرارات أذكى.'
+                    : 'Smart Investment. Smarter Decisions.'}
                 </span>
               </div>
 
               <h1
                 className="font-bold leading-[1.2] tracking-tight text-white"
-                style={{ fontSize: 'clamp(1.85rem, 3.6vw, 3.15rem)' }}
+                style={{ fontSize: 'clamp(1.85rem, 3.5vw, 3.1rem)' }}
               >
                 {lang === 'ar'
-                  ? 'قرارات استثمارية أدق عبر الممرات الاقتصادية في الشرق الأوسط'
-                  : 'Smarter Capital Allocation Across Premier Middle East Trade Corridors'}
+                  ? 'شريكك الاستثماري العالمي'
+                  : 'Your Global Investment Partner'}
               </h1>
+
+              <p className="text-xs sm:text-sm font-semibold text-amber-300 tracking-wide">
+                {lang === 'ar'
+                  ? 'استثمار ذكي. قرارات أذكى. — قناة السويس (SCZone) مقابل جبل علي (JAFZA)'
+                  : 'Smart Investment. Smarter Decisions. — SCZone Egypt vs. JAFZA UAE'}
+              </p>
 
               <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-xl">
                 {lang === 'ar'
-                  ? 'حلّل الحوافز الضريبية والجمركية والتشريعية، وقارن المؤشرات الاقتصادية بين المنطقة الاقتصادية لقناة السويس والمنطقة الحرة بجبل علي، واحسب العائد والجدوى المالية لمشروعك في منصة مؤسسية موحدة.'
-                  : 'Evaluate tax, customs, and regulatory incentives, benchmark economic performance across SCZone and JAFZA, and model project ROI, NPV, and IRR inside one unified institutional terminal.'}
+                  ? 'لو بتبدأ مشروع جديد أو محتار بين مصر (قناة السويس) ودبي (جبل علي)، المنصة بتساعدك خطوة بخطوة تفهم التكاليف والمزايا وتختار المكان الأنسب لميزانيتك بلغة بسيطة.'
+                  : 'Compare investment zones, discover incentives, simulate investment decisions, and identify the best location for your business—explained simply step by step.'}
               </p>
             </div>
 
@@ -101,23 +141,49 @@ export const LandingPage: React.FC<LandingPageProps> = ({ lang, onNavigate }) =>
               <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3">
                 <MotionButton
                   type="button"
-                  onClick={() => onNavigate('advisor')}
-                  className="min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-lg shadow-emerald-950/30"
+                  onClick={() => openAdvisorTab('analysis')}
+                  className="min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#0B192C] font-bold text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-lg shadow-amber-950/25"
                 >
-                  <span>
-                    {lang === 'ar'
-                      ? 'حلّل مشروعك واحصل على التوصية'
-                      : 'Analyze Project & Get Recommendation'}
-                  </span>
+                  <span>{t(UI_TEXT.common.startAnalysis, lang)}</span>
                   <ArrowIcon className="w-4 h-4" />
                 </MotionButton>
+
+                {!user ? (
+                  <>
+                    <MotionButton
+                      type="button"
+                      onClick={() => onNavigate('account')}
+                      className="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <CircleUserRound className="w-4 h-4 shrink-0" />
+                      <span>{t(UI_TEXT.common.signIn, lang)}</span>
+                    </MotionButton>
+                    <MotionButton
+                      type="button"
+                      onClick={() => onNavigate('account')}
+                      className="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-slate-800/90 hover:bg-slate-800 text-amber-300 border border-amber-400/35 font-semibold text-xs sm:text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <UserCheck className="w-4 h-4 shrink-0" />
+                      <span>{t(UI_TEXT.common.createAccount, lang)}</span>
+                    </MotionButton>
+                  </>
+                ) : (
+                  <MotionButton
+                    type="button"
+                    onClick={() => onNavigate('dashboard')}
+                    className="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <BarChart3 className="w-4 h-4 shrink-0" />
+                    <span>{t(UI_TEXT.common.openDashboard, lang)}</span>
+                  </MotionButton>
+                )}
 
                 <MotionButton
                   type="button"
                   onClick={() => onNavigate('compare')}
                   className="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-slate-800/90 hover:bg-slate-800 text-slate-100 border border-slate-700 font-medium text-xs sm:text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <Scale className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <Scale className="w-4 h-4 text-amber-300 shrink-0" />
                   <span>{t(UI_TEXT.common.compareZones, lang)}</span>
                 </MotionButton>
               </div>
@@ -125,40 +191,42 @@ export const LandingPage: React.FC<LandingPageProps> = ({ lang, onNavigate }) =>
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-400">
                 <MotionButton
                   type="button"
-                  enterDelay={0.18}
+                  enterDelay={0.16}
+                  onClick={() => onNavigate('incentives')}
+                  className="inline-flex items-center gap-1.5 text-slate-300 hover:text-white transition-colors cursor-pointer"
+                >
+                  <BadgePercent className="w-3.5 h-3.5 text-amber-300" />
+                  <span>{lang === 'ar' ? 'دليل الحوافز الذكي' : 'Smart Incentive Finder'}</span>
+                </MotionButton>
+                <span aria-hidden="true">·</span>
+                <MotionButton
+                  type="button"
+                  enterDelay={0.2}
+                  onClick={() => onNavigate('simulator')}
+                  className="inline-flex items-center gap-1.5 text-slate-300 hover:text-white transition-colors cursor-pointer"
+                >
+                  <FlaskConical className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>{lang === 'ar' ? 'محاكي القرار «ماذا لو؟»' : 'Decision Simulator'}</span>
+                </MotionButton>
+                <span aria-hidden="true">·</span>
+                <MotionButton
+                  type="button"
+                  enterDelay={0.24}
                   onClick={() => onNavigate('calculator')}
                   className="inline-flex items-center gap-1.5 text-slate-300 hover:text-white transition-colors cursor-pointer"
                 >
                   <Calculator className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>
-                    {lang === 'ar' ? 'الحاسبة المالية' : 'Feasibility Calculator'}
-                  </span>
+                  <span>{lang === 'ar' ? 'الحاسبة المالية' : 'Feasibility Calculator'}</span>
                 </MotionButton>
                 <span aria-hidden="true">·</span>
                 <MotionButton
                   type="button"
-                  enterDelay={0.22}
-                  onClick={() => onNavigate('zones')}
-                  className="inline-flex items-center gap-1.5 text-slate-300 hover:text-white transition-colors cursor-pointer"
-                >
-                  <Globe2 className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>{t(UI_TEXT.common.exploreZones, lang)}</span>
-                </MotionButton>
-                <span aria-hidden="true">·</span>
-                <MotionButton
-                  type="button"
-                  enterDelay={0.26}
-                  onClick={() => onNavigate('account')}
+                  enterDelay={0.28}
+                  onClick={() => onNavigate('reports')}
                   className="inline-flex items-center gap-1.5 text-slate-200 hover:text-white transition-colors cursor-pointer"
                 >
-                  <CircleUserRound className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>
-                    {user
-                      ? lang === 'ar'
-                        ? 'محفظتي الاستثمارية'
-                        : 'My Investor Portfolio'
-                      : t(UI_TEXT.common.signIn, lang)}
-                  </span>
+                  <FileText className="w-3.5 h-3.5 text-amber-300" />
+                  <span>{t(UI_TEXT.nav.reports, lang)}</span>
                 </MotionButton>
               </div>
             </div>
@@ -169,15 +237,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({ lang, onNavigate }) =>
             initial={{ opacity: 0, y: 14, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ duration: 0.5, delay: 0.08, ease: EASE_EXPO }}
-            className="lg:col-span-6 relative rounded-2xl overflow-hidden border border-white/15 bg-[#11233D] aspect-16/10 lg:aspect-auto lg:min-h-[395px] shadow-[0_24px_60px_rgba(3,10,22,0.45)]"
+            className="lg:col-span-6 relative rounded-2xl overflow-hidden border border-amber-400/25 bg-[#11233D] aspect-16/10 lg:aspect-auto lg:min-h-[395px] shadow-[0_24px_60px_rgba(3,10,22,0.45)]"
           >
             {!heroImgFailed ? (
               <motion.img
                 src={HERO_IMG}
                 alt={
                   lang === 'ar'
-                    ? 'ميناء بحري ومنطقة لوجستية عالمية'
-                    : 'Global deep-water maritime port and logistics free zone'
+                    ? 'السفن التجارية والموانئ وتدفقات التجارة والاستثمار الدولي'
+                    : 'Maritime trade corridor, container ships, and international investment flows'
                 }
                 referrerPolicy="no-referrer"
                 onError={() => setHeroImgFailed(true)}
@@ -188,7 +256,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ lang, onNavigate }) =>
               />
             ) : (
               <div className="w-full h-full bg-gradient-to-br from-[#13294B] via-[#0B192C] to-emerald-950 flex items-center justify-center">
-                <Anchor className="w-16 h-16 text-emerald-400/40" />
+                <Anchor className="w-16 h-16 text-amber-300/40" />
               </div>
             )}
 
@@ -197,15 +265,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({ lang, onNavigate }) =>
             <div className="absolute bottom-0 inset-x-0 p-4 sm:p-6 space-y-3.5">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
                 <div className="space-y-1">
-                  <p className="text-xs text-emerald-300 font-medium">
+                  <p className="text-xs text-amber-300 font-medium">
                     {lang === 'ar'
-                      ? 'محور التجارة البحرية والصناعية'
-                      : 'Global Maritime & Industrial Axis'}
+                      ? 'نطاق الإصدار الأول (قابل للتوسع لمناطق أخرى مستقبلاً)'
+                      : 'v1.0 Comparative Scope (Extensible Multi-Zone Architecture)'}
                   </p>
                   <p className="text-base sm:text-lg font-bold text-white">
                     {lang === 'ar'
-                      ? 'بوابة البحر الأحمر والخليج العربي'
-                      : 'Red Sea & Arabian Gulf Trade Gateways'}
+                      ? 'المنطقة الاقتصادية لقناة السويس × المنطقة الحرة بجبل علي'
+                      : 'Suez Canal Economic Zone (SCZone) × Jebel Ali Free Zone (JAFZA)'}
                   </p>
                 </div>
                 <MotionButton
@@ -217,12 +285,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ lang, onNavigate }) =>
                 </MotionButton>
               </div>
 
-              {/* Dual-Corridor Quantitative Bar Overlay */}
               <div className="grid grid-cols-2 gap-3 pt-3 border-t border-white/15 text-[11px]">
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-slate-200">
-                    <span className="font-semibold">SCZone</span>
-                    <span className="font-mono-num text-emerald-300">50% CAPEX Shield</span>
+                    <span className="font-semibold">SCZone · {lang === 'ar' ? 'مصر' : 'Egypt'}</span>
+                    <span className="font-mono-num text-emerald-300">
+                      {lang === 'ar' ? 'خصم حتى 50%' : 'Up to 50% Tax Shield'}
+                    </span>
                   </div>
                   <MetricProgressTrack
                     ratio={0.78}
@@ -234,8 +303,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ lang, onNavigate }) =>
                 </div>
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-slate-200">
-                    <span className="font-semibold">JAFZA</span>
-                    <span className="font-mono-num text-amber-300">0% Qualifying Tax</span>
+                    <span className="font-semibold">JAFZA · {lang === 'ar' ? 'دبي' : 'Dubai'}</span>
+                    <span className="font-mono-num text-amber-300">
+                      {lang === 'ar' ? '0% ضريبة مؤهلة' : '0% Qualifying Tax'}
+                    </span>
                   </div>
                   <MetricProgressTrack
                     ratio={0.92}
@@ -251,7 +322,93 @@ export const LandingPage: React.FC<LandingPageProps> = ({ lang, onNavigate }) =>
         </div>
       </section>
 
-      {/* Full-Width Claim-to-Proof Benchmark Strip */}
+      {/* Beginner-Friendly 3-Step Guide */}
+      <section className="bg-amber-50/70 border-b border-amber-200/80">
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-8 py-8 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <p className="text-xs font-bold text-amber-800">
+                {lang === 'ar' ? 'للمستثمرين الجدد وأصحاب المشاريع الصغيرة' : 'New to Investing? Start in 3 Easy Steps'}
+              </p>
+              <h2 className="text-lg sm:text-xl font-bold text-[#0B192C]">
+                {lang === 'ar'
+                  ? 'إزاي المنصة هتساعدك تختار في أقل من دقيقتين؟'
+                  : 'How ZERRONM Invest Helps You Choose in 2 Minutes'}
+              </h2>
+            </div>
+            <MotionButton
+              type="button"
+              onClick={() => openAdvisorTab('analysis')}
+              className="self-start sm:self-auto min-h-[42px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0B192C] hover:bg-[#13294B] text-amber-300 text-xs sm:text-sm font-bold cursor-pointer whitespace-nowrap"
+            >
+              <span>{lang === 'ar' ? 'ابدأ دليل المبتدئين الآن' : 'Start Guided Wizard'}</span>
+              <ArrowIcon className="w-4 h-4" />
+            </MotionButton>
+          </div>
+
+          <div className="grid md:grid-cols-3 gap-4">
+            {[
+              {
+                num: '1',
+                title: { ar: 'احكِ لنا عن مشروعك ببساطة', en: '1. Tell Us About Your Project' },
+                desc: {
+                  ar: 'اختر نوع المشروع (مصنع، تجارة، مخزن، خدمات) وميزانيتك التقريبية بدون أي مصطلحات معقدة.',
+                  en: 'Pick your business type, rough budget, and target customers—no financial jargon needed.',
+                },
+                action: { ar: 'افتح الدليل السهل', en: 'Open Guide' },
+                onClick: () => openAdvisorTab('analysis'),
+              },
+              {
+                num: '2',
+                title: { ar: 'شوف أيهما أنسب: مصر أم دبي؟', en: '2. See Which Zone Fits Best' },
+                desc: {
+                  ar: 'نعرض لك مقارنة واضحة في الضرائب والتكاليف وسرعة الشحن، مع سبب اختيارنا بلغة مفهومة.',
+                  en: 'Get a plain-language comparison of taxes, costs, and shipping with clear reasons why.',
+                },
+                action: { ar: 'قارن المنطقتين', en: 'Compare Zones' },
+                onClick: () => onNavigate('compare'),
+              },
+              {
+                num: '3',
+                title: { ar: 'احسب أرباحك أو اسأل المساعد', en: '3. Estimate Profit or Ask AI' },
+                desc: {
+                  ar: 'احسب هترجع رأس مالك بعد كام سنة، أو دردش مع المساعد الذكي لو في أي مصطلح مش فاهمه.',
+                  en: 'Check how quickly you recover your budget, or chat with our AI assistant about any question.',
+                },
+                action: { ar: 'اسأل المساعد الذكي', en: 'Ask AI Assistant' },
+                onClick: () => onNavigate('assistant'),
+              },
+            ].map((step) => (
+              <div
+                key={step.num}
+                className="bg-white border border-amber-200/80 rounded-2xl p-4 sm:p-5 flex flex-col justify-between space-y-3"
+              >
+                <div className="space-y-2">
+                  <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#0B192C] text-amber-300 text-xs font-mono-num font-bold">
+                    {step.num}
+                  </span>
+                  <h3 className="text-sm sm:text-base font-bold text-[#0B192C]">
+                    {t(step.title, lang)}
+                  </h3>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    {t(step.desc, lang)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={step.onClick}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:text-[#0B192C] cursor-pointer"
+                >
+                  <span>{t(step.action, lang)}</span>
+                  <ArrowIcon className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Full-Width Verified Benchmark Strip */}
       <section className="bg-white border-b border-slate-200">
         <StaggerSection className="max-w-[1360px] mx-auto px-4 sm:px-8 py-6 grid grid-cols-2 lg:grid-cols-4 gap-6">
           <StaggerCard className="space-y-1.5 p-2 rounded-xl">
@@ -309,17 +466,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({ lang, onNavigate }) =>
         </StaggerSection>
       </section>
 
-      {/* Strategic Investment Corridors Showcase */}
+      {/* Dual Investment Corridors Showcase */}
       <section className="max-w-[1360px] mx-auto px-4 sm:px-8 py-12 sm:py-14 space-y-7">
         <RevealBlock className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="space-y-1.5 max-w-2xl">
             <p className="text-xs font-semibold text-emerald-700">
-              {lang === 'ar' ? 'المناطق الاقتصادية المحورية' : 'Strategic Investment Hubs'}
+              {lang === 'ar' ? 'المنطقتان محل الدراسة والمقارنة' : 'Primary Zones Under Study'}
             </p>
             <h2 className="text-2xl sm:text-3xl font-bold text-[#0B192C]">
               {lang === 'ar'
-                ? 'استكشف بيئة الأعمال في قناة السويس وجبل علي'
-                : 'Explore SCZone Egypt & JAFZA Dubai'}
+                ? 'المنطقة الاقتصادية لقناة السويس وجبل علي'
+                : 'SCZone Egypt & JAFZA UAE'}
             </h2>
           </div>
           <MotionButton
@@ -327,7 +484,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ lang, onNavigate }) =>
             onClick={() => onNavigate('compare')}
             className="self-start sm:self-auto inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0B192C] hover:bg-[#13294B] text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Scale className="w-4 h-4 text-emerald-400" />
+            <Scale className="w-4 h-4 text-amber-300" />
             <span>{t(UI_TEXT.common.compareZones, lang)}</span>
           </MotionButton>
         </RevealBlock>
@@ -347,13 +504,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ lang, onNavigate }) =>
                   />
                 ) : (
                   <div className="w-full h-full bg-gradient-to-br from-[#0B192C] to-slate-800 flex items-center justify-center">
-                    <Globe2 className="w-12 h-12 text-emerald-400/50" />
+                    <Globe2 className="w-12 h-12 text-amber-300/50" />
                   </div>
                 )}
                 <div className="absolute inset-0 bg-gradient-to-t from-[#07111F]/90 via-[#07111F]/25 to-transparent" />
                 <div className="absolute bottom-4 inset-x-5 text-white">
-                  <p className="text-xs text-emerald-300 font-medium">
-                    {lang === 'ar' ? 'جمهورية مصر العربية · تأسست 2015' : 'Egypt · Established 2015'}
+                  <p className="text-xs text-amber-300 font-medium">
+                    {lang === 'ar' ? 'جمهورية مصر العربية · تأسست 2015' : 'Arab Republic of Egypt · Est. 2015'}
                   </p>
                   <h3 className="text-lg sm:text-xl font-bold mt-0.5">
                     {lang === 'ar'
@@ -420,13 +577,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ lang, onNavigate }) =>
                   />
                 ) : (
                   <div className="w-full h-full bg-gradient-to-br from-[#0B192C] to-slate-800 flex items-center justify-center">
-                    <Globe2 className="w-12 h-12 text-emerald-400/50" />
+                    <Globe2 className="w-12 h-12 text-amber-300/50" />
                   </div>
                 )}
                 <div className="absolute inset-0 bg-gradient-to-t from-[#07111F]/90 via-[#07111F]/25 to-transparent" />
                 <div className="absolute bottom-4 inset-x-5 text-white">
-                  <p className="text-xs text-emerald-300 font-medium">
-                    {lang === 'ar' ? 'الإمارات العربية المتحدة (دبي) · تأسست 1985' : 'UAE (Dubai) · Established 1985'}
+                  <p className="text-xs text-amber-300 font-medium">
+                    {lang === 'ar' ? 'الإمارات العربية المتحدة (دبي) · تأسست 1985' : 'UAE (Dubai) · Est. 1985'}
                   </p>
                   <h3 className="text-lg sm:text-xl font-bold mt-0.5">
                     {lang === 'ar'
@@ -479,125 +636,271 @@ export const LandingPage: React.FC<LandingPageProps> = ({ lang, onNavigate }) =>
             </div>
           </StaggerCard>
         </RevealSection>
+
+        {/* Interactive Global Maritime & Investment Corridor Map */}
+        <RevealBlock className="bg-[#0B192C] text-white rounded-2xl p-6 sm:p-8 border border-slate-800 space-y-6">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-slate-800 pb-4">
+            <div className="space-y-1">
+              <p className="text-xs font-semibold text-amber-300">
+                {lang === 'ar' ? 'الخريطة التفاعلية لممرات التجارة والاستثمار العالمية' : 'Interactive Global Trade & Investment Corridor Map'}
+              </p>
+              <h3 className="text-xl sm:text-2xl font-bold text-white">
+                {lang === 'ar'
+                  ? 'استكشف الترابط الملاحي بين SCZone وجافزا والأسواق العالمية'
+                  : 'Explore Maritime Connectivity Between SCZone, JAFZA & Global Markets'}
+              </h3>
+            </div>
+            <div className="flex flex-wrap gap-2 text-xs">
+              {(
+                [
+                  { id: 'sczone' as const, label: { ar: 'قناة السويس (SCZone)', en: 'SCZone Hub' } },
+                  { id: 'jafza' as const, label: { ar: 'جبل علي (JAFZA)', en: 'JAFZA Hub' } },
+                  { id: 'eu_africa' as const, label: { ar: 'أوروبا وأفريقيا', en: 'EU & Africa FTAs' } },
+                  { id: 'gcc_asia' as const, label: { ar: 'الخليج وآسيا', en: 'GCC & East Asia' } },
+                ]
+              ).map((hub) => (
+                <button
+                  key={hub.id}
+                  type="button"
+                  onClick={() => setSelectedMapNode(hub.id)}
+                  className={`px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
+                    selectedMapNode === hub.id
+                      ? 'bg-amber-500 text-[#0B192C]'
+                      : 'bg-[#11233D] text-slate-200 border border-slate-700 hover:bg-slate-800'
+                  }`}
+                >
+                  {t(hub.label, lang)}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid lg:grid-cols-12 gap-6 items-center">
+            <div className="lg:col-span-7 bg-[#07111F] border border-slate-800 rounded-xl p-4" dir="ltr">
+              <svg viewBox="0 0 680 310" className="w-full h-auto" role="img" aria-label="Global Investment Corridor Map">
+                <defs>
+                  <linearGradient id="routeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#10B981" />
+                    <stop offset="50%" stopColor="#FBBF24" />
+                    <stop offset="100%" stopColor="#10B981" />
+                  </linearGradient>
+                </defs>
+                {/* Grid lines */}
+                {[60, 120, 180, 240].map((y) => (
+                  <line key={y} x1="20" y1={y} x2="660" y2={y} stroke="#1E293B" strokeDasharray="4 4" strokeWidth="1" />
+                ))}
+                {[120, 240, 360, 480, 600].map((x) => (
+                  <line key={x} x1={x} y1="20" x2={x} y2="290" stroke="#1E293B" strokeDasharray="4 4" strokeWidth="1" />
+                ))}
+
+                {/* Stylized Continental Silhouettes */}
+                <path d="M90,45 L210,40 L250,85 L195,112 L105,102 Z" fill="#13294B" stroke="#334155" strokeWidth="1.2" />
+                <text x="155" y="75" fill="#94A3B8" fontSize="11" fontWeight="600" textAnchor="middle">EUROPE &amp; MED</text>
+
+                <path d="M135,130 L265,125 L290,205 L230,275 L155,250 L125,180 Z" fill="#13294B" stroke="#334155" strokeWidth="1.2" />
+                <text x="205" y="205" fill="#94A3B8" fontSize="11" fontWeight="600" textAnchor="middle">AFRICA (COMESA / AfCFTA)</text>
+
+                <path d="M310,115 L445,105 L465,185 L370,198 L315,165 Z" fill="#17325B" stroke="#334155" strokeWidth="1.2" />
+                <text x="390" y="152" fill="#94A3B8" fontSize="10.5" fontWeight="600" textAnchor="middle">MENA &amp; GCC</text>
+
+                <path d="M485,55 L635,62 L645,175 L540,210 L480,150 Z" fill="#13294B" stroke="#334155" strokeWidth="1.2" />
+                <text x="565" y="130" fill="#94A3B8" fontSize="11" fontWeight="600" textAnchor="middle">ASIA-PACIFIC</text>
+
+                {/* Maritime Trade Corridors */}
+                <path d="M180,88 Q245,98 282,126" fill="none" stroke="url(#routeGrad)" strokeWidth="2.4" strokeDasharray="5 3" />
+                <path d="M282,126 Q350,155 426,158" fill="none" stroke="#FBBF24" strokeWidth="2.8" />
+                <path d="M426,158 Q505,152 560,132" fill="none" stroke="url(#routeGrad)" strokeWidth="2.4" strokeDasharray="5 3" />
+                <path d="M282,126 Q260,175 230,218" fill="none" stroke="#10B981" strokeWidth="2" strokeDasharray="4 4" />
+
+                {/* Interactive Clickable Nodes */}
+                <g onClick={() => setSelectedMapNode('eu_africa')} className="cursor-pointer">
+                  <circle cx="180" cy="88" r={selectedMapNode === 'eu_africa' ? 11 : 7} fill="#38BDF8" opacity="0.28" />
+                  <circle cx="180" cy="88" r="5" fill="#38BDF8" stroke="#FFFFFF" strokeWidth="1.5" />
+                </g>
+
+                <g onClick={() => setSelectedMapNode('sczone')} className="cursor-pointer">
+                  <circle cx="282" cy="126" r={selectedMapNode === 'sczone' ? 16 : 11} fill="#10B981" opacity="0.32" />
+                  <circle cx="282" cy="126" r="7" fill="#10B981" stroke="#FBBF24" strokeWidth="2" />
+                  <text x="282" y="108" fill="#FFFFFF" fontSize="11" fontWeight="700" textAnchor="middle">SCZone · Egypt</text>
+                </g>
+
+                <g onClick={() => setSelectedMapNode('jafza')} className="cursor-pointer">
+                  <circle cx="426" cy="158" r={selectedMapNode === 'jafza' ? 16 : 11} fill="#FBBF24" opacity="0.32" />
+                  <circle cx="426" cy="158" r="7" fill="#FBBF24" stroke="#FFFFFF" strokeWidth="2" />
+                  <text x="426" y="182" fill="#FDE68A" fontSize="11" fontWeight="700" textAnchor="middle">JAFZA · Dubai</text>
+                </g>
+
+                <g onClick={() => setSelectedMapNode('gcc_asia')} className="cursor-pointer">
+                  <circle cx="560" cy="132" r={selectedMapNode === 'gcc_asia' ? 11 : 7} fill="#34D399" opacity="0.28" />
+                  <circle cx="560" cy="132" r="5" fill="#34D399" stroke="#FFFFFF" strokeWidth="1.5" />
+                </g>
+              </svg>
+            </div>
+
+            <div className="lg:col-span-5 bg-[#11233D] border border-slate-700/80 rounded-xl p-5 space-y-4">
+              {selectedMapNode === 'sczone' && (
+                <>
+                  <p className="text-xs font-bold text-emerald-300">SCZone · {lang === 'ar' ? 'بوابة قناة السويس' : 'Suez Canal Gateway'}</p>
+                  <h4 className="text-lg font-bold text-white">
+                    {lang === 'ar' ? '455 كم² · 6 موانئ بحرية · 4 مناطق صناعية' : '455 sq km · 6 Seaports · 4 Industrial Zones'}
+                  </h4>
+                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    {lang === 'ar'
+                      ? 'تربط البحر الأحمر بالمتوسط على الممر الملاحي العالمي (نحو 12% من التجارة العالمية)، وتمنح نفاذًا تفضيليًا لاتفاقيات أوروبا (EU) والكوميسا وأفريقيا والوطن العربي مع خصم رأسمالي يصل إلى 50%.'
+                      : 'Bridges the Red Sea and Mediterranean along the global Suez shipping lane (~12% of world trade), unlocking EU, COMESA, AfCFTA, and GAFTA duty-free access with up to 50% CAPEX tax deductions.'}
+                  </p>
+                </>
+              )}
+              {selectedMapNode === 'jafza' && (
+                <>
+                  <p className="text-xs font-bold text-amber-300">JAFZA · {lang === 'ar' ? 'محور دبي العالمي' : 'Dubai Global Trade Hub'}</p>
+                  <h4 className="text-lg font-bold text-white">
+                    {lang === 'ar' ? '11,000+ شركة · جمارك ميدانية · 0% ضريبة مؤهلة' : '11,000+ Firms · Onsite Customs · 0% Qualifying Tax'}
+                  </h4>
+                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    {lang === 'ar'
+                      ? 'أكبر منطقة جمركية مغلقة في الشرق الأوسط بتكامل فوري بين ميناء جبل علي (200+ مرسى ملاحي) ومطار آل مكتوم الدولي (Sea-Air Corridor) وملكية أجنبية 100%.'
+                      : 'MENA’s largest closed customs zone linking Jebel Ali Port (200+ sea lines) directly to Al Maktoum Cargo Airport via an integrated Sea-Air Multimodal Corridor with 100% foreign ownership.'}
+                  </p>
+                </>
+              )}
+              {selectedMapNode === 'eu_africa' && (
+                <>
+                  <p className="text-xs font-bold text-sky-300">{lang === 'ar' ? 'ممر أوروبا والبحر المتوسط وأفريقيا' : 'Europe, Mediterranean & Africa Corridor'}</p>
+                  <h4 className="text-lg font-bold text-white">
+                    {lang === 'ar' ? 'أفضلية النفاذ الصناعي عبر SCZone' : 'Industrial Export Advantage via SCZone'}
+                  </h4>
+                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    {lang === 'ar'
+                      ? 'تستفيد المصانع القائمة في SCZone من اتفاقية الشراكة المصرية الأوروبية والكوميسا وأغادير والاتفاقيات العربية لتصدير المنتجات المصنّعة بأقل رسوم جمركية.'
+                      : 'Manufacturers established in SCZone leverage Egypt–EU Association, COMESA, AfCFTA, and Agadir agreements for preferential industrial exports into Europe and Africa.'}
+                  </p>
+                </>
+              )}
+              {selectedMapNode === 'gcc_asia' && (
+                <>
+                  <p className="text-xs font-bold text-emerald-300">{lang === 'ar' ? 'ممر الخليج وآسيا والمحيط الهندي' : 'GCC, South Asia & Asia-Pacific Corridor'}</p>
+                  <h4 className="text-lg font-bold text-white">
+                    {lang === 'ar' ? 'سرعة إعادة التصدير واللوجستيات عبر JAFZA' : 'Re-Export & Logistics Velocity via JAFZA'}
+                  </h4>
+                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    {lang === 'ar'
+                      ? 'تُعد جافزا بوابة رئيسية للتوزيع وإعادة التصدير نحو دول مجلس التعاون الخليجي وشبه القارة الهندية وآسيا عبر شبكة خطوط ملاحية وجوية فائقة السرعة.'
+                      : 'JAFZA serves as a premier logistics and re-export hub into the GCC, Indian Subcontinent, and Asia-Pacific with rapid multimodal turnaround.'}
+                  </p>
+                </>
+              )}
+
+              <div className="pt-2 flex flex-wrap gap-2">
+                <MotionButton
+                  type="button"
+                  onClick={() => onNavigate('zones')}
+                  className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
+                >
+                  {t(UI_TEXT.common.exploreZones, lang)}
+                </MotionButton>
+                <MotionButton
+                  type="button"
+                  onClick={() => onNavigate('compare')}
+                  className="px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold cursor-pointer"
+                >
+                  {t(UI_TEXT.common.compareZones, lang)}
+                </MotionButton>
+              </div>
+            </div>
+          </div>
+        </RevealBlock>
       </section>
 
-      {/* Investor Decision Workflow */}
+      {/* Section 5: The 8 Problems Solved by ZERRONM Invest (PDF Page 5) */}
       <section className="bg-white border-y border-slate-200">
-        <div className="max-w-[1360px] mx-auto px-4 sm:px-8 py-12 sm:py-14 space-y-8">
-          <RevealBlock className="max-w-2xl space-y-2">
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-8 py-12 sm:py-14 space-y-7">
+          <RevealBlock className="max-w-3xl space-y-2">
             <p className="text-xs font-semibold text-emerald-700">
-              {lang === 'ar' ? 'رحلة المستثمر الذكية' : 'Structured Decision Flow'}
+              {lang === 'ar' ? 'جوهر المشروع والمشكلة البحثية' : 'The Core Problem We Solve'}
             </p>
             <h2 className="text-2xl sm:text-3xl font-bold text-[#0B192C]">
               {lang === 'ar'
-                ? 'كيف تساعد المنصة المستثمر على اتخاذ القرار؟'
-                : 'How InvestIQ Supports Your Investment Decision'}
+                ? 'كيف يختار المستثمر المنطقة الأنسب لاحتياجاته الفعلية؟'
+                : '8 Challenges Investors Face Before Choosing an Investment Zone'}
             </h2>
-            <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+            <p className="text-sm text-slate-600 leading-relaxed">
               {lang === 'ar'
-                ? 'من فهم المزايا الجغرافية والتشريعية إلى مقارنة الأرقام الاقتصادية واختبار الجدوى المالية لمشروعك في خطوات مترابطة.'
-                : 'Move systematically from regional infrastructure and incentive rules to economic benchmarking and cash-flow valuation.'}
+                ? 'تجمع منصة ZERRONM Invest المعلومات الموثقة وتنظمها وتحللها وتقدمها في صورة مفهومة مخصصة لكل مستثمر لمعالجة المشكلات الثماني التالية:'
+                : 'ZERRONM Invest collects, verifies, organizes, and tailors investment intelligence to overcome these 8 real investor challenges:'}
             </p>
           </RevealBlock>
 
-          <div className="relative">
-            {/* Animated Desktop Pipeline Track Connecting Stages 01 -> 04 */}
-            <div
-              aria-hidden="true"
-              className="hidden lg:block absolute top-11 inset-x-10 h-0.5 bg-slate-200/90 rounded-full overflow-hidden pointer-events-none"
-            >
-              <motion.div
-                initial={{ scaleX: 0 }}
-                whileInView={{ scaleX: 1 }}
-                viewport={{ once: true, amount: 0.25 }}
-                transition={{ duration: 1.05, delay: 0.15, ease: EASE_EXPO }}
-                className="w-full h-full bg-gradient-to-r from-[#0B192C] via-emerald-600 to-emerald-400"
-                style={{ transformOrigin: 'inline-start' }}
-              />
-            </div>
-
-            <RevealSection className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5 relative z-10">
-              {[
-                {
-                  step: '01',
-                  title: { ar: 'إدخال بيانات المشروع واحتياجاته', en: 'Enter Project Profile & Needs' },
-                  desc: {
-                    ar: 'حدّد النشاط، الأسواق المستهدفة، رأس المال، متطلبات الطاقة والربط الجمركي والجدول الزمني للإنتاج.',
-                    en: 'Specify economic activity, target markets, CAPEX, customs needs, and startup timeline.',
-                  },
-                  action: () => onNavigate('advisor'),
-                  cta: { ar: 'محلل ملاءمة المشروع', en: 'Project Fit Advisor' },
-                },
-                {
-                  step: '02',
-                  title: { ar: 'تطابق الحوافز والشروط والمصادر', en: 'Match Incentives & Eligibility' },
-                  desc: {
-                    ar: 'يقيّم النظام كل حافز ضريبي وجمركي ومالي ومدى انطباق شروطه على مشروعك مع التكاليف والأسواق.',
-                    en: 'Evaluates every tax, customs, and financial incentive condition, costs, and market access for your project.',
-                  },
-                  action: () => onNavigate('incentives'),
-                  cta: { ar: 'مستكشف الحوافز', en: 'Incentives Explorer' },
-                },
-                {
-                  step: '03',
-                  title: { ar: 'مقارنة المؤشرات والتكاليف والأسواق', en: 'Benchmark Costs & Indicators' },
-                  desc: {
-                    ar: 'مقارنة موثقة بين SCZone وJAFZA في البنية التحتية والخدمات اللوجستية والأرقام الرسمية المحدثة.',
-                    en: 'Compare SCZone vs. JAFZA across infrastructure, logistics, costs, and verified official metrics.',
-                  },
-                  action: () => onNavigate('compare'),
-                  cta: { ar: 'المقارنة التفاعلية', en: 'Interactive Compare' },
-                },
-                {
-                  step: '04',
-                  title: { ar: 'التوصية المسبّبة والجدوى المالية AI', en: 'Recommendation, ROI & AI Memo' },
-                  desc: {
-                    ar: 'احصل على توصية بالمنطقة الأنسب مع الأسباب والمصادر، وانقلها مباشرة إلى الحاسبة أو InvestIQ AI.',
-                    en: 'Receive a source-cited zone recommendation and carry assumptions straight into NPV/IRR modeling or AI advisory.',
-                  },
-                  action: () => onNavigate('calculator'),
-                  cta: { ar: 'الحاسبة الاستثمارية', en: 'Calculator' },
-                },
-              ].map((item) => (
-                <StaggerCard
-                  key={item.step}
-                  className="bg-slate-50 border border-slate-200 rounded-2xl p-6 flex flex-col justify-between space-y-5"
-                >
-                  <div className="space-y-3">
-                    <span className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#0B192C] text-emerald-300 text-xs font-mono-num font-bold shadow-xs">
-                      {item.step}
-                    </span>
-                    <h3 className="text-base font-bold text-[#0B192C] leading-snug">
-                      {t(item.title, lang)}
-                    </h3>
-                    <p className="text-sm text-slate-600 leading-relaxed">
-                      {t(item.desc, lang)}
-                    </p>
-                  </div>
-                  <MotionButton
-                    type="button"
-                    onClick={item.action}
-                    className="min-h-[36px] inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B192C] hover:text-emerald-700 transition-colors cursor-pointer"
-                  >
-                    <span>{t(item.cta, lang)}</span>
-                    <ArrowIcon className="w-3.5 h-3.5" />
-                  </MotionButton>
-                </StaggerCard>
-              ))}
-            </RevealSection>
-          </div>
+          <RevealSection className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              {
+                num: '01',
+                ar: 'صعوبة الوصول إلى معلومات استثمارية موثوقة ومحدثة.',
+                en: 'Difficulty accessing reliable and up-to-date investment intelligence.',
+              },
+              {
+                num: '02',
+                ar: 'وجود معلومات موزعة بين جهات ومواقع متعددة.',
+                en: 'Fragmented information scattered across disconnected authorities.',
+              },
+              {
+                num: '03',
+                ar: 'اختلاف الحوافز الضريبية والجمركية والمالية بين المناطق.',
+                en: 'Varying tax, customs, and financial incentive structures across zones.',
+              },
+              {
+                num: '04',
+                ar: 'عدم وضوح شروط الاستفادة من الحوافز لكل نشاط استثماري.',
+                en: 'Unclear eligibility conditions for incentives per economic activity.',
+              },
+              {
+                num: '05',
+                ar: 'صعوبة تحديد مدى ملاءمة المنطقة لطبيعة المشروع.',
+                en: 'Hard to evaluate how well a zone matches specific project needs.',
+              },
+              {
+                num: '06',
+                ar: 'صعوبة المقارنة بين التكاليف والمزايا القانونية واللوجستية.',
+                en: 'Difficulties benchmarking documented costs, statutes, and logistics.',
+              },
+              {
+                num: '07',
+                ar: 'احتمالية الاعتماد على معلومات قديمة أو غير دقيقة.',
+                en: 'Risk of relying on superseded rules or unverified statements.',
+              },
+              {
+                num: '08',
+                ar: 'صعوبة تقييم أكثر من سيناريو استثماري قبل اتخاذ القرار.',
+                en: 'Inability to test multiple investment scenarios prior to deciding.',
+              },
+            ].map((prob) => (
+              <StaggerCard
+                key={prob.num}
+                className="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-2"
+              >
+                <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#0B192C] text-amber-300 text-xs font-mono-num font-bold">
+                  {prob.num}
+                </span>
+                <p className="text-xs sm:text-sm font-semibold text-[#0B192C] leading-relaxed">
+                  {prob[lang]}
+                </p>
+              </StaggerCard>
+            ))}
+          </RevealSection>
         </div>
       </section>
 
-      {/* Core Platform Capabilities Bento */}
+      {/* Section 6: The 6 Core Platform Modules with Gold Geometric Line Icons (PDF Pages 6–10, 12–13) */}
       <section className="max-w-[1360px] mx-auto px-4 sm:px-8 py-12 sm:py-14 space-y-8">
         <RevealBlock className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="space-y-1.5 max-w-2xl">
             <p className="text-xs font-semibold text-emerald-700">
-              {lang === 'ar' ? 'منظومة الأدوات التحليلية' : 'Analytical Suite'}
+              {lang === 'ar' ? 'ما تقدمه المنصة للمستثمر' : '6 Integrated Core Modules'}
             </p>
             <h2 className="text-2xl sm:text-3xl font-bold text-[#0B192C]">
-              {lang === 'ar' ? 'كل ما تحتاجه لتقييم الفرص في مكان واحد' : 'Core Capabilities in InvestIQ'}
+              {lang === 'ar'
+                ? 'الوظائف الست الرئيسية في منصة ZERRONM Invest'
+                : 'Core Modules Inside ZERRONM Invest'}
             </h2>
           </div>
           <MotionButton
@@ -606,156 +909,241 @@ export const LandingPage: React.FC<LandingPageProps> = ({ lang, onNavigate }) =>
             className="self-start sm:self-auto inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0B192C] hover:bg-[#13294B] text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <span>{t(UI_TEXT.common.openDashboard, lang)}</span>
-            <ArrowIcon className="w-4 h-4" />
+            <ArrowIcon className="w-4 h-4 text-amber-300" />
           </MotionButton>
         </RevealBlock>
 
-        <RevealSection className="grid md:grid-cols-3 gap-5">
-          <StaggerCard className="md:col-span-2 bg-white border border-slate-200 rounded-2xl p-6 flex flex-col justify-between space-y-6">
-            <div className="space-y-3">
-              <div className="flex items-center gap-2.5 text-[#0B192C]">
-                <AnimatedIconBadge className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700">
-                  <Scale className="w-4 h-4" />
-                </AnimatedIconBadge>
-                <h3 className="text-lg font-bold">
-                  {lang === 'ar'
-                    ? 'مقارنة تفاعلية ومستكشف حوافز خماسي التصنيف'
-                    : 'Interactive Comparison & 5-Pillar Incentives Explorer'}
-                </h3>
-              </div>
-              <p className="text-sm text-slate-600 leading-relaxed max-w-2xl">
-                {lang === 'ar'
-                  ? 'قارن بين SCZone وJAFZA عبر 10 محاور قابلة للتخصيص والأولويات، وتصفّح 12 حافزًا عبر 5 تصنيفات (الضريبية، الجمركية، المالية، التشريعية، والإدارية) مع السند القانوني وشروط الأهلية والقيود بكل وضوح.'
-                  : 'Compare SCZone and JAFZA across 10 priority-weighted criteria and inspect 12 statutory incentives across 5 pillars (Tax, Customs, Financial, Legislative, and Administrative) with full legal basis and eligibility rules.'}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <MotionButton
-                type="button"
-                onClick={() => onNavigate('incentives')}
-                className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-50 border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-[#0B192C] transition-colors cursor-pointer"
+        <RevealSection className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {[
+            {
+              num: '01',
+              icon: UserCheck,
+              title: { ar: 'ملف مشروعك (خطوة بخطوة)', en: 'Investor Profile' },
+              desc: {
+                ar: 'اكتب فكرة مشروعك وميزانيتك والعمالة والأسواق ببساطة—وحدّد أهم أولوياتك لنرشح لك المكان الأنسب فورًا.',
+                en: 'Describe your business type, budget, team size, and target customers in plain steps to get a tailored match.',
+              },
+              cta: { ar: 'ابدأ ملف مشروعك', en: 'Open Investor Profile' },
+              onClick: () => openAdvisorTab('analysis'),
+            },
+            {
+              num: '02',
+              icon: Scale,
+              title: { ar: 'مقارنة ذكية: مصر أم دبي؟', en: 'Smart Investment Comparison' },
+              desc: {
+                ar: 'مقارنة واضحة بين قناة السويس (مصر) وجبل علي (دبي) في الضرائب والتكاليف والشحن، تتحدث تلقائيًا حسب مشروعك.',
+                en: 'Clear side-by-side comparison of SCZone Egypt vs. JAFZA UAE across taxes, costs, and shipping tailored to your project.',
+              },
+              cta: { ar: 'افتح المقارنة', en: 'Open Smart Comparison' },
+              onClick: () => onNavigate('compare'),
+            },
+            {
+              num: '03',
+              icon: FlaskConical,
+              title: { ar: 'محاكي القرار «ماذا لو؟»', en: 'Investment Decision Simulator' },
+              desc: {
+                ar: 'جرّب تغيير الميزانية أو نوع النشاط أو السوق وشوف فورًا: هل يتغير ترشيح المنطقة الأفضل لك؟',
+                en: 'Test What-If changes—different budget, business type, or target market—and instantly see if the best zone shifts.',
+              },
+              cta: { ar: 'جرّب المحاكي', en: 'Launch Simulator' },
+              onClick: () => onNavigate('simulator'),
+            },
+            {
+              num: '04',
+              icon: BadgePercent,
+              title: { ar: 'مكتشف المزايا والإعفاءات', en: 'Smart Incentive Finder' },
+              desc: {
+                ar: 'اعرف الإعفاءات الضريبية والجمركية والدعم الحكومي اللي مشروعك مؤهل ليها، وشروط كل ميزة بدون تعقيد.',
+                en: 'Discover tax breaks, customs exemptions, and grants your project qualifies for—with clear rules in plain language.',
+              },
+              cta: { ar: 'استكشف الحوافز', en: 'Open Incentive Finder' },
+              onClick: () => onNavigate('incentives'),
+            },
+            {
+              num: '05',
+              icon: BotMessageSquare,
+              title: { ar: 'المساعد الاستثماري الذكي', en: 'AI Investment Assistant' },
+              desc: {
+                ar: 'اسأل أي سؤال باللغة العامية أو الفصحى عن التأسيس والتكاليف والفرق بين المنطقتين وسيجيبك بمصادر موثقة.',
+                en: 'Ask any question in plain language about setup, costs, or zone differences and get clear, source-backed answers.',
+              },
+              cta: { ar: 'اسأل المساعد الآن', en: 'Open AI Assistant' },
+              onClick: () => onNavigate('assistant'),
+            },
+            {
+              num: '06',
+              icon: FileText,
+              title: { ar: 'تقرير القرار الاستثماري', en: 'Investment Decision Reports' },
+              desc: {
+                ar: 'احصل على ملخص شامل ومنظم لمشروعك يوضح المميزات والعيوب والتوصية النهائية، جاهز للحفظ أو الطباعة PDF.',
+                en: 'Generate a clean, printable & cloud-saved 11-section decision brief summarizing pros, cons, incentives, and verdict.',
+              },
+              cta: { ar: 'اطلع على التقارير', en: 'Open Decision Reports' },
+              onClick: () => onNavigate('reports'),
+            },
+          ].map((mod) => {
+            const Icon = mod.icon;
+            return (
+              <StaggerCard
+                key={mod.num}
+                className="bg-white border border-slate-200 hover:border-amber-300/90 rounded-2xl p-6 flex flex-col justify-between space-y-5 transition-colors"
               >
-                <BadgePercent className="w-3.5 h-3.5 text-emerald-700" />
-                <span>{t(UI_TEXT.navFull.incentives, lang)}</span>
-              </MotionButton>
-              <MotionButton
-                type="button"
-                onClick={() => onNavigate('compare')}
-                className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-50 border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-[#0B192C] transition-colors cursor-pointer"
-              >
-                <Scale className="w-3.5 h-3.5 text-[#0B192C]" />
-                <span>{t(UI_TEXT.navFull.compare, lang)}</span>
-              </MotionButton>
-            </div>
-          </StaggerCard>
-
-          <StaggerCard className="bg-white border border-slate-200 rounded-2xl p-6 flex flex-col justify-between space-y-5">
-            <div className="space-y-3">
-              <div className="flex items-center gap-2.5 text-[#0B192C]">
-                <AnimatedIconBadge className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700">
-                  <ShieldCheck className="w-4 h-4" />
-                </AnimatedIconBadge>
-                <h3 className="text-lg font-bold">
-                  {lang === 'ar' ? 'دقة المؤشرات الاقتصادية' : 'Verified Indicator Integrity'}
-                </h3>
-              </div>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                {lang === 'ar'
-                  ? 'فصل محاسبي تام بين الاستثمارات المعلنة والتعاقدات المؤكدة وتدفقات الاستثمار الفعلي مع توضيح مصادر كل رقم ووحدته.'
-                  : 'Strict separation between announced, contracted, and actual FDI figures with source attribution and clear metric units.'}
-              </p>
-            </div>
-            <MotionButton
-              type="button"
-              onClick={() => onNavigate('indicators')}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B192C] hover:text-emerald-700 cursor-pointer"
-            >
-              <TrendingUp className="w-4 h-4" />
-              <span>{t(UI_TEXT.navFull.indicators, lang)}</span>
-            </MotionButton>
-          </StaggerCard>
-
-          <StaggerCard className="bg-white border border-slate-200 rounded-2xl p-6 flex flex-col justify-between space-y-5">
-            <div className="space-y-3">
-              <div className="flex items-center gap-2.5 text-[#0B192C]">
-                <AnimatedIconBadge className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700">
-                  <Calculator className="w-4 h-4" />
-                </AnimatedIconBadge>
-                <h3 className="text-lg font-bold">
-                  {lang === 'ar' ? 'حاسبة الجدوى المالية' : 'Financial Feasibility Engine'}
-                </h3>
-              </div>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                {lang === 'ar'
-                  ? 'نمذجة فورية لمؤشرات ROI وNPV وIRR وفترة الاسترداد وجدول التدفقات السنوية بعملة موحدة وحفظها في حسابك.'
-                  : 'Real-time computation of ROI, NPV, IRR, Payback Period, and multi-year cash flows saved directly to your portfolio.'}
-              </p>
-            </div>
-            <MotionButton
-              type="button"
-              onClick={() => onNavigate('calculator')}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B192C] hover:text-emerald-700 cursor-pointer"
-            >
-              <Calculator className="w-4 h-4" />
-              <span>{t(UI_TEXT.navFull.calculator, lang)}</span>
-            </MotionButton>
-          </StaggerCard>
-
-          <StaggerCard className="md:col-span-2 bg-[#0B192C] text-white rounded-2xl p-6 flex flex-col justify-between space-y-5">
-            <div className="space-y-3">
-              <div className="flex items-center gap-2.5">
-                <AnimatedIconBadge className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400">
-                  <BrainCircuit className="w-4 h-4" />
-                </AnimatedIconBadge>
-                <h3 className="text-lg font-bold">
-                  {lang === 'ar' ? 'المساعد الاستثماري الذكي InvestIQ AI' : 'InvestIQ AI Advisory Assistant'}
-                </h3>
-              </div>
-              <p className="text-sm text-slate-300 leading-relaxed max-w-2xl">
-                {lang === 'ar'
-                  ? 'اسأل فورًا عبر الذكاء الاصطناعي عن الفروق التشريعية والضريبية بين قناة السويس وجبل علي، شروط الحوافز، مؤشرات الأداء، وطرق احتساب الجدوى المالية بإجابات موثقة بالمصادر.'
-                  : 'Get instant source-cited answers powered by Gemini AI on SCZone vs. JAFZA regulations, tax rules, customs privileges, economic indicators, and financial valuation formulas.'}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <MotionButton
-                type="button"
-                onClick={() => onNavigate('assistant')}
-                className="min-h-[42px] px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
-              >
-                {t(UI_TEXT.navFull.assistant, lang)}
-              </MotionButton>
-              <MotionButton
-                type="button"
-                onClick={() => onNavigate('account')}
-                className="min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition-colors cursor-pointer"
-              >
-                <CircleUserRound className="w-3.5 h-3.5 text-emerald-400" />
-                <span>{t(UI_TEXT.navFull.account, lang)}</span>
-              </MotionButton>
-            </div>
-          </StaggerCard>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="w-11 h-11 rounded-xl bg-[#0B192C] border border-amber-400/50 text-amber-300 flex items-center justify-center">
+                      <Icon className="w-5 h-5" strokeWidth={1.8} />
+                    </div>
+                    <span className="text-xs font-mono-num font-bold text-slate-400">
+                      {mod.num}
+                    </span>
+                  </div>
+                  <h3 className="text-lg font-bold text-[#0B192C]">
+                    {t(mod.title, lang)}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    {t(mod.desc, lang)}
+                  </p>
+                </div>
+                <MotionButton
+                  type="button"
+                  onClick={mod.onClick}
+                  className="min-h-[38px] inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:text-[#0B192C] cursor-pointer"
+                >
+                  <span>{t(mod.cta, lang)}</span>
+                  <ArrowIcon className="w-3.5 h-3.5" />
+                </MotionButton>
+              </StaggerCard>
+            );
+          })}
         </RevealSection>
 
-        {/* Before vs. With InvestIQ Executive Value Comparison */}
+        {/* Expandable Deep Methodology, Innovation & Research Details */}
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <p className="text-sm font-bold text-[#0B192C]">
+              {lang === 'ar'
+                ? 'هل تريد معرفة المنهجية العلمية ونقاط الابتكار والأسئلة الشائعة؟'
+                : 'Want to inspect our methodology, innovation pillars & FAQ?'}
+            </p>
+            <p className="text-xs text-slate-500">
+              {lang === 'ar'
+                ? 'أخفينا التفاصيل الأكاديمية والبحثية لتبسيط الصفحة، ويمكنك فتحها في أي وقت بنقرة واحدة.'
+                : 'Academic background and methodological comparisons are tucked away to keep this page simple—expand anytime.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowDetailedMethodology((prev) => !prev)}
+            className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-[#0B192C] whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {showDetailedMethodology
+              ? lang === 'ar'
+                ? 'إخفاء التفاصيل الإضافية'
+                : 'Hide Extra Details'
+              : lang === 'ar'
+                ? 'عرض المنهجية والأسئلة الشائعة'
+                : 'Show Methodology & FAQ'}
+          </button>
+        </div>
+
+        {showDetailedMethodology && (
+          <div className="space-y-8">
+
+        {/* Section 7: 5 Innovation Pillars (PDF Pages 10-11) */}
+        <RevealBlock className="bg-[#0B192C] text-white rounded-2xl p-6 sm:p-8 border border-slate-800 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-slate-800 pb-4">
+            <div className="space-y-1">
+              <p className="text-xs font-semibold text-amber-300">
+                {lang === 'ar' ? 'ما الجديد في ZERRONM Invest وما يميزها' : 'Innovation Pillars'}
+              </p>
+              <h3 className="text-xl sm:text-2xl font-bold text-white">
+                {lang === 'ar'
+                  ? 'نقاط الابتكار والقيمة المضافة للتجربة المتكاملة'
+                  : '5 Core Differentiators of ZERRONM Invest'}
+              </h3>
+            </div>
+            <p className="text-xs text-emerald-300 font-medium max-w-md">
+              {lang === 'ar'
+                ? 'المنصة لا تكتفي بإخبار المستثمر بما تقدمه المنطقة، بل تساعده على فهم مدى ملاءمة ما تقدمه لاحتياجات مشروعه.'
+                : 'ZERRONM Invest goes beyond listing zone features—it explains how well each feature aligns with your project needs.'}
+            </p>
+          </div>
+
+          <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            {[
+              {
+                num: '1',
+                arTitle: 'المقارنة حسب احتياجات المستثمر',
+                enTitle: 'Priority-Driven Comparison',
+                arDesc: 'تخصيص المقارنة وفق طبيعة كل مشروع وأولوياته بدل القوائم الثابتة.',
+                enDesc: 'Tailors evaluation dynamically to each project’s real priority weights.',
+              },
+              {
+                num: '2',
+                arTitle: 'محاكاة القرار قبل الالتزام',
+                enTitle: 'What-If Decision Simulation',
+                arDesc: 'تغيير الافتراضات وملاحظة أثرها المباشر على التوصية والدرجات.',
+                enDesc: 'Mutate assumptions and inspect causal impacts before committing capital.',
+              },
+              {
+                num: '3',
+                arTitle: 'الحوافز المرتبطة بشروطها',
+                enTitle: 'Condition-Linked Incentives',
+                arDesc: 'بيان من يستفيد من الحافز وتحت أي شروط واستثناءات قانونية.',
+                enDesc: 'Maps exactly who qualifies under which statutory rules and exclusions.',
+              },
+              {
+                num: '4',
+                arTitle: 'توثيق المعلومات والمراجعة',
+                enTitle: 'Audited Source Lineage',
+                arDesc: 'ربط كل رقم وميزة بالمصدر الرسمي وتاريخ آخر مراجعة وحالته القانونية.',
+                enDesc: 'Every claim carries its official source, review date, and legal status.',
+              },
+              {
+                num: '5',
+                arTitle: 'التوصية المفسّرة والشفافة',
+                enTitle: 'Explainable Verdict & Gaps',
+                arDesc: 'تفسير أسباب الترجيح وإظهار نقص البيانات بدل إعطاء نتيجة مضللة.',
+                enDesc: 'Explains why a zone leads and flags missing official data transparently.',
+              },
+            ].map((inn) => (
+              <div
+                key={inn.num}
+                className="bg-[#11233D] border border-slate-700/80 rounded-xl p-4 space-y-2"
+              >
+                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-400 text-[#0B192C] text-xs font-mono-num font-bold">
+                  {inn.num}
+                </span>
+                <h4 className="text-sm font-bold text-white leading-snug">
+                  {lang === 'ar' ? inn.arTitle : inn.enTitle}
+                </h4>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  {lang === 'ar' ? inn.arDesc : inn.enDesc}
+                </p>
+              </div>
+            ))}
+          </div>
+        </RevealBlock>
+
+        {/* Section 8: Before vs. With ZERRONM Invest (PDF Page 11) */}
         <RevealBlock className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-slate-100 pb-4">
             <div className="space-y-1">
               <p className="text-xs font-semibold text-emerald-700">
-                {lang === 'ar' ? 'القيمة المضافة لمنهجية InvestIQ' : 'Decision Quality Benchmark'}
+                {lang === 'ar' ? 'الفائدة التي تعود على المستثمر' : 'Investor Value Benchmark'}
               </p>
               <h3 className="text-xl sm:text-2xl font-bold text-[#0B192C]">
                 {lang === 'ar'
-                  ? 'قبل InvestIQ مقابل مع InvestIQ'
-                  : 'Before InvestIQ vs. With InvestIQ'}
+                  ? 'قبل استخدام التطبيق مقابل بعد استخدام ZERRONM Invest'
+                  : 'Before vs. With ZERRONM Invest'}
               </h3>
             </div>
             <MotionButton
               type="button"
-              onClick={() => onNavigate('advisor')}
+              onClick={() => openAdvisorTab('analysis')}
               className="self-start sm:self-auto min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
-              <span>{lang === 'ar' ? 'جرّب مصفوفة القرار الآن' : 'Launch Decision Matrix'}</span>
+              <span>{lang === 'ar' ? 'جرّب المنصة الآن' : 'Try ZERRONM Invest Now'}</span>
               <ArrowIcon className="w-3.5 h-3.5" />
             </MotionButton>
           </div>
@@ -764,72 +1152,168 @@ export const LandingPage: React.FC<LandingPageProps> = ({ lang, onNavigate }) =>
             <div className="rounded-xl bg-slate-50 border border-slate-200 p-5 space-y-3">
               <p className="text-sm font-bold text-slate-700">
                 {lang === 'ar'
-                  ? 'قبل InvestIQ (البحث اليدوي المتفرق)'
-                  : 'Before InvestIQ (Fragmented Manual Research)'}
+                  ? 'قبل استخدام التطبيق'
+                  : 'Before Using ZERRONM Invest'}
               </p>
               <ul className="space-y-2.5 text-xs sm:text-sm text-slate-600 leading-relaxed">
-                <li className="flex items-start gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-slate-400 mt-2 shrink-0" />
-                  <span>
-                    {lang === 'ar'
-                      ? 'تنقل بطيء بين عشرات ملفات PDF والمواد القانونية المتفرقة دون توحيد للمفاهيم.'
-                      : 'Time-consuming manual cross-checking across fragmented PDFs and unaligned statutory texts.'}
-                  </span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-slate-400 mt-2 shrink-0" />
-                  <span>
-                    {lang === 'ar'
-                      ? 'خطر الاعتماد على حوافز تاريخية ملغاة (مثل 10% لعام 2002 أو الإعفاء الشامل 1985) أو خلط التعاقدات بالتدفقات النقدية.'
-                      : 'High risk of relying on superseded rules (2002 10% flat tax or 1985 blanket holiday) or conflating contracts with cash FDI.'}
-                  </span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-slate-400 mt-2 shrink-0" />
-                  <span>
-                    {lang === 'ar'
-                      ? 'غياب الأوزان المرجحة لأولويات المشروع وصعوبة اختبار حساسية القرار عند تغير الافتراضات.'
-                      : 'Static un-weighted comparisons with no structured What-If sensitivity across assumptions.'}
-                  </span>
-                </li>
+                {[
+                  { ar: 'البحث في مواقع متعددة', en: 'Researching across multiple disconnected websites' },
+                  { ar: 'مقارنة عامة بين المناطق', en: 'Generic static comparisons across zones' },
+                  { ar: 'صعوبة معرفة شروط الحوافز', en: 'Difficulty identifying incentive eligibility rules' },
+                  { ar: 'صعوبة تقييم البدائل', en: 'Hard to evaluate alternative scenarios before deciding' },
+                  { ar: 'معلومات قديمة أو غير موثقة', en: 'Risk of outdated or unverified figures' },
+                  { ar: 'قرار مبني على معلومات متفرقة', en: 'Decisions based on scattered fragments' },
+                ].map((item, idx) => (
+                  <li key={idx} className="flex items-start gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-slate-400 mt-2 shrink-0" />
+                    <span>{item[lang]}</span>
+                  </li>
+                ))}
               </ul>
             </div>
 
             <div className="rounded-xl bg-emerald-50/55 border border-emerald-200 p-5 space-y-3">
               <p className="text-sm font-bold text-[#0B192C]">
                 {lang === 'ar'
-                  ? 'مع InvestIQ (ذكاء استثماري مرجّح وشفاف)'
-                  : 'With InvestIQ (Weighted & Source-Verified Intelligence)'}
+                  ? 'بعد استخدام ZERRONM Invest'
+                  : 'After Using ZERRONM Invest'}
               </p>
               <ul className="space-y-2.5 text-xs sm:text-sm text-slate-700 leading-relaxed">
-                <li className="flex items-start gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 mt-2 shrink-0" />
-                  <span>
-                    {lang === 'ar'
-                      ? 'تقييم مرجّح عبر 9 أبعاد أولوية ومحاكاة فورية (What-If) تكشف أثر كل تغيير على المنطقة الأنسب.'
-                      : '9-priority weighted decision scoring paired with live What-If sensitivity showing exact driver deltas.'}
-                  </span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 mt-2 shrink-0" />
-                  <span>
-                    {lang === 'ar'
-                      ? 'مستكشف ذكي يضم 12 حافزًا عبر 5 تصنيفات (ضريبية، جمركية، مالية، تشريعية، إدارية) مع فحص الأهلية الآلي وتقرير تنفيذي من 8 أقسام.'
-                      : 'Smart 5-pillar explorer across 12 verified incentives with automated profile matching and an 8-section executive report.'}
-                  </span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 mt-2 shrink-0" />
-                  <span>
-                    {lang === 'ar'
-                      ? 'إفصاح صريح عن نقص البيانات وعدم توافر السلاسل غير المنشورة دون أي تقدير غير موثق.'
-                      : 'Explicit transparency disclosures whenever official tariffs or disaggregated historical series are unpublished.'}
-                  </span>
-                </li>
+                {[
+                  { ar: 'الوصول للمعلومات من منصة واحدة', en: 'Unified access to verified intelligence in one platform' },
+                  { ar: 'مقارنة مخصصة للمشروع', en: 'Project-tailored comparison weighted by investor priorities' },
+                  { ar: 'توضيح شروط الاستفادة', en: 'Clear eligibility conditions, exclusions & legal basis' },
+                  { ar: 'محاكاة سيناريوهات مختلفة', en: 'Interactive What-If scenario testing prior to commitment' },
+                  { ar: 'مصادر وتواريخ مراجعة', en: 'Official source citations, review dates & gap transparency' },
+                  { ar: 'تقرير يساعد في دعم القرار', en: 'Structured 8-section report supporting your decision' },
+                ].map((item, idx) => (
+                  <li key={idx} className="flex items-start gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 mt-2 shrink-0" />
+                    <span>{item[lang]}</span>
+                  </li>
+                ))}
               </ul>
             </div>
           </div>
+
+          <p className="text-xs text-slate-600 pt-2 border-t border-slate-100 leading-relaxed font-medium">
+            {t(UI_TEXT.common.platformDisclaimer, lang)}
+          </p>
         </RevealBlock>
+
+        {/* Sections 4, 10, 13: Thesis Connection, Interdisciplinary Integration & Expected Q&A (PDF Pages 4, 14, 16-17) */}
+        <RevealSection className="grid lg:grid-cols-12 gap-6">
+          <StaggerCard className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+            <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+              <div className="w-9 h-9 rounded-xl bg-[#0B192C] text-amber-300 flex items-center justify-center shrink-0">
+                <GraduationCap className="w-4 h-4" />
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold text-emerald-700">
+                  {lang === 'ar' ? 'مشروع تخرج مشترك وتكامل تخصصي' : 'Applied Research & Dept Integration'}
+                </p>
+                <h3 className="text-base font-bold text-[#0B192C]">
+                  {lang === 'ar' ? 'علوم مصرفية واستثمار × نظم المعلومات' : 'Banking & Investment × Information Systems'}
+                </h3>
+              </div>
+            </div>
+
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs text-slate-700 leading-relaxed space-y-1">
+              <p className="font-bold text-[#0B192C]">
+                {lang === 'ar' ? 'موضوع البحث العلمي المرتبط بالإصدار الأول:' : 'Linked Research Scope (v1.0):'}
+              </p>
+              <p>
+                {lang === 'ar'
+                  ? '«دور حوافز الاستثمار في تعزيز الاستثمار الأجنبي المباشر: دراسة مقارنة بين المنطقة الاقتصادية لقناة السويس في مصر والمنطقة الحرة بجبل علي في دولة الإمارات العربية المتحدة (2014–2026)»'
+                  : '"The Role of Investment Incentives in Promoting FDI: A Comparative Study between SCZone (Egypt) and JAFZA (UAE) (2014–2026)"'}
+              </p>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div className="space-y-1">
+                <p className="font-bold text-[#0B192C] flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>{lang === 'ar' ? 'قسم علوم مصرفية واستثمار:' : 'Banking & Investment Dept:'}</span>
+                </p>
+                <p className="text-slate-600 leading-relaxed">
+                  {lang === 'ar'
+                    ? 'تحديد المعايير الاقتصادية، دراسة الحوافز والتشريعات، جمع البيانات الرسمية، وتحديد معايير تقييم المناطق والتحقق من دقتها.'
+                    : 'Economic & investment criteria, incentives & laws analysis, official data auditing, and investor evaluation metrics.'}
+                </p>
+              </div>
+              <div className="space-y-1">
+                <p className="font-bold text-[#0B192C] flex items-center gap-1.5">
+                  <Layers className="w-3.5 h-3.5 text-amber-600" />
+                  <span>{lang === 'ar' ? 'قسم نظم المعلومات:' : 'Information Systems Dept:'}</span>
+                </p>
+                <p className="text-slate-600 leading-relaxed">
+                  {lang === 'ar'
+                    ? 'تصميم وبرمجة المنصة، بناء قاعدة البيانات، تطوير محرك المقارنة ومحاكي القرار والمساعد الذكي، وتأمين البيانات وإصدار التقارير التفاعلية.'
+                    : 'Platform architecture, database modeling, weighted comparison engine, What-If simulator, source-grounded AI, security & custom reporting.'}
+                </p>
+              </div>
+            </div>
+          </StaggerCard>
+
+          <StaggerCard className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+            <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+              <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                <HelpCircle className="w-4 h-4" />
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold text-emerald-700">
+                  {lang === 'ar' ? 'منهجية المنصة وضوابطها' : 'Governance & Methodology FAQ'}
+                </p>
+                <h3 className="text-base font-bold text-[#0B192C]">
+                  {lang === 'ar' ? 'إجابات سريعة حول آلية عمل ZERRONM Invest' : 'How ZERRONM Invest Evaluates Decisions'}
+                </h3>
+              </div>
+            </div>
+
+            <div className="grid sm:grid-cols-2 gap-3 text-xs">
+              {[
+                {
+                  q: { ar: 'ما الفرق بينها وبين المواقع الرسمية للمناطق؟', en: 'How is it different from official zone websites?' },
+                  a: {
+                    ar: 'المواقع الرسمية تعرض معلومات كل منطقة منفردة، أما ZERRONM Invest فتجمع المعلومات الموثقة وتحوّلها لمقارنة مخصصة وتحليل وتوصية مفسّرة.',
+                    en: 'Official portals present single-zone info; ZERRONM Invest unifies verified facts into personalized weighted comparison & scenario analysis.',
+                  },
+                },
+                {
+                  q: { ar: 'هل تختار المنصة مصر أم الإمارات بشكل مطلق؟', en: 'Does the platform pick Egypt or UAE unconditionally?' },
+                  a: {
+                    ar: 'لا؛ التوصية ترتبط بطبيعة المشروع وأولويات المستثمر وتختلف من مشروع لآخر، وقد تظهر كنتيجة غير حاسمة عند تقارب الدرجات أو نقص البيانات.',
+                    en: 'No—recommendations depend on project profile & priorities and flag inconclusive trade-offs when data is incomplete or scores are close.',
+                  },
+                },
+                {
+                  q: { ar: 'هل الذكاء الاصطناعي هو الذي يتخذ القرار؟', en: 'Does AI make the investment decision?' },
+                  a: {
+                    ar: 'الذكاء الاصطناعي يفسر الأسئلة والبيانات من القاعدة الموثقة، بينما تعتمد التوصية على معايير مقارنة واضحة ومصادر موثقة لا على إجابات غير موثقة.',
+                    en: 'AI interprets investor queries against the verified database, while scoring relies on transparent rules and official citations.',
+                  },
+                },
+                {
+                  q: { ar: 'هل المنصة قابلة للتوسع لمناطق أخرى مستقبلاً؟', en: 'Can more investment zones be added later?' },
+                  a: {
+                    ar: 'نعم، الإصدار الأول يركز على SCZone وJAFZA ارتباطًا بموضوع البحث، وبنية البيانات مصممة لإضافة مناطق أخرى بعد توثيق بياناتها.',
+                    en: 'Yes—v1.0 focuses on SCZone & JAFZA with an extensible schema ready for additional free and economic zones once verified data is supplied.',
+                  },
+                },
+              ].map((faq, idx) => (
+                <div
+                  key={idx}
+                  className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1.5"
+                >
+                  <p className="font-bold text-[#0B192C]">{t(faq.q, lang)}</p>
+                  <p className="text-slate-600 leading-relaxed">{t(faq.a, lang)}</p>
+                </div>
+              ))}
+            </div>
+          </StaggerCard>
+        </RevealSection>
+          </div>
+        )}
 
         <div className="no-print">
           <PWAInstallButton lang={lang} variant="card" />
@@ -840,37 +1324,30 @@ export const LandingPage: React.FC<LandingPageProps> = ({ lang, onNavigate }) =>
       <footer className="bg-white border-t border-slate-200 px-4 sm:px-8 py-8">
         <div className="max-w-[1360px] mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-5 text-xs text-slate-500">
           <div className="space-y-1.5">
-            <InvestIQLogo />
+            <ZERRONMInvestLogo />
             <p className="pt-1 max-w-xl">
               {t(UI_TEXT.common.platformDisclaimer, lang)}
             </p>
             <p className="text-[11px] text-slate-400 max-w-xl">
               {lang === 'ar'
-                ? 'منهجية تطبيقية تجمع بين التمويل والاستثمار ونظم معلومات الأعمال؛ نطاق البيانات التشريعية والاقتصادية 2014–2026 لـ SCZone وJAFZA ضمن بنية قابلة للتوسع لمناطق إضافية.'
-                : 'Applied Banking & Investment × Business Information Systems methodology scoped to 2014–2026 SCZone & JAFZA disclosures with an extensible multi-zone architecture.'}
+                ? 'منصة ذكية لدعم القرار الاستثماري — مشروع مشترك بين قسم علوم مصرفية واستثمار وقسم نظم المعلومات (SCZone · JAFZA).'
+                : 'ZERRONM Invest — Smart Investment Decision Support Platform (Banking & Investment × Information Systems · SCZone · JAFZA).'}
             </p>
           </div>
           <div className="no-print flex flex-wrap items-center gap-4 text-slate-600 font-medium">
             <button
               type="button"
-              onClick={() => onNavigate('advisor')}
-              className="text-emerald-700 hover:text-emerald-800 font-semibold cursor-pointer"
-            >
-              {t(UI_TEXT.nav.advisor, lang)}
-            </button>
-            <button
-              type="button"
               onClick={() => onNavigate('dashboard')}
-              className="hover:text-[#0B192C] cursor-pointer"
+              className="text-[#0B192C] hover:text-emerald-700 font-semibold cursor-pointer"
             >
               {t(UI_TEXT.nav.dashboard, lang)}
             </button>
             <button
               type="button"
-              onClick={() => onNavigate('zones')}
-              className="hover:text-[#0B192C] cursor-pointer"
+              onClick={() => openAdvisorTab('analysis')}
+              className="text-emerald-700 hover:text-emerald-800 font-semibold cursor-pointer"
             >
-              {t(UI_TEXT.nav.zones, lang)}
+              {t(UI_TEXT.nav.advisor, lang)}
             </button>
             <button
               type="button"
@@ -878,6 +1355,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ lang, onNavigate }) =>
               className="hover:text-[#0B192C] cursor-pointer"
             >
               {t(UI_TEXT.nav.compare, lang)}
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('incentives')}
+              className="hover:text-[#0B192C] cursor-pointer"
+            >
+              {t(UI_TEXT.nav.incentives, lang)}
             </button>
             <button
               type="button"
@@ -898,7 +1382,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ lang, onNavigate }) =>
               onClick={() => onNavigate('assistant')}
               className="inline-flex items-center gap-1 text-emerald-700 hover:text-emerald-800 font-semibold cursor-pointer"
             >
-              <BrainCircuit className="w-3.5 h-3.5" />
+              <Compass className="w-3.5 h-3.5" />
               <span>{t(UI_TEXT.nav.assistant, lang)}</span>
             </button>
           </div>

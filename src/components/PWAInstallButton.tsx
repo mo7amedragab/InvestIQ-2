@@ -89,10 +89,10 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                 {isInstalled
                   ? lang === 'ar'
                     ? 'التطبيق مثبّت حاليًا ويعمل كمنصة مستقلة مع دعم التشغيل دون اتصال.'
-                    : 'InvestIQ is currently installed and running in standalone app mode with offline support.'
+                    : 'ZERRONM Invest is currently installed and running in standalone app mode with offline support.'
                   : lang === 'ar'
-                    ? 'ثبّت InvestIQ كتطبيق مستقل على هاتف أندرويد أو جهاز الكمبيوتر للوصول السريع دون شريط المتصفح وتشغيل الحاسبة دون إنترنت.'
-                    : 'Install InvestIQ directly on Android or Desktop for a standalone window, launcher shortcuts, and offline feasibility modeling.'}
+                    ? 'ثبّت ZERRONM Invest كتطبيق مستقل على هاتف أندرويد أو جهاز الكمبيوتر للوصول السريع دون شريط المتصفح وتشغيل الحاسبة دون إنترنت.'
+                    : 'Install ZERRONM Invest directly on Android or Desktop for a standalone window, launcher shortcuts, and offline feasibility modeling.'}
               </p>
             </div>
           </div>
@@ -136,7 +136,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
             <motion.div
               role="dialog"
               aria-modal="true"
-              aria-label={lang === 'ar' ? 'تثبيت تطبيق InvestIQ' : 'Install InvestIQ App'}
+              aria-label={lang === 'ar' ? 'تثبيت تطبيق ZERRONM Invest' : 'Install ZERRONM Invest App'}
               initial={{ opacity: 0, y: 24, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 20, scale: 0.98 }}
@@ -149,14 +149,14 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                 <div className="flex items-center gap-3">
                   <img
                     src="/pwa-192x192.png"
-                    alt="InvestIQ Icon"
+                    alt="ZERRONM Invest Icon"
                     className="w-11 h-11 rounded-xl border border-slate-200 shrink-0"
                   />
                   <div>
                     <h3 className="text-base font-bold text-[#0B192C]">
                       {lang === 'ar'
-                        ? 'تثبيت InvestIQ كتطبيق مستقل'
-                        : 'Install InvestIQ App'}
+                        ? 'تثبيت ZERRONM Invest كتطبيق مستقل'
+                        : 'Install ZERRONM Invest App'}
                     </h3>
                     <p className="text-xs text-slate-500">
                       {lang === 'ar'
@@ -219,7 +219,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                   <li>
                     {lang === 'ar'
                       ? 'افتح المنصة في متصفح Chrome على جهاز الأندرويد.'
-                      : 'Open InvestIQ in Google Chrome on your Android device.'}
+                      : 'Open ZERRONM Invest in Google Chrome on your Android device.'}
                   </li>
                   <li>
                     {lang === 'ar'
@@ -239,7 +239,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                   <li>
                     {lang === 'ar'
                       ? 'افتح المنصة في Chrome أو Microsoft Edge على Windows أو macOS.'
-                      : 'Open InvestIQ in Chrome or Edge on Windows, macOS, or Linux.'}
+                      : 'Open ZERRONM Invest in Chrome or Edge on Windows, macOS, or Linux.'}
                   </li>
                   <li>
                     {lang === 'ar'
@@ -248,8 +248,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                   </li>
                   <li>
                     {lang === 'ar'
-                      ? 'اختر «تثبيت InvestIQ» لتشغيلها كمنصة سطح مكتب مستقلة مع اختصارات سريعة.'
-                      : 'Confirm "Install InvestIQ" to launch in a dedicated desktop window with taskbar shortcuts.'}
+                      ? 'اختر «تثبيت ZERRONM Invest» لتشغيلها كمنصة سطح مكتب مستقلة مع اختصارات سريعة.'
+                      : 'Confirm "Install ZERRONM Invest" to launch in a dedicated desktop window with taskbar shortcuts.'}
                   </li>
                 </ol>
               )}
@@ -259,7 +259,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                   <li>
                     {lang === 'ar'
                       ? 'افتح المنصة في متصفح Safari على iPhone أو iPad.'
-                      : 'Open InvestIQ in Safari on your iPhone or iPad.'}
+                      : 'Open ZERRONM Invest in Safari on your iPhone or iPad.'}
                   </li>
                   <li>
                     {lang === 'ar'

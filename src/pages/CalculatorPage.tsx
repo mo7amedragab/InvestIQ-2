@@ -28,6 +28,7 @@ import {
 } from 'recharts';
 import { useAuth } from '../context/AuthContext';
 import {
+  formatFirestoreUiError,
   saveUserProject,
   updateUserProject,
   type SavedProjectRecord,
@@ -58,6 +59,8 @@ interface YearlyCashFlow {
   revenue: number;
   opex: number;
   ebitda: number;
+  depreciation: number;
+  lossCarriedUsed: number;
   tax: number;
   taxSaved: number;
   netCashFlow: number;
@@ -71,6 +74,7 @@ interface SimulationResult {
   capex: number;
   npv: number;
   roiPct: number;
+  profitabilityIndex: number;
   irrPct: number | null;
   simplePayback: number | null;
   discountedPayback: number | null;
@@ -78,6 +82,8 @@ interface SimulationResult {
   totalTaxPaid: number;
   totalTaxSaved: number;
   effectiveTaxRatePct: number;
+  ebitdaMarginYr1Pct: number;
+  activeShieldCap: number;
   schedule: YearlyCashFlow[];
 }
 
@@ -126,32 +132,79 @@ function simulateCashFlows(params: {
   discountRate: number;
   taxRate: number;
   useSectorAShield: boolean;
+  paidUpCapitalPct?: number;
+  depreciationYears?: number;
 }): SimulationResult {
-  const { capex, rev0, opex0, gRev, gOpex, years, discountRate, taxRate, useSectorAShield } = params;
+  const {
+    capex,
+    rev0,
+    opex0,
+    gRev,
+    gOpex,
+    years,
+    discountRate,
+    taxRate,
+    useSectorAShield,
+    paidUpCapitalPct = 100,
+    depreciationYears = 0,
+  } = params;
   const schedule: YearlyCashFlow[] = [];
   let cumCF = -capex;
   let cumDiscCF = -capex;
   let simplePayback: number | null = null;
   let discountedPayback: number | null = null;
-  // Law 72/2017 Sector A: 50% of CAPEX deductible from taxable profits over Years 1-7 (capped at 80% paid-up capital)
-  let remainingShield = useSectorAShield ? Math.min(capex * 0.5, capex * 0.8) : 0;
-  let totalEbitdaPos = 0;
+
+  // Law 72/2017 Sector A: 50% of investment cost deductible from taxable net profit over Years 1-7,
+  // capped at 80% of Paid-Up Capital.
+  const paidUpCapital = capex * (Math.min(100, Math.max(10, paidUpCapitalPct)) / 100);
+  const activeShieldCap = useSectorAShield ? Math.min(capex * 0.5, paidUpCapital * 0.8) : 0;
+  let remainingShield = activeShieldCap;
+
+  // Statutory 5-year operating loss carryforward queue
+  const lossCarryQueue: { expiresAfterYear: number; remaining: number }[] = [];
+  let totalPositiveEbt = 0;
 
   for (let y = 1; y <= years; y++) {
     const revenue = rev0 * Math.pow(1 + gRev, y - 1);
     const opex = opex0 * Math.pow(1 + gOpex, y - 1);
     const ebitda = revenue - opex;
-    if (ebitda > 0) totalEbitdaPos += ebitda;
+    const depreciation =
+      depreciationYears > 0 && y <= depreciationYears ? capex / depreciationYears : 0;
+    const ebt = ebitda - depreciation;
+
+    // Expire losses older than 5 years
+    while (lossCarryQueue.length > 0 && lossCarryQueue[0].expiresAfterYear < y) {
+      lossCarryQueue.shift();
+    }
+
+    let lossCarriedUsed = 0;
+    let incomeAfterLoss = ebt;
+
+    if (ebt < 0) {
+      lossCarryQueue.push({ expiresAfterYear: y + 5, remaining: Math.abs(ebt) });
+      incomeAfterLoss = 0;
+    } else if (ebt > 0) {
+      totalPositiveEbt += ebt;
+      let needed = ebt;
+      for (let i = 0; i < lossCarryQueue.length && needed > 0; i++) {
+        const take = Math.min(needed, lossCarryQueue[i].remaining);
+        lossCarryQueue[i].remaining -= take;
+        lossCarriedUsed += take;
+        needed -= take;
+      }
+      incomeAfterLoss = needed;
+    }
 
     const shieldUsed =
-      useSectorAShield && y <= 7 && ebitda > 0 && remainingShield > 0
-        ? Math.min(ebitda, remainingShield)
+      useSectorAShield && y <= 7 && incomeAfterLoss > 0 && remainingShield > 0
+        ? Math.min(incomeAfterLoss, remainingShield)
         : 0;
     remainingShield -= shieldUsed;
 
-    const taxableProfit = ebitda > 0 ? Math.max(0, ebitda - shieldUsed) : 0;
+    const taxableProfit = Math.max(0, incomeAfterLoss - shieldUsed);
     const tax = taxableProfit * taxRate;
     const taxSaved = shieldUsed * taxRate;
+    // Operating Free Cash Flow: non-cash depreciation is NOT deducted from cash flow, only lowers taxable profit
     const netCashFlow = ebitda - tax;
     const discountedCashFlow = netCashFlow / Math.pow(1 + discountRate, y);
 
@@ -172,6 +225,8 @@ function simulateCashFlows(params: {
       revenue,
       opex,
       ebitda,
+      depreciation,
+      lossCarriedUsed,
       tax,
       taxSaved,
       netCashFlow,
@@ -185,16 +240,19 @@ function simulateCashFlows(params: {
   const totalDiscountedInflows = schedule.reduce((s, row) => s + row.discountedCashFlow, 0);
   const totalTaxPaid = schedule.reduce((s, row) => s + row.tax, 0);
   const totalTaxSaved = schedule.reduce((s, row) => s + row.taxSaved, 0);
-  const effectiveTaxRatePct = totalEbitdaPos > 0 ? (totalTaxPaid / totalEbitdaPos) * 100 : 0;
+  const effectiveTaxRatePct = totalPositiveEbt > 0 ? (totalTaxPaid / totalPositiveEbt) * 100 : 0;
   const npv = totalDiscountedInflows - capex;
+  const profitabilityIndex = capex > 0 ? totalDiscountedInflows / capex : 0;
   const roiPct = ((totalNetCashInflows - capex) / capex) * 100;
   const irrPct = calculateIRR([-capex, ...schedule.map((row) => row.netCashFlow)]);
+  const ebitdaMarginYr1Pct = rev0 > 0 ? ((rev0 - opex0) / rev0) * 100 : 0;
 
   return {
     isValid: true,
     capex,
     npv,
     roiPct,
+    profitabilityIndex,
     irrPct,
     simplePayback,
     discountedPayback,
@@ -202,6 +260,8 @@ function simulateCashFlows(params: {
     totalTaxPaid,
     totalTaxSaved,
     effectiveTaxRatePct,
+    ebitdaMarginYr1Pct,
+    activeShieldCap,
     schedule,
   };
 }
@@ -225,6 +285,22 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
   const { user, refreshWorkspaceData } = useAuth();
 
   const [calcMode, setCalcMode] = useState<CalcMode>('single');
+  const [simpleCalc, setSimpleCalc] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem('zerronm_calc_simple');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+  const toggleSimpleCalc = (next: boolean) => {
+    setSimpleCalc(next);
+    try {
+      window.localStorage.setItem('zerronm_calc_simple', String(next));
+    } catch {
+      // ignore
+    }
+  };
   const [nameDirty, setNameDirty] = useState(false);
   const [sectorDirty, setSectorDirty] = useState(false);
 
@@ -245,7 +321,13 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
   const [discountRatePct, setDiscountRatePct] = useState<string>('12');
   const [taxRatePct, setTaxRatePct] = useState<string>('22.5');
   const [sectorAShieldEnabled, setSectorAShieldEnabled] = useState<boolean>(true);
+  const [paidUpCapitalPct, setPaidUpCapitalPct] = useState<string>('100');
+  const [depreciationYears, setDepreciationYears] = useState<string>('0');
   const [jafzaCompareRatePct, setJafzaCompareRatePct] = useState<'0' | '9'>('0');
+  const [duelSczoneShield, setDuelSczoneShield] = useState<boolean>(true);
+  const [duelSczoneWaccPct, setDuelSczoneWaccPct] = useState<string>('12');
+  const [duelJafzaWaccPct, setDuelJafzaWaccPct] = useState<string>('12');
+  const [duelJafzaOpexDeltaPct, setDuelJafzaOpexDeltaPct] = useState<string>('0');
   const [currencySwitchWarn, setCurrencySwitchWarn] = useState<CurrencyCode | null>(null);
   const [showEquations, setShowEquations] = useState(false);
 
@@ -341,29 +423,46 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
   };
 
   const numericInputs = useMemo(() => {
+    const hasAllRequired =
+      initialInvestment.trim().length > 0 &&
+      annualRevenue.trim().length > 0 &&
+      annualOpex.trim().length > 0 &&
+      revenueGrowthPct.trim().length > 0 &&
+      opexGrowthPct.trim().length > 0 &&
+      durationYears.trim().length > 0 &&
+      discountRatePct.trim().length > 0 &&
+      taxRatePct.trim().length > 0;
+
     const capex = Number(initialInvestment);
     const rev0 = Number(annualRevenue);
     const opex0 = Number(annualOpex);
-    const gRev = Number(revenueGrowthPct) / 100;
-    const gOpex = Number(opexGrowthPct) / 100;
-    const years = Math.floor(Number(durationYears));
+    const gRevPct = Number(revenueGrowthPct);
+    const gOpexPct = Number(opexGrowthPct);
+    const rawYears = Number(durationYears);
+    const years = Math.round(rawYears);
     const discountRate = Number(discountRatePct) / 100;
     const taxRate = Number(taxRatePct) / 100;
+    const paidUpRaw = paidUpCapitalPct.trim().length > 0 ? Number(paidUpCapitalPct) : 100;
+    const paidUpPct = Number.isFinite(paidUpRaw) ? Math.min(100, Math.max(10, paidUpRaw)) : 100;
+    const depRaw = depreciationYears.trim().length > 0 ? Math.round(Number(depreciationYears)) : 0;
+    const depYears = Number.isFinite(depRaw) && depRaw >= 0 && depRaw <= 30 ? depRaw : 0;
 
     const isValid =
+      hasAllRequired &&
       Number.isFinite(capex) &&
       capex > 0 &&
       Number.isFinite(rev0) &&
       rev0 >= 0 &&
       Number.isFinite(opex0) &&
       opex0 >= 0 &&
-      Number.isFinite(gRev) &&
-      Number(revenueGrowthPct) >= -50 &&
-      Number(revenueGrowthPct) <= 200 &&
-      Number.isFinite(gOpex) &&
-      Number(opexGrowthPct) >= -50 &&
-      Number(opexGrowthPct) <= 200 &&
-      Number.isFinite(years) &&
+      Number.isFinite(gRevPct) &&
+      gRevPct >= -50 &&
+      gRevPct <= 200 &&
+      Number.isFinite(gOpexPct) &&
+      gOpexPct >= -50 &&
+      gOpexPct <= 200 &&
+      Number.isFinite(rawYears) &&
+      Number.isInteger(rawYears) &&
       years >= 1 &&
       years <= 25 &&
       Number.isFinite(discountRate) &&
@@ -373,7 +472,19 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       taxRate >= 0 &&
       taxRate <= 0.6;
 
-    return { isValid, capex, rev0, opex0, gRev, gOpex, years, discountRate, taxRate };
+    return {
+      isValid,
+      capex,
+      rev0,
+      opex0,
+      gRev: gRevPct / 100,
+      gOpex: gOpexPct / 100,
+      years,
+      discountRate,
+      taxRate,
+      paidUpPct,
+      depYears,
+    };
   }, [
     initialInvestment,
     annualRevenue,
@@ -383,6 +494,8 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     durationYears,
     discountRatePct,
     taxRatePct,
+    paidUpCapitalPct,
+    depreciationYears,
   ]);
 
   const parsed = useMemo<SimulationResult | { isValid: false }>(() => {
@@ -397,11 +510,68 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       discountRate: numericInputs.discountRate,
       taxRate: numericInputs.taxRate,
       useSectorAShield: zoneId === 'sczone' && sectorAShieldEnabled,
+      paidUpCapitalPct: numericInputs.paidUpPct,
+      depreciationYears: numericInputs.depYears,
     });
   }, [numericInputs, zoneId, sectorAShieldEnabled]);
 
+  const sensitivityMatrix = useMemo(() => {
+    if (!numericInputs.isValid) return null;
+    const commonShield = zoneId === 'sczone' && sectorAShieldEnabled;
+    const bear = simulateCashFlows({
+      capex: numericInputs.capex,
+      rev0: numericInputs.rev0 * 0.85,
+      opex0: numericInputs.opex0 * 1.15,
+      gRev: numericInputs.gRev,
+      gOpex: numericInputs.gOpex,
+      years: numericInputs.years,
+      discountRate: Math.min(1, numericInputs.discountRate + 0.02),
+      taxRate: numericInputs.taxRate,
+      useSectorAShield: commonShield,
+      paidUpCapitalPct: numericInputs.paidUpPct,
+      depreciationYears: numericInputs.depYears,
+    });
+    const base = parsed.isValid ? parsed : null;
+    const bull = simulateCashFlows({
+      capex: numericInputs.capex,
+      rev0: numericInputs.rev0 * 1.15,
+      opex0: numericInputs.opex0 * 0.9,
+      gRev: numericInputs.gRev,
+      gOpex: numericInputs.gOpex,
+      years: numericInputs.years,
+      discountRate: numericInputs.discountRate,
+      taxRate: numericInputs.taxRate,
+      useSectorAShield: commonShield,
+      paidUpCapitalPct: numericInputs.paidUpPct,
+      depreciationYears: numericInputs.depYears,
+    });
+    if (!base) return null;
+    return [
+      { id: 'bear' as const, label: { ar: 'تشاؤمي (إيراد 15%- · تشغيل 15%+ · خصم 2%+)', en: 'Bear (Rev -15% · OpEx +15% · WACC +2%)' }, res: bear },
+      { id: 'base' as const, label: { ar: 'الأساس (الافتراضات المدخلة)', en: 'Base (Entered Assumptions)' }, res: base },
+      { id: 'bull' as const, label: { ar: 'تفاؤلي (إيراد 15%+ · تشغيل 10%-)', en: 'Bull (Rev +15% · OpEx -10%)' }, res: bull },
+    ];
+  }, [numericInputs, parsed, zoneId, sectorAShieldEnabled]);
+
   const dualHubComparison = useMemo(() => {
     if (!numericInputs.isValid) return null;
+    const sczWaccRaw = duelSczoneWaccPct.trim().length > 0 ? Number(duelSczoneWaccPct) : Number(discountRatePct);
+    const jafWaccRaw = duelJafzaWaccPct.trim().length > 0 ? Number(duelJafzaWaccPct) : Number(discountRatePct);
+    const opexDeltaRaw = duelJafzaOpexDeltaPct.trim().length > 0 ? Number(duelJafzaOpexDeltaPct) : 0;
+
+    const sczDiscountRate =
+      Number.isFinite(sczWaccRaw) && sczWaccRaw >= 0 && sczWaccRaw <= 100
+        ? sczWaccRaw / 100
+        : numericInputs.discountRate;
+    const jafDiscountRate =
+      Number.isFinite(jafWaccRaw) && jafWaccRaw >= 0 && jafWaccRaw <= 100
+        ? jafWaccRaw / 100
+        : numericInputs.discountRate;
+    const jafOpexMultiplier =
+      Number.isFinite(opexDeltaRaw) && opexDeltaRaw >= -80 && opexDeltaRaw <= 300
+        ? 1 + opexDeltaRaw / 100
+        : 1;
+
     const scz = simulateCashFlows({
       capex: numericInputs.capex,
       rev0: numericInputs.rev0,
@@ -409,20 +579,24 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       gRev: numericInputs.gRev,
       gOpex: numericInputs.gOpex,
       years: numericInputs.years,
-      discountRate: numericInputs.discountRate,
+      discountRate: sczDiscountRate,
       taxRate: 0.225,
-      useSectorAShield: true,
+      useSectorAShield: duelSczoneShield,
+      paidUpCapitalPct: numericInputs.paidUpPct,
+      depreciationYears: numericInputs.depYears,
     });
     const jaf = simulateCashFlows({
       capex: numericInputs.capex,
       rev0: numericInputs.rev0,
-      opex0: numericInputs.opex0,
+      opex0: numericInputs.opex0 * jafOpexMultiplier,
       gRev: numericInputs.gRev,
       gOpex: numericInputs.gOpex,
       years: numericInputs.years,
-      discountRate: numericInputs.discountRate,
+      discountRate: jafDiscountRate,
       taxRate: jafzaCompareRatePct === '9' ? 0.09 : 0,
       useSectorAShield: false,
+      paidUpCapitalPct: numericInputs.paidUpPct,
+      depreciationYears: numericInputs.depYears,
     });
 
     const chartData = scz.schedule.map((row, idx) => ({
@@ -431,8 +605,16 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       jafzaCum: Math.round(jaf.schedule[idx]?.cumulativeCashFlow ?? 0),
     }));
 
-    return { scz, jaf, chartData };
-  }, [numericInputs, jafzaCompareRatePct]);
+    return { scz, jaf, chartData, sczDiscountRate, jafDiscountRate, jafOpexMultiplier };
+  }, [
+    numericInputs,
+    jafzaCompareRatePct,
+    duelSczoneShield,
+    duelSczoneWaccPct,
+    duelJafzaWaccPct,
+    duelJafzaOpexDeltaPct,
+    discountRatePct,
+  ]);
 
   const fmtMoney = (val: number) =>
     `${currency} ${val.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
@@ -455,6 +637,12 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     setDiscountRatePct('12');
     setTaxRatePct('22.5');
     setSectorAShieldEnabled(true);
+    setPaidUpCapitalPct('100');
+    setDepreciationYears('0');
+    setDuelSczoneShield(true);
+    setDuelSczoneWaccPct('12');
+    setDuelJafzaWaccPct('12');
+    setDuelJafzaOpexDeltaPct('0');
     setCurrencySwitchWarn(null);
     setSaveNotice(null);
     setSaveError(null);
@@ -468,11 +656,11 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       sector,
       currency,
       initialInvestment: parsed.capex,
-      annualRevenue: Number(annualRevenue),
-      annualOpex: Number(annualOpex),
+      annualRevenue: numericInputs.rev0,
+      annualOpex: numericInputs.opex0,
       revenueGrowthPct: Number(revenueGrowthPct),
       opexGrowthPct: Number(opexGrowthPct),
-      durationYears: Math.round(Number(durationYears)),
+      durationYears: numericInputs.years,
       discountRatePct: Number(discountRatePct),
       taxRatePct: Number(taxRatePct),
       npv: parsed.npv,
@@ -521,7 +709,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
         );
       }
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : String(err));
+      setSaveError(formatFirestoreUiError(err, lang));
     } finally {
       setSaving(false);
     }
@@ -559,7 +747,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `investiq_feasibility_${zoneId}.csv`);
+    link.setAttribute('download', `zerronm_invest_feasibility_${zoneId}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -569,31 +757,63 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
   return (
     <div className="space-y-6">
       {/* Top Mode Toggle & Print Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-4 no-print">
-        <div className="inline-flex p-1 bg-slate-100 rounded-xl w-fit">
-          <button
-            type="button"
-            onClick={() => setCalcMode('single')}
-            className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-              calcMode === 'single'
-                ? 'bg-[#0B192C] text-white shadow-sm'
-                : 'text-slate-600 hover:text-[#0B192C]'
-            }`}
-          >
-            {lang === 'ar' ? 'نموذج منطقة واحدة' : 'Single Zone Model'}
-          </button>
-          <button
-            type="button"
-            onClick={() => setCalcMode('compare_hubs')}
-            className={`min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-              calcMode === 'compare_hubs'
-                ? 'bg-emerald-700 text-white shadow-sm'
-                : 'text-slate-600 hover:text-[#0B192C]'
-            }`}
-          >
-            <GitCompareArrows className="w-3.5 h-3.5" />
-            <span>{lang === 'ar' ? 'مقارنة SCZone vs JAFZA ماليًا' : 'SCZone vs JAFZA Financial Duel'}</span>
-          </button>
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-4 no-print">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex p-1 bg-amber-50 border border-amber-200 rounded-xl w-fit">
+            <button
+              type="button"
+              onClick={() => {
+                toggleSimpleCalc(true);
+                setCalcMode('single');
+              }}
+              className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                simpleCalc && calcMode === 'single'
+                  ? 'bg-[#0B192C] text-amber-300 shadow-sm'
+                  : 'text-slate-700 hover:text-[#0B192C]'
+              }`}
+            >
+              {lang === 'ar' ? 'الوضع البسيط (للمبتدئين)' : 'Simple Calculator'}
+            </button>
+            <button
+              type="button"
+              onClick={() => toggleSimpleCalc(false)}
+              className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                !simpleCalc
+                  ? 'bg-[#0B192C] text-amber-300 shadow-sm'
+                  : 'text-slate-700 hover:text-[#0B192C]'
+              }`}
+            >
+              {lang === 'ar' ? 'الحسابات المتقدمة (NPV · IRR)' : 'Advanced (NPV · IRR)'}
+            </button>
+          </div>
+
+          {!simpleCalc && (
+            <div className="inline-flex p-1 bg-slate-100 rounded-xl w-fit">
+              <button
+                type="button"
+                onClick={() => setCalcMode('single')}
+                className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                  calcMode === 'single'
+                    ? 'bg-[#0B192C] text-white shadow-sm'
+                    : 'text-slate-600 hover:text-[#0B192C]'
+                }`}
+              >
+                {lang === 'ar' ? 'نموذج منطقة واحدة' : 'Single Zone Model'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setCalcMode('compare_hubs')}
+                className={`min-h-[36px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                  calcMode === 'compare_hubs'
+                    ? 'bg-emerald-700 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-[#0B192C]'
+                }`}
+              >
+                <GitCompareArrows className="w-3.5 h-3.5" />
+                <span>{lang === 'ar' ? 'مقارنة SCZone vs JAFZA ماليًا' : 'SCZone vs JAFZA Financial Duel'}</span>
+              </button>
+            </div>
+          )}
         </div>
 
         <MotionButton
@@ -762,9 +982,13 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
 
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">
-                {lang === 'ar'
-                  ? `التكلفة الاستثمارية الأولية (${currency})`
-                  : `Initial Investment CAPEX (${currency})`}
+                {simpleCalc
+                  ? lang === 'ar'
+                    ? `رأس المال اللي هتبدأ بيه (${currency})`
+                    : `Starting Budget (${currency})`
+                  : lang === 'ar'
+                    ? `التكلفة الاستثمارية الأولية (${currency})`
+                    : `Initial Investment CAPEX (${currency})`}
               </label>
               <input
                 type="number"
@@ -779,9 +1003,13 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  {lang === 'ar'
-                    ? `الإيراد السنوي للسنة 1 (${currency})`
-                    : `Year 1 Revenue (${currency})`}
+                  {simpleCalc
+                    ? lang === 'ar'
+                      ? `المبيعات المتوقعة في السنة (${currency})`
+                      : `Expected Yearly Sales (${currency})`
+                    : lang === 'ar'
+                      ? `الإيراد السنوي للسنة 1 (${currency})`
+                      : `Year 1 Revenue (${currency})`}
                 </label>
                 <input
                   type="number"
@@ -794,9 +1022,13 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  {lang === 'ar'
-                    ? `التكلفة التشغيلية للسنة 1 (${currency})`
-                    : `Year 1 OpEx (${currency})`}
+                  {simpleCalc
+                    ? lang === 'ar'
+                      ? `المصاريف السنوية المتوقعة (${currency})`
+                      : `Expected Yearly Expenses (${currency})`
+                    : lang === 'ar'
+                      ? `التكلفة التشغيلية للسنة 1 (${currency})`
+                      : `Year 1 OpEx (${currency})`}
                 </label>
                 <input
                   type="number"
@@ -808,6 +1040,9 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 />
               </div>
             </div>
+
+            {!simpleCalc && (
+              <>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
@@ -871,29 +1106,88 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
               </div>
             </div>
 
-            {/* Law 72/2017 Sector A 50% CAPEX Shield Toggle */}
-            {zoneId === 'sczone' && (
-              <label className="flex items-start gap-3 p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 cursor-pointer">
+            {/* Optional Straight-Line D&A Tax Shield + Law 72/2017 Sector A */}
+            <div className="pt-1 space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  {lang === 'ar'
+                    ? 'فترة الإهلاك المحاسبي D&A (سنوات — 0 لتعطيل الإهلاك)'
+                    : 'Straight-Line D&A Horizon (yrs — 0 to omit D&A)'}
+                </label>
                 <input
-                  type="checkbox"
-                  checked={sectorAShieldEnabled}
-                  onChange={(e) => setSectorAShieldEnabled(e.target.checked)}
-                  className="w-4 h-4 mt-0.5 accent-emerald-700"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={30}
+                  value={depreciationYears}
+                  onChange={(e) => setDepreciationYears(e.target.value)}
+                  className="w-full min-h-[42px] px-3 py-2 text-sm font-mono-num border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B192C]"
                 />
-                <div className="space-y-0.5">
-                  <span className="block text-xs font-bold text-emerald-950">
-                    {lang === 'ar'
-                      ? 'تطبيق درع خصم 50% CAPEX (القطاع أ — قانون 72/2017)'
-                      : 'Apply Law 72/2017 Sector A 50% CAPEX Tax Shield'}
-                  </span>
-                  <span className="block text-[11px] text-emerald-800 leading-relaxed">
-                    {lang === 'ar'
-                      ? 'يخصم حتى 50% من التكلفة الاستثمارية من صافي الأرباح الخاضعة للضريبة (22.5%) خلال السنوات 1–7 بحد أقصى 80% من رأس المال.'
-                      : 'Deducts up to 50% of CAPEX against taxable profits (22.5%) across Years 1–7, capped at 80% of paid-up capital.'}
-                  </span>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  {lang === 'ar'
+                    ? 'الإهلاك لا يُخصم من التدفق النقدي الحر بل يخفض الوعاء الضريبي مع ترحيل الخسائر تلقائيًا حتى 5 سنوات.'
+                    : 'Depreciation reduces taxable income without deducting operating cash flow; losses auto-carry forward up to 5 years.'}
+                </p>
+              </div>
+
+              {zoneId === 'sczone' && (
+                <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-3">
+                  <label className="flex items-start gap-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={sectorAShieldEnabled}
+                      onChange={(e) => setSectorAShieldEnabled(e.target.checked)}
+                      className="w-4 h-4 mt-0.5 accent-emerald-700"
+                    />
+                    <div className="space-y-0.5">
+                      <span className="block text-xs font-bold text-emerald-950">
+                        {lang === 'ar'
+                          ? 'تطبيق درع خصم 50% CAPEX (القطاع أ — قانون 72/2017)'
+                          : 'Apply Law 72/2017 Sector A 50% CAPEX Tax Shield'}
+                      </span>
+                      <span className="block text-[11px] text-emerald-800 leading-relaxed">
+                        {lang === 'ar'
+                          ? 'يخصم حتى 50% من التكلفة الاستثمارية من صافي الأرباح (22.5%) خلال السنوات 1–7 بحد أقصى 80% من رأس المال المدفوع.'
+                          : 'Deducts up to 50% of CAPEX against taxable profits (22.5%) across Years 1–7, capped at 80% of paid-up capital.'}
+                      </span>
+                    </div>
+                  </label>
+
+                  {sectorAShieldEnabled && (
+                    <div className="pt-2 border-t border-emerald-200/80 grid grid-cols-1 sm:grid-cols-2 gap-2 items-center">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-emerald-950 mb-1">
+                          {lang === 'ar'
+                            ? 'نسبة رأس المال المدفوع من CAPEX (%)'
+                            : 'Paid-Up Capital Share (% of CAPEX)'}
+                        </label>
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={10}
+                          max={100}
+                          step={5}
+                          value={paidUpCapitalPct}
+                          onChange={(e) => setPaidUpCapitalPct(e.target.value)}
+                          className="w-full min-h-[38px] px-2.5 py-1.5 text-xs font-mono-num bg-white border border-emerald-300 rounded-lg focus:outline-none focus:border-emerald-700"
+                        />
+                      </div>
+                      <div className="text-[11px] text-emerald-900 font-mono-num bg-white/80 rounded-lg px-2.5 py-2 border border-emerald-200/80">
+                        <span className="block text-[10px] text-emerald-700">
+                          {lang === 'ar' ? 'السقف الفعلي للدرع الضريبي:' : 'Effective Shield Ceiling:'}
+                        </span>
+                        <strong>
+                          {parsed.isValid ? fmtMoney(parsed.activeShieldCap) : '—'}
+                        </strong>{' '}
+                        <span className="text-[10px]">
+                          ({Math.min(50, (numericInputs.paidUpPct * 0.8)).toFixed(0)}% CAPEX)
+                        </span>
+                      </div>
+                    </div>
+                  )}
                 </div>
-              </label>
-            )}
+              )}
+            </div>
 
             {/* Tax Assumption Presets */}
             <div className="pt-2 border-t border-slate-100 space-y-2 no-print">
@@ -950,6 +1244,8 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 ))}
               </div>
             </div>
+            </>
+            )}
 
             {/* Save & Export Actions */}
             <div className="pt-2 border-t border-slate-100 space-y-2.5 no-print">
@@ -1063,16 +1359,16 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   <div>
                     <h3 className="text-base font-bold text-[#0B192C]">
                       {lang === 'ar'
-                        ? 'مقارنة الجدوى الضريبية والتدفقات على نفس الأرقام'
-                        : 'Head-to-Head Financial Modeling: SCZone vs JAFZA'}
+                        ? 'المقارنة المالية المؤسسية: SCZone مقابل JAFZA'
+                        : 'Institutional Dual-Hub Financial Modeling: SCZone vs JAFZA'}
                     </h3>
                     <p className="text-xs text-slate-500 mt-0.5">
                       {lang === 'ar'
-                        ? 'مقارنة افتراضية محايدة على نفس رأس المال والإيراد والتكلفة التشغيلية لفهم الأثر الضريبي الخالص.'
-                        : 'Isolates tax regime impact across identical CAPEX, revenue, and OpEx assumptions.'}
+                        ? 'قارن المنطقتين مع التحكم المستقل في معدل الخصم (WACC) لكل دولة وفارق التكلفة التشغيلية.'
+                        : 'Compare both corridors with independent country WACC discount rates, Sector A cap, and optional OpEx differential.'}
                     </p>
                   </div>
-                  <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg text-[11px] font-semibold shrink-0 no-print">
+                  <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-lg text-[11px] font-semibold shrink-0 no-print">
                     <button
                       type="button"
                       onClick={() => setJafzaCompareRatePct('0')}
@@ -1095,16 +1391,83 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                     >
                       {lang === 'ar' ? 'جافزا 9% غير مؤهل' : 'JAFZA 9%'}
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setDuelSczoneShield((v) => !v)}
+                      className={`px-2.5 py-1 rounded-md cursor-pointer ${
+                        duelSczoneShield
+                          ? 'bg-emerald-700 text-white'
+                          : 'text-slate-600'
+                      }`}
+                    >
+                      {duelSczoneShield
+                        ? lang === 'ar'
+                          ? 'درع أ: مفعّل'
+                          : 'Shield A: ON'
+                        : lang === 'ar'
+                          ? 'درع أ: معطّل'
+                          : 'Shield A: OFF'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Institutional Differential Risk & Cost Controls */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs no-print">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      {lang === 'ar' ? 'معدل خصم WACC — SCZone (%)' : 'SCZone WACC Discount (%)'}
+                    </label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min={0}
+                      max={100}
+                      value={duelSczoneWaccPct}
+                      onChange={(e) => setDuelSczoneWaccPct(e.target.value)}
+                      className="w-full min-h-[38px] px-2.5 py-1.5 font-mono-num bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B192C]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      {lang === 'ar' ? 'معدل خصم WACC — JAFZA (%)' : 'JAFZA WACC Discount (%)'}
+                    </label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min={0}
+                      max={100}
+                      value={duelJafzaWaccPct}
+                      onChange={(e) => setDuelJafzaWaccPct(e.target.value)}
+                      className="w-full min-h-[38px] px-2.5 py-1.5 font-mono-num bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B192C]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      {lang === 'ar' ? 'فارق تشغيل JAFZA عن SCZone (%)' : 'JAFZA vs SCZone OpEx Delta (%)'}
+                    </label>
+                    <input
+                      type="number"
+                      step="5"
+                      min={-80}
+                      max={300}
+                      value={duelJafzaOpexDeltaPct}
+                      onChange={(e) => setDuelJafzaOpexDeltaPct(e.target.value)}
+                      className="w-full min-h-[38px] px-2.5 py-1.5 font-mono-num bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B192C]"
+                    />
                   </div>
                 </div>
 
                 <div className="grid sm:grid-cols-2 gap-4">
                   {/* SCZone Card */}
                   <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-3">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-bold text-[#0B192C]">SCZone (Egypt)</span>
                       <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-900">
-                        {lang === 'ar' ? '22.5% + درع 50% CAPEX' : '22.5% + 50% CAPEX Shield'}
+                        {duelSczoneShield
+                          ? lang === 'ar'
+                            ? '22.5% + درع أ'
+                            : '22.5% + Shield A'
+                          : '22.5%'}
                       </span>
                     </div>
                     <div className="space-y-2 text-xs">
@@ -1112,6 +1475,12 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                         <span className="text-slate-600">{lang === 'ar' ? 'صافي القيمة الحالية (NPV)' : 'NPV'}</span>
                         <span className={`font-bold font-mono-num ${dualHubComparison.scz.npv >= 0 ? 'text-emerald-700' : 'text-red-700'}`}>
                           {fmtMoney(dualHubComparison.scz.npv)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-600">{lang === 'ar' ? 'مؤشر الربحية (PI)' : 'Profitability Index (PI)'}</span>
+                        <span className="font-bold font-mono-num text-[#0B192C]">
+                          {dualHubComparison.scz.profitabilityIndex.toFixed(2)}x
                         </span>
                       </div>
                       <div className="flex justify-between">
@@ -1127,19 +1496,23 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                         </span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-slate-600">{lang === 'ar' ? 'فترة الاسترداد' : 'Payback'}</span>
+                        <span className="text-slate-600">{lang === 'ar' ? 'فترة الاسترداد (البسيط / المخصوم)' : 'Payback (Simple / Disc.)'}</span>
                         <span className="font-mono-num font-semibold text-[#0B192C]">
                           {dualHubComparison.scz.simplePayback !== null
-                            ? `${dualHubComparison.scz.simplePayback.toFixed(2)} ${lang === 'ar' ? 'سنة' : 'yrs'}`
+                            ? `${dualHubComparison.scz.simplePayback.toFixed(1)}`
+                            : '—'}
+                          {' / '}
+                          {dualHubComparison.scz.discountedPayback !== null
+                            ? `${dualHubComparison.scz.discountedPayback.toFixed(1)} ${lang === 'ar' ? 'سنة' : 'yrs'}`
                             : lang === 'ar'
                               ? 'يتجاوز المدة'
                               : 'Beyond'}
                         </span>
                       </div>
                       <div className="flex justify-between border-t border-emerald-200/80 pt-2">
-                        <span className="text-slate-600">{lang === 'ar' ? 'الضرائب المدفوعة / الوفورات' : 'Tax Paid / Shield Saved'}</span>
+                        <span className="text-slate-600">{lang === 'ar' ? 'الضريبة الفعلية / الوفورات' : 'Eff. Tax / Shield Saved'}</span>
                         <span className="font-mono-num font-semibold text-emerald-800">
-                          {fmtMoney(dualHubComparison.scz.totalTaxPaid)} / +{fmtMoney(dualHubComparison.scz.totalTaxSaved)}
+                          {dualHubComparison.scz.effectiveTaxRatePct.toFixed(1)}% / +{fmtMoney(dualHubComparison.scz.totalTaxSaved)}
                         </span>
                       </div>
                     </div>
@@ -1147,7 +1520,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
 
                   {/* JAFZA Card */}
                   <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-bold text-[#0B192C]">JAFZA (Dubai, UAE)</span>
                       <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-200 text-[#0B192C]">
                         {jafzaCompareRatePct === '0'
@@ -1167,6 +1540,12 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                         </span>
                       </div>
                       <div className="flex justify-between">
+                        <span className="text-slate-600">{lang === 'ar' ? 'مؤشر الربحية (PI)' : 'Profitability Index (PI)'}</span>
+                        <span className="font-bold font-mono-num text-[#0B192C]">
+                          {dualHubComparison.jaf.profitabilityIndex.toFixed(2)}x
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
                         <span className="text-slate-600">{lang === 'ar' ? 'معدل العائد الداخلي (IRR)' : 'IRR'}</span>
                         <span className="font-bold font-mono-num text-[#0B192C]">
                           {dualHubComparison.jaf.irrPct !== null ? `${dualHubComparison.jaf.irrPct.toFixed(2)}%` : '—'}
@@ -1179,19 +1558,23 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                         </span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-slate-600">{lang === 'ar' ? 'فترة الاسترداد' : 'Payback'}</span>
+                        <span className="text-slate-600">{lang === 'ar' ? 'فترة الاسترداد (البسيط / المخصوم)' : 'Payback (Simple / Disc.)'}</span>
                         <span className="font-mono-num font-semibold text-[#0B192C]">
                           {dualHubComparison.jaf.simplePayback !== null
-                            ? `${dualHubComparison.jaf.simplePayback.toFixed(2)} ${lang === 'ar' ? 'سنة' : 'yrs'}`
+                            ? `${dualHubComparison.jaf.simplePayback.toFixed(1)}`
+                            : '—'}
+                          {' / '}
+                          {dualHubComparison.jaf.discountedPayback !== null
+                            ? `${dualHubComparison.jaf.discountedPayback.toFixed(1)} ${lang === 'ar' ? 'سنة' : 'yrs'}`
                             : lang === 'ar'
                               ? 'يتجاوز المدة'
                               : 'Beyond'}
                         </span>
                       </div>
                       <div className="flex justify-between border-t border-slate-200 pt-2">
-                        <span className="text-slate-600">{lang === 'ar' ? 'إجمالي الضرائب المدفوعة' : 'Total Tax Paid'}</span>
+                        <span className="text-slate-600">{lang === 'ar' ? 'الضريبة الفعلية / المسددة' : 'Eff. Tax / Tax Paid'}</span>
                         <span className="font-mono-num font-semibold text-[#0B192C]">
-                          {fmtMoney(dualHubComparison.jaf.totalTaxPaid)}
+                          {dualHubComparison.jaf.effectiveTaxRatePct.toFixed(1)}% / {fmtMoney(dualHubComparison.jaf.totalTaxPaid)}
                         </span>
                       </div>
                     </div>
@@ -1204,15 +1587,13 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                     {lang === 'ar'
                       ? `فارق صافي القيمة الحالية (NPV): ${fmtMoney(Math.abs(dualHubComparison.jaf.npv - dualHubComparison.scz.npv))} لصالح ${
                           dualHubComparison.jaf.npv >= dualHubComparison.scz.npv ? 'JAFZA' : 'SCZone'
-                        } ضريبيًا`
-                      : `Tax-Adjusted NPV Spread: ${fmtMoney(Math.abs(dualHubComparison.jaf.npv - dualHubComparison.scz.npv))} in favor of ${
+                        }`
+                      : `Risk-Adjusted NPV Spread: ${fmtMoney(Math.abs(dualHubComparison.jaf.npv - dualHubComparison.scz.npv))} in favor of ${
                           dualHubComparison.jaf.npv >= dualHubComparison.scz.npv ? 'JAFZA' : 'SCZone'
                         }`}
                   </span>
-                  <span className="text-slate-300 text-[11px]">
-                    {lang === 'ar'
-                      ? '* تذكر تعديل مدخلات التكلفة التشغيلية عند مقارنة اقتصادين مختلفين في الإيجار والأجور.'
-                      : '* Adjust Year-1 OpEx separately if modeling local rent/wage cost differences.'}
+                  <span className="text-slate-300 text-[11px] font-mono-num">
+                    WACC: SCZone {(dualHubComparison.sczDiscountRate * 100).toFixed(1)}% · JAFZA {(dualHubComparison.jafDiscountRate * 100).toFixed(1)}%
                   </span>
                 </div>
 
@@ -1243,6 +1624,139 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 </div>
               </div>
             </>
+          ) : simpleCalc ? (
+            <div className="space-y-5">
+              <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5">
+                <div className="space-y-1 border-b border-slate-100 pb-3">
+                  <p className="text-xs font-bold text-emerald-700">
+                    {lang === 'ar' ? 'النتائج المالية بلغة بسيطة' : 'Your Profit & Payback in Plain Language'}
+                  </p>
+                  <h3 className="text-base sm:text-lg font-bold text-[#0B192C]">
+                    {zoneId === 'sczone'
+                      ? lang === 'ar'
+                        ? 'تقدير الأرباح لو فتحت في قناة السويس — مصر'
+                        : 'Estimated Outcome in SCZone — Egypt'
+                      : lang === 'ar'
+                        ? 'تقدير الأرباح لو فتحت في جبل علي — دبي'
+                        : 'Estimated Outcome in JAFZA — Dubai'}
+                  </h3>
+                </div>
+
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-1">
+                    <p className="text-xs text-slate-500">
+                      {lang === 'ar' ? 'صافي الربح في السنة الأولى (بعد الضريبة)' : 'Year 1 Net Profit (After Tax)'}
+                    </p>
+                    <p
+                      className={`text-2xl font-bold font-mono-num ${
+                        (parsed.schedule[0]?.netCashFlow ?? 0) >= 0 ? 'text-emerald-700' : 'text-red-700'
+                      }`}
+                    >
+                      {fmtMoney(parsed.schedule[0]?.netCashFlow ?? 0)}
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      {lang === 'ar'
+                        ? 'المبيعات ناقص المصاريف والضرائب التقديرية'
+                        : 'Sales minus operating expenses & estimated tax'}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-1">
+                    <p className="text-xs text-slate-500">
+                      {lang === 'ar' ? 'هترجع فلوسك بعد كام سنة؟' : 'When Do You Recover Your Budget?'}
+                    </p>
+                    <p className="text-2xl font-bold font-mono-num text-[#0B192C]">
+                      {parsed.simplePayback !== null
+                        ? `${parsed.simplePayback.toFixed(1)} ${lang === 'ar' ? 'سنة' : 'yrs'}`
+                        : lang === 'ar'
+                          ? 'أكثر من مدة المشروع'
+                          : 'Beyond project horizon'}
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      {lang === 'ar'
+                        ? 'الوقت التقريبي لاسترداد رأس المال المدفوع'
+                        : 'Approximate time to break even on initial capital'}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-1">
+                    <p className="text-xs text-slate-500">
+                      {lang === 'ar'
+                        ? `إجمالي التدفقات الصافية خلال ${numericInputs.years} سنوات`
+                        : `Total Net Cash Over ${numericInputs.years} Years`}
+                    </p>
+                    <p className="text-2xl font-bold font-mono-num text-[#0B192C]">
+                      {fmtMoney(parsed.totalNetCashInflows)}
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      {lang === 'ar'
+                        ? `صافي المكسب بعد استرداد رأس المال: ${fmtMoney(parsed.totalNetCashInflows - parsed.capex)}`
+                        : `Net gain above initial capital: ${fmtMoney(parsed.totalNetCashInflows - parsed.capex)}`}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-1">
+                    <p className="text-xs text-slate-500">
+                      {lang === 'ar' ? 'نسبة الربح الإجمالي على رأس المال' : 'Total Return on Budget'}
+                    </p>
+                    <p
+                      className={`text-2xl font-bold font-mono-num ${
+                        parsed.roiPct >= 0 ? 'text-emerald-700' : 'text-red-700'
+                      }`}
+                    >
+                      {parsed.roiPct.toFixed(1)}%
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      {lang === 'ar'
+                        ? `معدل الضريبة الفعلي: ${parsed.effectiveTaxRatePct.toFixed(1)}%`
+                        : `Effective tax rate: ${parsed.effectiveTaxRatePct.toFixed(1)}%`}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-[#0B192C] text-white p-4 space-y-2">
+                  <p className="text-xs font-bold text-amber-300">
+                    {lang === 'ar' ? 'خلاصة بسيطة للأرقام:' : 'What This Means in Plain Terms:'}
+                  </p>
+                  <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                    {(parsed.schedule[0]?.netCashFlow ?? 0) > 0 && parsed.simplePayback !== null
+                      ? lang === 'ar'
+                        ? `بناءً على الأرقام اللي أدخلتها، المشروع بيحقق ربح سنوي موجب وبيقدر يرجّع رأس ماله بالكامل في حوالي ${parsed.simplePayback.toFixed(1)} سنة.`
+                        : `Based on your numbers, the business generates positive annual profit and recovers its initial budget in roughly ${parsed.simplePayback.toFixed(1)} years.`
+                      : (parsed.schedule[0]?.netCashFlow ?? 0) > 0
+                        ? lang === 'ar'
+                          ? `المشروع بيحقق أرباحاً سنوية، لكن المدة المختارة (${numericInputs.years} سنوات) أقصر من مدة استرداد كامل رأس المال.`
+                          : `The project turns an annual profit, though ${numericInputs.years} years is shorter than the full payback window.`
+                        : lang === 'ar'
+                          ? 'المصاريف السنوية أكبر من المبيعات المتوقعة؛ جرّب زيادة المبيعات أو تقليل المصاريف التشغيلية.'
+                          : 'Yearly expenses exceed expected sales; try adjusting revenue upward or lowering operating costs.'}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => toggleSimpleCalc(false)}
+                    className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-[#0B192C] cursor-pointer"
+                  >
+                    {lang === 'ar'
+                      ? 'عرض التفاصيل المتقدمة (NPV · IRR · جدول السنوات)'
+                      : 'Show Advanced Financials (NPV · IRR · Yearly Table)'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      toggleSimpleCalc(false);
+                      setCalcMode('compare_hubs');
+                    }}
+                    className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold cursor-pointer"
+                  >
+                    <GitCompareArrows className="w-3.5 h-3.5" />
+                    <span>{lang === 'ar' ? 'قارن أرباح مصر بدبي مباشرة' : 'Compare Egypt vs Dubai Returns'}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
           ) : (
             <>
               {/* 4 Financial KPI Result Cards */}
@@ -1360,14 +1874,28 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 </StaggerCard>
               </StaggerSection>
 
-              {/* Tax Shield & Effective Tax Strip */}
+              {/* Tax Shield, Profitability Index & Effective Tax Strip */}
               <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
-                  <span className="font-semibold text-[#0B192C]">
-                    {lang === 'ar' ? 'المعدل الضريبي الفعلي:' : 'Effective Tax Rate:'}{' '}
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#0B192C]">
+                    <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
+                    {lang === 'ar' ? 'المعدل الضريبي الفعلي:' : 'Effective Tax:'}{' '}
                     <span className="font-mono-num text-emerald-700">
                       {parsed.effectiveTaxRatePct.toFixed(2)}%
+                    </span>
+                  </span>
+                  <span className="text-slate-300">|</span>
+                  <span className="font-semibold text-[#0B192C]">
+                    {lang === 'ar' ? 'مؤشر الربحية (PI):' : 'Profitability Index (PI):'}{' '}
+                    <span className="font-mono-num text-[#0B192C]">
+                      {parsed.profitabilityIndex.toFixed(2)}x
+                    </span>
+                  </span>
+                  <span className="text-slate-300">|</span>
+                  <span className="font-semibold text-[#0B192C]">
+                    {lang === 'ar' ? 'هامش EBITDA (سنة 1):' : 'Yr-1 EBITDA Margin:'}{' '}
+                    <span className="font-mono-num text-[#0B192C]">
+                      {parsed.ebitdaMarginYr1Pct.toFixed(1)}%
                     </span>
                   </span>
                 </div>
@@ -1385,6 +1913,67 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 </div>
               </div>
 
+              {/* 3-Scenario Stress Test Sensitivity Table */}
+              {sensitivityMatrix && (
+                <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+                  <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-[#0B192C]">
+                      {lang === 'ar'
+                        ? 'اختبار الحساسية الاستثمارية (سيناريوهات الضغط والنمو)'
+                        : 'Institutional Sensitivity Stress Matrix (Bear / Base / Bull)'}
+                    </h3>
+                    <span className="text-[11px] font-mono-num text-slate-500">{currency}</span>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                          <th className="py-2 px-3.5 text-start font-semibold">
+                            {lang === 'ar' ? 'السيناريو' : 'Scenario'}
+                          </th>
+                          <th className="py-2 px-3.5 text-end font-semibold">NPV</th>
+                          <th className="py-2 px-3.5 text-end font-semibold">PI</th>
+                          <th className="py-2 px-3.5 text-end font-semibold">IRR</th>
+                          <th className="py-2 px-3.5 text-end font-semibold">
+                            {lang === 'ar' ? 'الاسترداد' : 'Payback'}
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 font-mono-num">
+                        {sensitivityMatrix.map((row) => (
+                          <tr
+                            key={row.id}
+                            className={row.id === 'base' ? 'bg-emerald-50/40 font-semibold' : ''}
+                          >
+                            <td className="py-2.5 px-3.5 font-sans text-slate-800">
+                              {row.label[lang]}
+                            </td>
+                            <td
+                              className={`py-2.5 px-3.5 text-end font-bold ${
+                                row.res.npv >= 0 ? 'text-emerald-700' : 'text-red-700'
+                              }`}
+                            >
+                              {fmtMoney(row.res.npv)}
+                            </td>
+                            <td className="py-2.5 px-3.5 text-end text-[#0B192C]">
+                              {row.res.profitabilityIndex.toFixed(2)}x
+                            </td>
+                            <td className="py-2.5 px-3.5 text-end text-[#0B192C]">
+                              {row.res.irrPct !== null ? `${row.res.irrPct.toFixed(1)}%` : '—'}
+                            </td>
+                            <td className="py-2.5 px-3.5 text-end text-slate-600">
+                              {row.res.simplePayback !== null
+                                ? `${row.res.simplePayback.toFixed(1)} ${lang === 'ar' ? 'س' : 'y'}`
+                                : '—'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
               <SmoothCollapse open={showEquations}>
                 <div className="bg-slate-900 text-slate-100 rounded-2xl p-5 space-y-3 text-xs leading-relaxed">
                   <h3 className="font-bold text-white text-sm">
@@ -1393,16 +1982,17 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                       : 'Equations & Modeling Assumptions'}
                   </h3>
                   <ul className="space-y-1.5 font-mono-num text-slate-300" dir="ltr">
-                    <li>• Taxable Profit_t = max(0, EBITDA_t − SectorAShield_t) [Yrs 1–7]</li>
-                    <li>• Net CF_t = (Revenue_t − OpEx_t) − (Taxable Profit_t × TaxRate)</li>
-                    <li>• NPV = Σ [Net CF_t / (1 + r)^t] − CAPEX</li>
-                    <li>• IRR: Rate r* where NPV(r*) = 0 (solved via numerical bisection)</li>
-                    <li>• ROI (%) = [(Σ Net CF_t − CAPEX) / CAPEX] × 100</li>
+                    <li>• EBT_t = EBITDA_t − StraightLineDA_t (DA = CAPEX / D&A_Years if &gt; 0)</li>
+                    <li>• Taxable Profit_t = max(0, EBT_t − LossCarryforward_5yr − SectorAShield_t)</li>
+                    <li>• Sector A Cap = min(0.50 × CAPEX, 0.80 × PaidUpCapital) [Yrs 1–7]</li>
+                    <li>• Net CF_t = EBITDA_t − (Taxable Profit_t × TaxRate)</li>
+                    <li>• NPV = Σ [Net CF_t / (1 + r)^t] − CAPEX · PI = (NPV + CAPEX) / CAPEX</li>
+                    <li>• IRR: Rate r* where NPV(r*) = 0 · ROI (%) = [(Σ Net CF_t − CAPEX) / CAPEX] × 100</li>
                   </ul>
                   <p className="text-slate-400">
                     {lang === 'ar'
-                      ? 'الافتراضات: تبدأ التدفقات التشغيلية من السنة 1 بعد إنفاق التكلفة الاستثمارية عند السنة 0، وفي حالة تفعيل درع القطاع (أ) يُخصم حتى 50% من CAPEX خلال السنوات السبع الأولى.'
-                      : 'Assumptions: Initial CAPEX occurs at t=0; operating cash flows begin at t=1; when Law 72/2017 Sector A Shield is active, up to 50% of CAPEX shields taxable profit over Years 1–7.'}
+                      ? 'الافتراضات: يبدأ التشغيل من السنة 1، وتُرحَّل الخسائر الضريبية تلقائيًا حتى 5 سنوات، ويُحتسب درع القطاع (أ) بحد أقصى 50% من التكلفة الاستثمارية وبما لا يجاوز 80% من رأس المال المدفوع خلال السنوات 1–7.'
+                      : 'Assumptions: Operating cash flows start at t=1; operating losses auto-carry forward up to 5 years; Sector A deducts up to 50% of CAPEX capped at 80% of Paid-Up Capital over Years 1–7.'}
                   </p>
                 </div>
               </SmoothCollapse>

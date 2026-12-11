@@ -11,20 +11,26 @@ import {
   Info,
   RotateCcw,
   Search,
+  ShieldCheck,
   Square,
+  X,
   XCircle,
 } from 'lucide-react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { EASE_EXPO, MotionButton, SlidingTabPill } from '../components/MotionPrimitives';
+import { useCatalog } from '../context/CatalogContext';
 import { useInvestorProfile } from '../context/InvestorProfileContext';
-import { INCENTIVES_DATA, RESEARCH_SOURCES } from '../data/researchData';
+import { ELIGIBLE_ACTIVITIES_DATA } from '../data/researchData';
 import { analyzeProjectFit } from '../engine/decisionEngine';
 import { UI_TEXT, t } from '../i18n/translations';
 import {
+  ActivityId,
   IncentiveApplicabilityStatus,
   IncentiveCategory,
+  IncentiveItem,
   IncentiveStatus,
   Language,
+  VerificationBadge,
   ZoneId,
 } from '../types';
 
@@ -55,33 +61,52 @@ const STATUS_STYLE: Record<IncentiveStatus, string> = {
   unknown: 'text-slate-500',
 };
 
+const VERIFICATION_BADGE_STYLE: Record<VerificationBadge, string> = {
+  Verified: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  'Needs Review': 'bg-amber-50 text-amber-800 border-amber-200',
+  'Demo Data': 'bg-slate-100 text-slate-700 border-slate-200',
+  Unavailable: 'bg-slate-100 text-slate-500 border-slate-200',
+};
+
 export const IncentivesPage: React.FC<IncentivesPageProps> = ({ lang }) => {
   const { profile } = useInvestorProfile();
+  const { incentives, sources, scoringConfig, getIncentiveBadge } = useCatalog();
 
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<'all' | IncentiveCategory>('all');
   const [selectedZone, setSelectedZone] = useState<'all' | ZoneId>('all');
+  const [selectedActivity, setSelectedActivity] = useState<'all' | ActivityId>('all');
   const [selectedStatus, setSelectedStatus] = useState<'all' | IncentiveStatus>('all');
   const [matchActiveProfile, setMatchActiveProfile] = useState(true);
   const [selectedFitStatus, setSelectedFitStatus] = useState<'all' | IncentiveApplicabilityStatus>('all');
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const [detailItem, setDetailItem] = useState<IncentiveItem | null>(null);
 
   const profileFitMap = useMemo(() => {
-    const res = analyzeProjectFit(profile);
+    const res = analyzeProjectFit(profile, { incentives, scoringConfig, sources });
     return new Map(res.incentiveEvaluations.map((ev) => [ev.incentive.id, ev]));
-  }, [profile]);
+  }, [profile, incentives, scoringConfig, sources]);
 
   const filteredIncentives = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return INCENTIVES_DATA.filter((item) => {
+    return incentives.filter((item) => {
       if (selectedCategory !== 'all' && item.category !== selectedCategory) return false;
       if (selectedZone !== 'all' && item.zoneId !== selectedZone) return false;
       if (selectedStatus !== 'all' && item.status !== selectedStatus) return false;
+      if (
+        selectedActivity !== 'all' &&
+        item.applicableActivities &&
+        item.applicableActivities.length > 0 &&
+        !item.applicableActivities.includes(selectedActivity)
+      ) {
+        return false;
+      }
       if (matchActiveProfile && selectedFitStatus !== 'all') {
         const fit = profileFitMap.get(item.id);
         if (!fit || fit.applicability !== selectedFitStatus) return false;
       }
       if (!q) return true;
-      const src = RESEARCH_SOURCES[item.sourceId];
+      const src = sources[item.sourceId];
       const haystack = [
         item.name.ar,
         item.name.en,
@@ -103,9 +128,12 @@ export const IncentivesPage: React.FC<IncentivesPageProps> = ({ lang }) => {
       return haystack.includes(q);
     });
   }, [
+    incentives,
+    sources,
     search,
     selectedCategory,
     selectedZone,
+    selectedActivity,
     selectedStatus,
     matchActiveProfile,
     selectedFitStatus,
@@ -116,13 +144,20 @@ export const IncentivesPage: React.FC<IncentivesPageProps> = ({ lang }) => {
     setSearch('');
     setSelectedCategory('all');
     setSelectedZone('all');
+    setSelectedActivity('all');
     setSelectedStatus('all');
     setSelectedFitStatus('all');
   };
 
+  const renderFieldOrUnavailable = (val?: { ar: string; en: string }) => {
+    const text = val ? val[lang]?.trim() : '';
+    if (!text) return t(UI_TEXT.common.infoUnavailable, lang);
+    return text;
+  };
+
   return (
     <div className="space-y-6">
-      {/* Verification Rule Banner */}
+      {/* Friendly Guidance Banner */}
       <motion.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
@@ -131,8 +166,8 @@ export const IncentivesPage: React.FC<IncentivesPageProps> = ({ lang }) => {
         <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
         <p className="leading-relaxed">
           {lang === 'ar'
-            ? 'الباحث الذكي للحوافز (خماسي التصنيف: ضريبية · جمركية · مالية · تشريعية · إدارية): تُميز المنصة بين الأحكام التاريخية الملغاة وبين الحوافز السارية الخاضعة للمراجعة الدورية، مع إمكانية مطابقة شروط كل حافز مع ملفك الاستثماري النشط.'
-            : 'Smart 5-Category Incentive Finder (Tax · Customs · Financial · Legislative · Administrative): distinguishes superseded provisions from active incentives and evaluates eligibility against your active Investor Profile.'}
+            ? 'هنا تجد كل الإعفاءات الضريبية والجمارك والدعم الحكومي في المنطقتين. اضغط على أي بطاقة لتعرف ببساطة هل تناسب مشروعك وما شروطها.'
+            : 'Browse every tax break, customs exemption, and government incentive across SCZone and JAFZA. Click any card to see eligibility and plain-language rules.'}
         </p>
       </motion.div>
 
@@ -199,9 +234,9 @@ export const IncentivesPage: React.FC<IncentivesPageProps> = ({ lang }) => {
           </div>
         </div>
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {/* Search Input */}
-          <div className={`${matchActiveProfile ? 'sm:col-span-1 lg:col-span-1' : 'sm:col-span-2'} relative`}>
+          <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
             <input
               type="text"
@@ -220,10 +255,48 @@ export const IncentivesPage: React.FC<IncentivesPageProps> = ({ lang }) => {
             className="min-h-[44px] px-3 py-2 text-sm border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
           >
             <option value="all">
-              {lang === 'ar' ? 'كل المناطق (SCZone & JAFZA)' : 'All Zones (SCZone & JAFZA)'}
+              {lang === 'ar' ? 'كل المناطق (مصر ودبي)' : 'All Zones (Egypt & Dubai)'}
             </option>
             <option value="sczone">{t(UI_TEXT.common.sczoneShort, lang)}</option>
             <option value="jafza">{t(UI_TEXT.common.jafzaShort, lang)}</option>
+          </select>
+
+          <button
+            type="button"
+            onClick={() => setShowAdvancedFilters((prev) => !prev)}
+            className="min-h-[44px] px-3.5 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-[#0B192C] text-start flex items-center justify-between cursor-pointer"
+          >
+            <span>
+              {showAdvancedFilters
+                ? lang === 'ar'
+                  ? 'إخفاء الفلاتر المتقدمة'
+                  : 'Hide Advanced Filters'
+                : lang === 'ar'
+                  ? 'فلاتر متقدمة (القطاع / الحالة)'
+                  : 'More Filters (Sector / Status)'}
+            </span>
+            <span>{showAdvancedFilters ? '−' : '+'}</span>
+          </button>
+        </div>
+
+        {showAdvancedFilters && (
+          <div className="grid sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
+
+          {/* Sector Filter */}
+          <select
+            value={selectedActivity}
+            onChange={(e) => setSelectedActivity(e.target.value as 'all' | ActivityId)}
+            aria-label={lang === 'ar' ? 'تصفية حسب القطاع' : 'Filter by sector'}
+            className="min-h-[44px] px-3 py-2 text-sm border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
+          >
+            <option value="all">
+              {lang === 'ar' ? 'كل القطاعات الاقتصادية' : 'All Investment Sectors'}
+            </option>
+            {ELIGIBLE_ACTIVITIES_DATA.map((act) => (
+              <option key={act.id} value={act.id}>
+                {t(act.label, lang)}
+              </option>
+            ))}
           </select>
 
           {/* Status Select */}
@@ -236,18 +309,14 @@ export const IncentivesPage: React.FC<IncentivesPageProps> = ({ lang }) => {
             <option value="all">
               {lang === 'ar' ? 'كل الحالات التشريعية' : 'All Statutory Statuses'}
             </option>
-            <option value="verified_active">
-              {t(UI_TEXT.statuses.verified_active, lang)}
-            </option>
-            <option value="needs_verification">
-              {t(UI_TEXT.statuses.needs_verification, lang)}
-            </option>
+            <option value="verified_active">{t(UI_TEXT.statuses.verified_active, lang)}</option>
+            <option value="needs_verification">{t(UI_TEXT.statuses.needs_verification, lang)}</option>
             <option value="historical">{t(UI_TEXT.statuses.historical, lang)}</option>
             <option value="unknown">{t(UI_TEXT.statuses.unknown, lang)}</option>
           </select>
 
           {/* Profile Applicability Filter */}
-          {matchActiveProfile && (
+          {matchActiveProfile ? (
             <select
               value={selectedFitStatus}
               onChange={(e) =>
@@ -269,13 +338,18 @@ export const IncentivesPage: React.FC<IncentivesPageProps> = ({ lang }) => {
                 {lang === 'ar' ? 'غير منطبق / منتهٍ' : 'Not Applicable'}
               </option>
             </select>
+          ) : (
+            <div className="hidden lg:flex items-center justify-center text-xs text-slate-400">
+              {lang === 'ar' ? 'فعّل مطابقة الملف لتصفية الأهلية' : 'Enable Profile Match to filter fit'}
+            </div>
           )}
         </div>
+        )}
 
         <p className="text-xs text-slate-500">
           {lang === 'ar'
-            ? `عرض ${filteredIncentives.length} من أصل ${INCENTIVES_DATA.length} حافزًا موثقًا عبر التصنيفات الخمسة`
-            : `Showing ${filteredIncentives.length} of ${INCENTIVES_DATA.length} documented incentives across all 5 categories`}
+            ? `عرض ${filteredIncentives.length} من أصل ${incentives.length} حافزًا مسجلًا عبر التصنيفات الخمسة`
+            : `Showing ${filteredIncentives.length} of ${incentives.length} documented incentives across all 5 categories`}
         </p>
       </motion.div>
 
@@ -298,11 +372,16 @@ export const IncentivesPage: React.FC<IncentivesPageProps> = ({ lang }) => {
       ) : (
         <div className="space-y-4">
           {filteredIncentives.map((inc) => {
-            const src = RESEARCH_SOURCES[inc.sourceId];
+            const src = sources[inc.sourceId];
             const StatusIcon = STATUS_ICON[inc.status];
             const fitEval = matchActiveProfile ? profileFitMap.get(inc.id) : undefined;
-            const endDisplay =
-              !inc.effectiveEnd || inc.effectiveEnd === 'Ongoing'
+            const badge = getIncentiveBadge(inc);
+            const startDisplay = inc.effectiveStart?.trim()
+              ? inc.effectiveStart
+              : t(UI_TEXT.common.infoUnavailable, lang);
+            const endDisplay = !inc.effectiveEnd?.trim()
+              ? t(UI_TEXT.common.infoUnavailable, lang)
+              : inc.effectiveEnd === 'Ongoing'
                 ? lang === 'ar'
                   ? 'ساري (دون تاريخ انتهاء محدد)'
                   : 'Ongoing'
@@ -316,7 +395,7 @@ export const IncentivesPage: React.FC<IncentivesPageProps> = ({ lang }) => {
                 transition={{ duration: 0.24, ease: EASE_EXPO }}
                 className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-4"
               >
-                {/* Clean Unboxed Metadata Header (Zone, Category, Effective Dates, Statutory Status) */}
+                {/* Metadata Header */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
                   <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                     <span className="font-semibold text-[#0B192C]">
@@ -327,10 +406,11 @@ export const IncentivesPage: React.FC<IncentivesPageProps> = ({ lang }) => {
                     <span aria-hidden="true">·</span>
                     <span>{t(UI_TEXT.categories[inc.category], lang)}</span>
                     <span aria-hidden="true">·</span>
-                    <span className="font-mono-num">
-                      {lang === 'ar'
-                        ? `السريان: ${inc.effectiveStart || '—'} → ${endDisplay}`
-                        : `Effective: ${inc.effectiveStart || '—'} → ${endDisplay}`}
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] font-semibold ${VERIFICATION_BADGE_STYLE[badge]}`}
+                    >
+                      <ShieldCheck className="w-3 h-3 shrink-0" />
+                      <span>{t(UI_TEXT.verificationBadges[badge], lang)}</span>
                     </span>
                   </div>
 
@@ -368,17 +448,26 @@ export const IncentivesPage: React.FC<IncentivesPageProps> = ({ lang }) => {
                   </div>
                 </div>
 
-                {/* Title & Description (Field 1) */}
-                <div className="space-y-2">
-                  <h3 className="text-base sm:text-lg font-bold text-[#0B192C]">
-                    {t(inc.name, lang)}
-                  </h3>
-                  <p className="text-sm text-slate-700 leading-relaxed">
-                    {t(inc.description, lang)}
-                  </p>
+                {/* Title & Description */}
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                  <div className="space-y-2">
+                    <h3 className="text-base sm:text-lg font-bold text-[#0B192C]">
+                      {renderFieldOrUnavailable(inc.name)}
+                    </h3>
+                    <p className="text-sm text-slate-700 leading-relaxed">
+                      {renderFieldOrUnavailable(inc.description)}
+                    </p>
+                  </div>
+                  <MotionButton
+                    type="button"
+                    onClick={() => setDetailItem(inc)}
+                    className="self-start shrink-0 min-h-[36px] px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-[#0B192C] cursor-pointer"
+                  >
+                    {t(UI_TEXT.common.viewDetails, lang)}
+                  </MotionButton>
                 </div>
 
-                {/* Profile Fit Rationale (when active) */}
+                {/* Profile Fit Rationale */}
                 {fitEval && (
                   <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-start gap-2.5 text-xs text-slate-700">
                     {fitEval.applicability === 'applicable' ? (
@@ -399,14 +488,14 @@ export const IncentivesPage: React.FC<IncentivesPageProps> = ({ lang }) => {
                   </div>
                 )}
 
-                {/* Eligibility, Beneficiaries & Restrictions (Fields 3, 4, 5) */}
+                {/* Eligibility, Beneficiaries & Restrictions */}
                 <div className="grid md:grid-cols-3 gap-4 pt-2 border-t border-slate-100 text-xs sm:text-sm">
                   <div className="space-y-1">
                     <p className="text-xs font-semibold text-slate-500">
                       {lang === 'ar' ? 'شروط الاستفادة' : 'Eligibility Conditions'}
                     </p>
                     <p className="text-slate-700 leading-relaxed">
-                      {t(inc.eligibility, lang)}
+                      {renderFieldOrUnavailable(inc.eligibility)}
                     </p>
                   </div>
                   <div className="space-y-1">
@@ -414,7 +503,7 @@ export const IncentivesPage: React.FC<IncentivesPageProps> = ({ lang }) => {
                       {lang === 'ar' ? 'الفئات / الأنشطة المستفيدة' : 'Eligible Beneficiaries'}
                     </p>
                     <p className="text-slate-700 leading-relaxed">
-                      {t(inc.beneficiaries, lang)}
+                      {renderFieldOrUnavailable(inc.beneficiaries)}
                     </p>
                   </div>
                   <div className="space-y-1">
@@ -422,30 +511,37 @@ export const IncentivesPage: React.FC<IncentivesPageProps> = ({ lang }) => {
                       {lang === 'ar' ? 'القيود والاستثناءات' : 'Restrictions & Exceptions'}
                     </p>
                     <p className="text-slate-700 leading-relaxed">
-                      {t(inc.restrictions, lang)}
+                      {renderFieldOrUnavailable(inc.restrictions)}
                     </p>
                   </div>
                 </div>
 
-                {/* Legal Basis, Source + Link, Effective Dates & Last Verified Footer (Fields 6, 7, 8, 9) */}
+                {/* Legal Basis, Source + Link, Effective Dates & Last Verified Footer */}
                 <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500">
                   <div className="space-y-0.5">
                     <p>
                       <span className="font-semibold text-slate-700">
                         {lang === 'ar' ? 'السند القانوني:' : 'Legal Basis:'}
                       </span>{' '}
-                      {t(inc.legalBasis, lang)}
+                      {renderFieldOrUnavailable(inc.legalBasis)}
                     </p>
                     <p>
                       <span className="font-semibold text-slate-700">
                         {t(UI_TEXT.common.sourceLabel, lang)}:
                       </span>{' '}
-                      {src ? t(src.name, lang) : '—'}
+                      {src ? t(src.name, lang) : t(UI_TEXT.common.infoUnavailable, lang)}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-3 shrink-0">
                     <span className="font-mono-num">
-                      {t(UI_TEXT.common.lastVerified, lang)}: {inc.lastVerified}
+                      {lang === 'ar'
+                        ? `السريان: ${startDisplay} ← ${endDisplay}`
+                        : `Effective: ${startDisplay} → ${endDisplay}`}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono-num">
+                      {t(UI_TEXT.common.lastVerified, lang)}:{' '}
+                      {inc.lastVerified || t(UI_TEXT.common.infoUnavailable, lang)}
                     </span>
                     {src?.url && (
                       <a
@@ -465,6 +561,132 @@ export const IncentivesPage: React.FC<IncentivesPageProps> = ({ lang }) => {
           })}
         </div>
       )}
+
+      {/* Incentive Detail Modal */}
+      <AnimatePresence>
+        {detailItem && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setDetailItem(null)}
+              className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+            />
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              initial={{ opacity: 0, y: 12, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.98 }}
+              className="relative z-10 w-full max-w-2xl max-h-[85vh] overflow-y-auto bg-white border border-slate-200 rounded-2xl shadow-2xl p-6 space-y-5"
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                    <span className="font-bold text-[#0B192C]">
+                      {detailItem.zoneId === 'sczone'
+                        ? t(UI_TEXT.common.sczoneShort, lang)
+                        : t(UI_TEXT.common.jafzaShort, lang)}
+                    </span>
+                    <span>·</span>
+                    <span>{t(UI_TEXT.categories[detailItem.category], lang)}</span>
+                    <span>·</span>
+                    <span>{t(UI_TEXT.verificationBadges[getIncentiveBadge(detailItem)], lang)}</span>
+                  </div>
+                  <h3 className="text-lg font-bold text-[#0B192C]">
+                    {renderFieldOrUnavailable(detailItem.name)}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDetailItem(null)}
+                  className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+                  aria-label="Close"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="space-y-4 text-xs sm:text-sm">
+                <div>
+                  <p className="text-xs font-semibold text-slate-500 mb-1">
+                    {lang === 'ar' ? 'الوصف الكامل للحافز' : 'Full Incentive Description'}
+                  </p>
+                  <p className="text-slate-700 leading-relaxed">
+                    {renderFieldOrUnavailable(detailItem.description)}
+                  </p>
+                </div>
+
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1">
+                    <p className="text-xs font-bold text-[#0B192C]">
+                      {lang === 'ar' ? 'شروط الاستفادة' : 'Eligibility Conditions'}
+                    </p>
+                    <p className="text-xs text-slate-700 leading-relaxed">
+                      {renderFieldOrUnavailable(detailItem.eligibility)}
+                    </p>
+                  </div>
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1">
+                    <p className="text-xs font-bold text-[#0B192C]">
+                      {lang === 'ar' ? 'القيود والاستثناءات' : 'Restrictions & Exceptions'}
+                    </p>
+                    <p className="text-xs text-slate-700 leading-relaxed">
+                      {renderFieldOrUnavailable(detailItem.restrictions)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid sm:grid-cols-2 gap-4 text-xs">
+                  <div>
+                    <p className="font-semibold text-slate-500">
+                      {lang === 'ar' ? 'القطاعات المرتبطة' : 'Eligible Sectors'}
+                    </p>
+                    <p className="text-slate-800 mt-0.5">
+                      {detailItem.applicableActivities && detailItem.applicableActivities.length > 0
+                        ? detailItem.applicableActivities
+                            .map((aid) => {
+                              const act = ELIGIBLE_ACTIVITIES_DATA.find((a) => a.id === aid);
+                              return act ? t(act.label, lang) : aid;
+                            })
+                            .join(' · ')
+                        : t(UI_TEXT.common.infoUnavailable, lang)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="font-semibold text-slate-500">
+                      {lang === 'ar' ? 'السند القانوني وفترة السريان' : 'Legal Basis & Effective Window'}
+                    </p>
+                    <p className="text-slate-800 mt-0.5">
+                      {renderFieldOrUnavailable(detailItem.legalBasis)} (
+                      {detailItem.effectiveStart || t(UI_TEXT.common.infoUnavailable, lang)} →{' '}
+                      {detailItem.effectiveEnd || t(UI_TEXT.common.infoUnavailable, lang)})
+                    </p>
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                  <span>
+                    {t(UI_TEXT.common.lastVerified, lang)}:{' '}
+                    {detailItem.lastVerified || t(UI_TEXT.common.infoUnavailable, lang)}
+                  </span>
+                  {sources[detailItem.sourceId]?.url && (
+                    <a
+                      href={sources[detailItem.sourceId].url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-emerald-700 font-semibold"
+                    >
+                      <span>{t(sources[detailItem.sourceId].name, lang)}</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  )}
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

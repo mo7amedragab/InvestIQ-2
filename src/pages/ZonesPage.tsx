@@ -12,11 +12,7 @@ import {
   Truck,
 } from 'lucide-react';
 import { motion } from 'motion/react';
-import {
-  INCENTIVES_DATA,
-  RESEARCH_SOURCES,
-  ZONES_DATA,
-} from '../data/researchData';
+import { useCatalog } from '../context/CatalogContext';
 import { UI_TEXT, t } from '../i18n/translations';
 import { Language, PageId, ZoneId } from '../types';
 import {
@@ -27,24 +23,31 @@ import {
   StaggerSection,
 } from '../components/MotionPrimitives';
 
+import sczoneAerialImg from '../assets/images/sczone_hub_aerial_1796594369360.jpg';
+import jafzaAerialImg from '../assets/images/jafza_hub_aerial_1796594369877.jpg';
+
 interface ZonesPageProps {
   lang: Language;
   onNavigate: (page: PageId) => void;
 }
 
 const ZONE_IMAGES: Record<ZoneId, string> = {
-  sczone: '/src/assets/images/sczone_hub_aerial_1796594369360.jpg',
-  jafza: '/src/assets/images/jafza_hub_aerial_1796594369877.jpg',
+  sczone: sczoneAerialImg,
+  jafza: jafzaAerialImg,
 };
 
 export const ZonesPage: React.FC<ZonesPageProps> = ({ lang, onNavigate }) => {
+  const { zones, incentives, sources, regulations } = useCatalog();
   const [selectedZone, setSelectedZone] = useState<ZoneId>('sczone');
   const [imgError, setImgError] = useState<Record<ZoneId, boolean>>({
     sczone: false,
     jafza: false,
   });
-  const zone = ZONES_DATA[selectedZone];
-  const zoneIncentives = INCENTIVES_DATA.filter((item) => item.zoneId === selectedZone);
+  const zone = zones[selectedZone];
+  const zoneIncentives = incentives.filter((item) => item.zoneId === selectedZone);
+  const zoneRegulations = regulations.filter(
+    (r) => r.zoneId === selectedZone || r.zoneId === 'both'
+  );
 
   return (
     <div className="space-y-6">
@@ -135,8 +138,13 @@ export const ZonesPage: React.FC<ZonesPageProps> = ({ lang, onNavigate }) => {
                   </>
                 )}
               </div>
-              <h3 className="text-2xl sm:text-3xl font-bold text-white">
-                {t(zone.name, lang)}
+              <h3 className="text-2xl sm:text-3xl font-bold text-white flex flex-wrap items-center gap-3">
+                <span>{t(zone.name, lang)}</span>
+                {zone.verificationStatus && (
+                  <span className="px-2.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/35 text-emerald-200 text-xs font-semibold">
+                    {t(UI_TEXT.verificationBadges[zone.verificationStatus], lang)}
+                  </span>
+                )}
               </h3>
               <p className="text-xs sm:text-sm text-slate-300">
                 {t(zone.governingAuthority, lang)}
@@ -175,7 +183,7 @@ export const ZonesPage: React.FC<ZonesPageProps> = ({ lang, onNavigate }) => {
         {/* Headline Stats Strip */}
         <StaggerSection className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
           {zone.headlineStats.map((stat, idx) => {
-            const src = RESEARCH_SOURCES[stat.sourceId];
+            const src = sources[stat.sourceId];
             return (
               <StaggerCard
                 key={idx}
@@ -349,6 +357,36 @@ export const ZonesPage: React.FC<ZonesPageProps> = ({ lang, onNavigate }) => {
         </div>
       </div>
 
+      {/* Admin-Added Regulatory Updates (when present) */}
+      {zoneRegulations.length > 0 && (
+        <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+          <div className="flex items-center gap-2 text-[#0B192C] border-b border-slate-100 pb-3">
+            <FileText className="w-5 h-5 text-emerald-700" />
+            <h4 className="text-base font-bold">
+              {lang === 'ar' ? 'التشريعات واللوائح المضافة' : 'Published Regulatory Bulletins'}
+            </h4>
+          </div>
+          <div className="grid md:grid-cols-2 gap-3">
+            {zoneRegulations.map((reg) => (
+              <div key={reg.id} className="border border-slate-200 rounded-xl p-4 space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-mono-num font-semibold text-emerald-800">{reg.lawReference}</span>
+                  <span className="text-slate-500">
+                    {t(UI_TEXT.verificationBadges[reg.verificationBadge], lang)}
+                  </span>
+                </div>
+                <p className="text-sm font-bold text-[#0B192C]">
+                  {lang === 'ar' ? reg.titleAr : reg.titleEn}
+                </p>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  {lang === 'ar' ? reg.summaryAr : reg.summaryEn}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Official Sources */}
       <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
         <div className="flex items-center gap-2 text-[#0B192C] border-b border-slate-100 pb-3">
@@ -359,7 +397,7 @@ export const ZonesPage: React.FC<ZonesPageProps> = ({ lang, onNavigate }) => {
         </div>
         <div className="divide-y divide-slate-100">
           {zone.sourceIds.map((id) => {
-            const src = RESEARCH_SOURCES[id];
+            const src = sources[id];
             if (!src) return null;
             return (
               <div

@@ -3,21 +3,29 @@ import { DEFAULT_INVESTOR_PROFILE, DEFAULT_PRIORITIES, PRIORITY_PRESETS } from '
 import type { SavedAssessmentRecord } from '../firebase';
 import type { InvestorPriorityKey, InvestorProjectInput } from '../types';
 
-const ACTIVE_PROFILE_KEY = 'investiq_active_profile';
-const EXT_PROFILE_PREFIX = 'investiq_ext_profile_';
+const ACTIVE_PROFILE_KEY = 'zerronm_invest_active_profile';
+const LEGACY_PROFILE_KEY = 'investiq_active_profile';
+const EXT_PROFILE_PREFIX = 'zerronm_invest_ext_profile_';
+const LEGACY_EXT_PREFIX = 'investiq_ext_profile_';
 
 interface ExtendedProfileFields {
+  projectDescription?: string;
   currency?: InvestorProjectInput['currency'];
   projectScale?: InvestorProjectInput['projectScale'];
   productsServices?: string;
   infrastructureNeed?: InvestorProjectInput['infrastructureNeed'];
+  transportRequirements?: string;
+  shippingRequirements?: string;
+  portAccessNeed?: string;
   priorities?: Record<InvestorPriorityKey, number>;
 }
 
 function readStoredActiveProfile(): InvestorProjectInput {
   if (typeof window === 'undefined') return DEFAULT_INVESTOR_PROFILE;
   try {
-    const raw = window.localStorage.getItem(ACTIVE_PROFILE_KEY);
+    const raw =
+      window.localStorage.getItem(ACTIVE_PROFILE_KEY) ??
+      window.localStorage.getItem(LEGACY_PROFILE_KEY);
     if (!raw) return DEFAULT_INVESTOR_PROFILE;
     const parsed = JSON.parse(raw) as Partial<InvestorProjectInput>;
     return {
@@ -44,10 +52,14 @@ export function saveExtendedFieldsForAssessment(
   if (typeof window === 'undefined' || !assessmentId) return;
   try {
     const ext: ExtendedProfileFields = {
+      projectDescription: profile.projectDescription,
       currency: profile.currency,
       projectScale: profile.projectScale,
       productsServices: profile.productsServices,
       infrastructureNeed: profile.infrastructureNeed,
+      transportRequirements: profile.transportRequirements,
+      shippingRequirements: profile.shippingRequirements,
+      portAccessNeed: profile.portAccessNeed,
       priorities: profile.priorities,
     };
     window.localStorage.setItem(`${EXT_PROFILE_PREFIX}${assessmentId}`, JSON.stringify(ext));
@@ -59,7 +71,9 @@ export function saveExtendedFieldsForAssessment(
 export function readExtendedFieldsForAssessment(assessmentId: string): ExtendedProfileFields | null {
   if (typeof window === 'undefined' || !assessmentId) return null;
   try {
-    const raw = window.localStorage.getItem(`${EXT_PROFILE_PREFIX}${assessmentId}`);
+    const raw =
+      window.localStorage.getItem(`${EXT_PROFILE_PREFIX}${assessmentId}`) ??
+      window.localStorage.getItem(`${LEGACY_EXT_PREFIX}${assessmentId}`);
     if (!raw) return null;
     return JSON.parse(raw) as ExtendedProfileFields;
   } catch {
@@ -115,6 +129,7 @@ export function InvestorProfileProvider({ children }: { children: React.ReactNod
     const merged: InvestorProjectInput = {
       ...DEFAULT_INVESTOR_PROFILE,
       projectName: record.projectName,
+      projectDescription: record.projectDescription || ext?.projectDescription || '',
       activityId: record.activityId,
       primaryGoal: record.primaryGoal,
       targetMarkets: record.targetMarkets,
@@ -129,21 +144,27 @@ export function InvestorProfileProvider({ children }: { children: React.ReactNod
       freeZoneSubstanceReady: record.freeZoneSubstanceReady,
       unrestrictedRepatriationPriority: record.unrestrictedRepatriationPriority,
       customNotes: record.customNotes,
-      currency: ext?.currency ?? 'USD',
+      currency: record.currency ?? ext?.currency ?? 'USD',
       projectScale:
+        record.projectScale ??
         ext?.projectScale ??
         (record.capexUsd >= 25000000
           ? 'mega_strategic'
           : record.capexUsd >= 3000000
             ? 'large'
             : 'small_medium'),
-      productsServices: ext?.productsServices ?? '',
+      productsServices: record.productsServices || ext?.productsServices || '',
       infrastructureNeed:
+        record.infrastructureNeed ??
         ext?.infrastructureNeed ??
         (record.needsSeaAirCorridor ? 'sea_air_multimodal' : 'industrial_land_port'),
+      transportRequirements: record.transportRequirements || ext?.transportRequirements || '',
+      shippingRequirements: record.shippingRequirements || ext?.shippingRequirements || '',
+      portAccessNeed: record.portAccessNeed || ext?.portAccessNeed || '',
       priorities: {
         ...DEFAULT_PRIORITIES,
         ...(ext?.priorities ?? {}),
+        ...(record.priorities ?? {}),
       },
     };
     setProfile(merged);

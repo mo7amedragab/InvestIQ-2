@@ -1,6 +1,6 @@
 /**
- * Reference Firestore Security Rules Test Suite (Dirty Dozen Verification)
- * Verifies all 12 adversarial payloads fail with PERMISSION_DENIED against firestore.rules.
+ * Reference Firestore Security Rules Test Suite (Dirty Dozen+ Verification)
+ * Verifies adversarial payloads fail with PERMISSION_DENIED against firestore.rules.
  */
 export const DIRTY_DOZEN_CASES = [
   {
@@ -37,7 +37,7 @@ export const DIRTY_DOZEN_CASES = [
   },
   {
     id: 5,
-    name: 'Reject blanket list query on /users',
+    name: 'Reject blanket list query on /users for non-admin',
     path: '/users',
     operation: 'list',
     auth: { uid: 'user_2', email_verified: true },
@@ -45,8 +45,8 @@ export const DIRTY_DOZEN_CASES = [
   },
   {
     id: 6,
-    name: 'Reject orphaned project creation without parent /users/{userId}',
-    path: '/users/user_1/projects/proj_1',
+    name: 'Reject orphaned project/report creation without parent /users/{userId}',
+    path: '/users/user_1/reports/rep_1',
     operation: 'create',
     expected: 'PERMISSION_DENIED',
   },
@@ -68,7 +68,7 @@ export const DIRTY_DOZEN_CASES = [
   {
     id: 9,
     name: 'Reject forged client-supplied timestamp',
-    path: '/users/user_1/projects/proj_1',
+    path: '/users/user_1/simulations/sim_1',
     operation: 'create',
     payload: { createdAt: '2020-01-01T00:00:00Z' },
     expected: 'PERMISSION_DENIED',
@@ -83,11 +83,10 @@ export const DIRTY_DOZEN_CASES = [
   },
   {
     id: 11,
-    name: 'Reject update after terminal status archived',
-    path: '/users/user_1/projects/proj_1',
+    name: 'Reject update after terminal status archived or immutable activity log update',
+    path: '/users/user_1/activityHistory/act_1',
     operation: 'update',
-    existingState: { status: 'archived' },
-    payload: { name: 'Edited After Archive' },
+    payload: { title: 'Tampered' },
     expected: 'PERMISSION_DENIED',
   },
   {
@@ -100,10 +99,18 @@ export const DIRTY_DOZEN_CASES = [
   },
   {
     id: 13,
-    name: 'Reject out-of-allowlist market or shadow field in ProjectAssessment',
+    name: 'Reject out-of-allowlist market in ProjectAssessment',
     path: '/users/user_1/assessments/asmt_1',
     operation: 'create',
     payload: { targetMarkets: ['invalid_market'] },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 14,
+    name: 'Reject non-admin catalog incentive or scoring config write',
+    path: '/catalogIncentives/inc_custom_1',
+    operation: 'create',
+    auth: { uid: 'user_2', email_verified: true, email: 'investor@example.com' },
     expected: 'PERMISSION_DENIED',
   },
 ];

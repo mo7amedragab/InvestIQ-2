@@ -7,15 +7,20 @@ import {
   BotMessageSquare,
   Calculator,
   Compass,
+  FileText,
+  FlaskConical,
   Languages,
   MapPinned,
   Printer,
   Search,
+  Settings,
+  ShieldCheck,
   SlidersHorizontal,
   UserCheck,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { useAuth } from '../context/AuthContext';
 import { UI_TEXT, t } from '../i18n/translations';
 import { Language, PageId } from '../types';
 import { EASE_EXPO } from './MotionPrimitives';
@@ -32,17 +37,22 @@ const PAGE_ITEMS: {
   id: PageId;
   icon: React.ComponentType<{ className?: string }>;
   keywords: string;
+  adminOnly?: boolean;
 }[] = [
   { id: 'landing', icon: Compass, keywords: 'home landing overview الرئيسية البداية' },
-  { id: 'advisor', icon: SlidersHorizontal, keywords: 'advisor fit recommendation مشروع توصية محلل' },
   { id: 'dashboard', icon: BarChart3, keywords: 'dashboard analytics executive لوحة التحكم' },
-  { id: 'zones', icon: MapPinned, keywords: 'zones sczone jafza ports المناطق الموانئ' },
-  { id: 'incentives', icon: Award, keywords: 'incentives tax customs law 72 83 47 الحوافز الضرائب الجمارك' },
+  { id: 'advisor', icon: SlidersHorizontal, keywords: 'advisor fit recommendation profile مشروع توصية ملف المستثمر' },
   { id: 'compare', icon: ArrowLeftRight, keywords: 'compare matrix benchmark مقارنة' },
-  { id: 'indicators', icon: Activity, keywords: 'indicators fdi 2014 2026 المؤشرات الاقتصادية' },
-  { id: 'calculator', icon: Calculator, keywords: 'calculator npv irr roi payback الحاسبة الجدوى' },
+  { id: 'simulator', icon: FlaskConical, keywords: 'simulator what-if scenario محاكي القرار سيناريو' },
+  { id: 'incentives', icon: Award, keywords: 'incentives tax customs law 72 83 47 الحوافز الضرائب الجمارك' },
   { id: 'assistant', icon: BotMessageSquare, keywords: 'ai assistant gemini chat المساعد الذكي' },
-  { id: 'account', icon: UserCheck, keywords: 'account profile portfolio saved الحساب المحفظة' },
+  { id: 'reports', icon: FileText, keywords: 'reports pdf json export التقرير تقارير القرار' },
+  { id: 'zones', icon: MapPinned, keywords: 'zones sczone jafza ports المناطق الموانئ' },
+  { id: 'indicators', icon: Activity, keywords: 'indicators fdi المؤشرات الاقتصادية' },
+  { id: 'calculator', icon: Calculator, keywords: 'calculator npv irr roi payback الحاسبة الجدوى' },
+  { id: 'account', icon: UserCheck, keywords: 'account profile portfolio saved الحساب المحفظة المشاريع' },
+  { id: 'settings', icon: Settings, keywords: 'settings language currency الإعدادات اللغة العملة' },
+  { id: 'admin', icon: ShieldCheck, keywords: 'admin governance catalog الإدارة التحكم', adminOnly: true },
 ];
 
 export const CommandPalette: React.FC<CommandPaletteProps> = ({
@@ -52,6 +62,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onNavigate,
   onToggleLang,
 }) => {
+  const { isAdmin } = useAuth();
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -64,9 +75,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   }, [open]);
 
   const filteredPages = useMemo(() => {
+    const allowed = PAGE_ITEMS.filter((item) => !item.adminOnly || isAdmin);
     const q = query.trim().toLowerCase();
-    if (!q) return PAGE_ITEMS;
-    return PAGE_ITEMS.filter((item) => {
+    if (!q) return allowed;
+    return allowed.filter((item) => {
       const arTitle = UI_TEXT.navFull[item.id].ar.toLowerCase();
       const enTitle = UI_TEXT.navFull[item.id].en.toLowerCase();
       return (
@@ -75,7 +87,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         item.keywords.toLowerCase().includes(q)
       );
     });
-  }, [query]);
+  }, [query, isAdmin]);
 
   return (
     <AnimatePresence>

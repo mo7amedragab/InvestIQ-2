@@ -46,7 +46,10 @@ service cloud.firestore {
     // Entity validation blueprints synchronized with firebase-blueprint.json
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll(['uid', 'email', 'displayName', 'preferredLang', 'role', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'preferredLang', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL', 'preferredLang', 'role',
+          'companyName', 'defaultCurrency', 'phone', 'createdAt', 'updatedAt'
+        ])
         && isValidId(data.uid)
         && data.uid == userId
         && data.email is string
@@ -58,6 +61,9 @@ service cloud.firestore {
         && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
         && data.preferredLang in ['ar', 'en']
         && data.role in ['investor', 'admin']
+        && (!('companyName' in data) || (data.companyName is string && data.companyName.size() <= 140))
+        && (!('defaultCurrency' in data) || data.defaultCurrency in ['USD', 'EGP', 'AED'])
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 40))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -152,8 +158,11 @@ service cloud.firestore {
           'sczoneScore', 'jafzaScore', 'customNotes', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'id', 'ownerId', 'projectName', 'activityId', 'primaryGoal', 'targetMarkets',
-          'capexUsd', 'expectedJobs', 'productionWithinTwoYears', 'strategicGoldenLicense',
+          'id', 'ownerId', 'projectName', 'projectDescription', 'activityId', 'primaryGoal',
+          'targetMarkets', 'capexUsd', 'currency', 'projectScale', 'expectedJobs',
+          'productsServices', 'infrastructureNeed', 'transportRequirements',
+          'shippingRequirements', 'portAccessNeed', 'priorities',
+          'productionWithinTwoYears', 'strategicGoldenLicense',
           'importsHeavyEquipment', 'needsSeaAirCorridor', 'costSensitivity', 'taxPriority',
           'freeZoneSubstanceReady', 'unrestrictedRepatriationPriority', 'recommendedZone',
           'sczoneScore', 'jafzaScore', 'customNotes', 'createdAt', 'updatedAt'
@@ -165,6 +174,7 @@ service cloud.firestore {
         && data.projectName is string
         && data.projectName.size() >= 1
         && data.projectName.size() <= 140
+        && (!('projectDescription' in data) || (data.projectDescription is string && data.projectDescription.size() <= 1200))
         && data.activityId in [
           'green_energy', 'heavy_manufacturing', 'pharma_medical', 'trade_reexport',
           'logistics_sea_air', 'tech_datacenters', 'textiles_consumer', 'maritime_services'
@@ -181,8 +191,16 @@ service cloud.firestore {
         ])
         && (data.capexUsd is int || data.capexUsd is float)
         && data.capexUsd >= 10000
+        && (!('currency' in data) || data.currency in ['USD', 'EGP', 'AED'])
+        && (!('projectScale' in data) || data.projectScale in ['small_medium', 'large', 'mega_strategic'])
         && data.expectedJobs is int
         && data.expectedJobs >= 1 && data.expectedJobs <= 100000
+        && (!('productsServices' in data) || (data.productsServices is string && data.productsServices.size() <= 400))
+        && (!('infrastructureNeed' in data) || (data.infrastructureNeed is string && data.infrastructureNeed.size() <= 60))
+        && (!('transportRequirements' in data) || (data.transportRequirements is string && data.transportRequirements.size() <= 500))
+        && (!('shippingRequirements' in data) || (data.shippingRequirements is string && data.shippingRequirements.size() <= 500))
+        && (!('portAccessNeed' in data) || (data.portAccessNeed is string && data.portAccessNeed.size() <= 400))
+        && (!('priorities' in data) || (data.priorities is map && data.priorities.size() <= 12))
         && data.productionWithinTwoYears is bool
         && data.strategicGoldenLicense is bool
         && data.importsHeavyEquipment is bool
@@ -200,6 +218,255 @@ service cloud.firestore {
         && data.customNotes.size() <= 1000
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedSimulation(data, simulationId, userId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'baselineZone', 'simulatedZone',
+          'baselineSczoneScore', 'baselineJafzaScore', 'simulatedSczoneScore', 'simulatedJafzaScore',
+          'zoneFlipped', 'scenarioSummary', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'baselineZone', 'simulatedZone',
+          'baselineSczoneScore', 'baselineJafzaScore', 'simulatedSczoneScore', 'simulatedJafzaScore',
+          'zoneFlipped', 'scenarioSummary', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == simulationId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 140
+        && data.baselineZone in ['sczone', 'jafza', 'dual_fit']
+        && data.simulatedZone in ['sczone', 'jafza', 'dual_fit']
+        && (data.baselineSczoneScore is int || data.baselineSczoneScore is float)
+        && data.baselineSczoneScore >= 0 && data.baselineSczoneScore <= 100
+        && (data.baselineJafzaScore is int || data.baselineJafzaScore is float)
+        && data.baselineJafzaScore >= 0 && data.baselineJafzaScore <= 100
+        && (data.simulatedSczoneScore is int || data.simulatedSczoneScore is float)
+        && data.simulatedSczoneScore >= 0 && data.simulatedSczoneScore <= 100
+        && (data.simulatedJafzaScore is int || data.simulatedJafzaScore is float)
+        && data.simulatedJafzaScore >= 0 && data.simulatedJafzaScore <= 100
+        && data.zoneFlipped is bool
+        && data.scenarioSummary is map
+        && data.scenarioSummary.size() <= 20
+        && data.notes is string
+        && data.notes.size() <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedReport(data, reportId, userId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'projectName', 'activityId', 'recommendedZone',
+          'sczoneScore', 'jafzaScore', 'lang', 'summaryHeadline', 'reportData',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'projectName', 'activityId', 'recommendedZone',
+          'sczoneScore', 'jafzaScore', 'lang', 'summaryHeadline', 'reportData',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == reportId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.projectName is string && data.projectName.size() >= 1 && data.projectName.size() <= 140
+        && data.activityId is string && data.activityId.size() >= 1 && data.activityId.size() <= 100
+        && data.recommendedZone in ['sczone', 'jafza', 'dual_fit']
+        && (data.sczoneScore is int || data.sczoneScore is float) && data.sczoneScore >= 0 && data.sczoneScore <= 100
+        && (data.jafzaScore is int || data.jafzaScore is float) && data.jafzaScore >= 0 && data.jafzaScore <= 100
+        && data.lang in ['ar', 'en']
+        && data.summaryHeadline is string && data.summaryHeadline.size() <= 400
+        && data.reportData is map && data.reportData.size() >= 1 && data.reportData.size() <= 20
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedAIConversation(data, conversationId, userId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'focusMode', 'messageCount', 'lastUserQuery', 'messages', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'focusMode', 'messageCount', 'lastUserQuery', 'messages', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == conversationId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.focusMode in ['general', 'compare', 'incentives', 'sczone', 'jafza']
+        && data.messageCount is int && data.messageCount >= 1 && data.messageCount <= 50
+        && data.lastUserQuery is string && data.lastUserQuery.size() <= 500
+        && data.messages is list && data.messages.size() >= 1 && data.messages.size() <= 40
+        && data.messages[0] is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserActivityLog(data, activityId, userId) {
+      return data.keys().hasAll(['id', 'ownerId', 'actionType', 'title', 'detail', 'targetPage', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'actionType', 'title', 'detail', 'targetPage', 'createdAt'])
+        && isValidId(data.id)
+        && data.id == activityId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.actionType in [
+          'profile_saved', 'comparison_saved', 'simulation_saved',
+          'report_saved', 'project_saved', 'ai_session', 'account_updated'
+        ]
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.detail is string && data.detail.size() <= 400
+        && data.targetPage is string && data.targetPage.size() >= 1 && data.targetPage.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCatalogZone(data, zoneId) {
+      return data.keys().hasAll([
+          'id', 'nameAr', 'nameEn', 'authorityAr', 'authorityEn',
+          'summaryAr', 'summaryEn', 'areaNoteAr', 'areaNoteEn',
+          'verificationStatus', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'nameAr', 'nameEn', 'authorityAr', 'authorityEn',
+          'summaryAr', 'summaryEn', 'areaNoteAr', 'areaNoteEn',
+          'verificationStatus', 'updatedBy', 'updatedAt'
+        ])
+        && data.id == zoneId
+        && data.id in ['sczone', 'jafza']
+        && data.nameAr is string && data.nameAr.size() >= 1 && data.nameAr.size() <= 160
+        && data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 160
+        && data.authorityAr is string && data.authorityAr.size() <= 200
+        && data.authorityEn is string && data.authorityEn.size() <= 200
+        && data.summaryAr is string && data.summaryAr.size() <= 1500
+        && data.summaryEn is string && data.summaryEn.size() <= 1500
+        && data.areaNoteAr is string && data.areaNoteAr.size() <= 300
+        && data.areaNoteEn is string && data.areaNoteEn.size() <= 300
+        && data.verificationStatus in ['Verified', 'Needs Review', 'Demo Data', 'Unavailable']
+        && data.updatedBy is string && data.updatedBy.size() <= 254
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCatalogIncentive(data, incentiveId) {
+      return data.keys().hasAll([
+          'id', 'zoneId', 'category', 'titleAr', 'titleEn', 'summaryAr', 'summaryEn',
+          'eligibilityAr', 'eligibilityEn', 'legalBasisAr', 'legalBasisEn',
+          'statutoryStatus', 'verificationBadge', 'applicableActivities',
+          'effectiveStart', 'effectiveEnd', 'restrictionsAr', 'restrictionsEn',
+          'sourceId', 'lastVerified', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'zoneId', 'category', 'titleAr', 'titleEn', 'summaryAr', 'summaryEn',
+          'eligibilityAr', 'eligibilityEn', 'legalBasisAr', 'legalBasisEn',
+          'statutoryStatus', 'verificationBadge', 'applicableActivities',
+          'effectiveStart', 'effectiveEnd', 'restrictionsAr', 'restrictionsEn',
+          'sourceId', 'lastVerified', 'updatedBy', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == incentiveId
+        && data.zoneId in ['sczone', 'jafza']
+        && data.category in ['tax', 'customs', 'legislative', 'financial', 'administrative']
+        && data.titleAr is string && data.titleAr.size() >= 1 && data.titleAr.size() <= 200
+        && data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 200
+        && data.summaryAr is string && data.summaryAr.size() <= 1200
+        && data.summaryEn is string && data.summaryEn.size() <= 1200
+        && data.eligibilityAr is string && data.eligibilityAr.size() <= 1000
+        && data.eligibilityEn is string && data.eligibilityEn.size() <= 1000
+        && data.legalBasisAr is string && data.legalBasisAr.size() <= 300
+        && data.legalBasisEn is string && data.legalBasisEn.size() <= 300
+        && data.statutoryStatus in ['verified_active', 'needs_verification', 'historical', 'unknown']
+        && data.verificationBadge in ['Verified', 'Needs Review', 'Demo Data', 'Unavailable']
+        && data.applicableActivities is list && data.applicableActivities.size() >= 1 && data.applicableActivities.size() <= 12
+        && data.applicableActivities[0] is string
+        && data.effectiveStart is string && data.effectiveStart.size() <= 80
+        && data.effectiveEnd is string && data.effectiveEnd.size() <= 80
+        && data.restrictionsAr is string && data.restrictionsAr.size() <= 800
+        && data.restrictionsEn is string && data.restrictionsEn.size() <= 800
+        && data.sourceId is string && data.sourceId.size() <= 128
+        && data.lastVerified is string && data.lastVerified.size() <= 40
+        && data.updatedBy is string && data.updatedBy.size() <= 254
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCatalogRegulation(data, regId) {
+      return data.keys().hasAll([
+          'id', 'zoneId', 'titleAr', 'titleEn', 'lawReference', 'summaryAr', 'summaryEn',
+          'status', 'verificationBadge', 'sourceId', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'zoneId', 'titleAr', 'titleEn', 'lawReference', 'summaryAr', 'summaryEn',
+          'status', 'verificationBadge', 'sourceId', 'updatedBy', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == regId
+        && data.zoneId in ['sczone', 'jafza', 'both']
+        && data.titleAr is string && data.titleAr.size() >= 1 && data.titleAr.size() <= 200
+        && data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 200
+        && data.lawReference is string && data.lawReference.size() <= 200
+        && data.summaryAr is string && data.summaryAr.size() <= 1200
+        && data.summaryEn is string && data.summaryEn.size() <= 1200
+        && data.status in ['verified_active', 'needs_verification', 'historical', 'unknown']
+        && data.verificationBadge in ['Verified', 'Needs Review', 'Demo Data', 'Unavailable']
+        && data.sourceId is string && data.sourceId.size() <= 128
+        && data.updatedBy is string && data.updatedBy.size() <= 254
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCatalogSource(data, sourceId) {
+      return data.keys().hasAll([
+          'id', 'zoneId', 'titleAr', 'titleEn', 'authorityAr', 'authorityEn',
+          'url', 'publishedDate', 'verificationBadge', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'zoneId', 'titleAr', 'titleEn', 'authorityAr', 'authorityEn',
+          'url', 'publishedDate', 'verificationBadge', 'updatedBy', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == sourceId
+        && data.zoneId in ['sczone', 'jafza', 'both']
+        && data.titleAr is string && data.titleAr.size() >= 1 && data.titleAr.size() <= 200
+        && data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 200
+        && data.authorityAr is string && data.authorityAr.size() <= 200
+        && data.authorityEn is string && data.authorityEn.size() <= 200
+        && data.url is string && data.url.size() <= 500
+        && data.publishedDate is string && data.publishedDate.size() <= 60
+        && data.verificationBadge in ['Verified', 'Needs Review', 'Demo Data', 'Unavailable']
+        && data.updatedBy is string && data.updatedBy.size() <= 254
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidScoringConfig(data, configId) {
+      return data.keys().hasAll([
+          'id', 'sczoneCalibration', 'jafzaCalibration',
+          'incentiveWeightMultiplier', 'logisticsWeightMultiplier', 'infrastructureWeightMultiplier',
+          'notes', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'sczoneCalibration', 'jafzaCalibration',
+          'incentiveWeightMultiplier', 'logisticsWeightMultiplier', 'infrastructureWeightMultiplier',
+          'notes', 'updatedBy', 'updatedAt'
+        ])
+        && data.id == configId
+        && (data.sczoneCalibration is int || data.sczoneCalibration is float) && data.sczoneCalibration >= -15 && data.sczoneCalibration <= 15
+        && (data.jafzaCalibration is int || data.jafzaCalibration is float) && data.jafzaCalibration >= -15 && data.jafzaCalibration <= 15
+        && (data.incentiveWeightMultiplier is int || data.incentiveWeightMultiplier is float) && data.incentiveWeightMultiplier >= 0.5 && data.incentiveWeightMultiplier <= 2.0
+        && (data.logisticsWeightMultiplier is int || data.logisticsWeightMultiplier is float) && data.logisticsWeightMultiplier >= 0.5 && data.logisticsWeightMultiplier <= 2.0
+        && (data.infrastructureWeightMultiplier is int || data.infrastructureWeightMultiplier is float) && data.infrastructureWeightMultiplier >= 0.5 && data.infrastructureWeightMultiplier <= 2.0
+        && data.notes is string && data.notes.size() <= 500
+        && data.updatedBy is string && data.updatedBy.size() <= 254
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUpdateHistory(data, logId) {
+      return data.keys().hasAll(['id', 'entityType', 'entityId', 'action', 'summary', 'adminEmail', 'createdAt'])
+        && data.keys().hasOnly(['id', 'entityType', 'entityId', 'action', 'summary', 'adminEmail', 'createdAt'])
+        && isValidId(data.id) && data.id == logId
+        && data.entityType in ['zone', 'incentive', 'regulation', 'source', 'scoring', 'user_role']
+        && data.entityId is string && data.entityId.size() <= 128
+        && data.action in ['create', 'update', 'delete']
+        && data.summary is string && data.summary.size() <= 300
+        && data.adminEmail is string && data.adminEmail.size() <= 254
+        && data.createdAt is timestamp;
     }
 
     // Collection: /users/{userId} (PII Isolation)
@@ -226,7 +493,9 @@ service cloud.firestore {
             isOwner(userId)
             && incoming().role == existing().role
             && incoming().email == existing().email
-            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'preferredLang', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoURL', 'preferredLang', 'companyName', 'defaultCurrency', 'phone', 'updatedAt'
+            ])
           )
         );
 
@@ -337,8 +606,10 @@ service cloud.firestore {
             (
               isOwner(userId)
               && incoming().diff(existing()).affectedKeys().hasOnly([
-                'projectName', 'activityId', 'primaryGoal', 'targetMarkets',
-                'capexUsd', 'expectedJobs', 'productionWithinTwoYears', 'strategicGoldenLicense',
+                'projectName', 'projectDescription', 'activityId', 'primaryGoal', 'targetMarkets',
+                'capexUsd', 'currency', 'projectScale', 'expectedJobs', 'productsServices',
+                'infrastructureNeed', 'transportRequirements', 'shippingRequirements', 'portAccessNeed',
+                'priorities', 'productionWithinTwoYears', 'strategicGoldenLicense',
                 'importsHeavyEquipment', 'needsSeaAirCorridor', 'costSensitivity', 'taxPriority',
                 'freeZoneSubstanceReady', 'unrestrictedRepatriationPriority', 'recommendedZone',
                 'sczoneScore', 'jafzaScore', 'customNotes', 'updatedAt'
@@ -348,6 +619,145 @@ service cloud.firestore {
 
         allow delete: if isValidId(userId) && isValidId(assessmentId) && (isOwner(userId) || isAdmin());
       }
+
+      // Subcollection: /users/{userId}/simulations/{simulationId}
+      match /simulations/{simulationId} {
+        allow get: if isValidId(userId) && isValidId(simulationId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+
+        allow create: if isValidId(userId)
+          && isValidId(simulationId)
+          && isOwner(userId)
+          && isValidSavedSimulation(incoming(), simulationId, userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExists(userId);
+
+        allow update: if isValidId(userId)
+          && isValidId(simulationId)
+          && isValidSavedSimulation(incoming(), simulationId, userId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && userExists(userId)
+          && (isAdmin() || isOwner(userId));
+
+        allow delete: if isValidId(userId) && isValidId(simulationId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Subcollection: /users/{userId}/reports/{reportId}
+      match /reports/{reportId} {
+        allow get: if isValidId(userId) && isValidId(reportId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+
+        allow create: if isValidId(userId)
+          && isValidId(reportId)
+          && isOwner(userId)
+          && isValidSavedReport(incoming(), reportId, userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExists(userId);
+
+        allow update: if isValidId(userId)
+          && isValidId(reportId)
+          && isValidSavedReport(incoming(), reportId, userId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && userExists(userId)
+          && (isAdmin() || isOwner(userId));
+
+        allow delete: if isValidId(userId) && isValidId(reportId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Subcollection: /users/{userId}/aiConversations/{conversationId}
+      match /aiConversations/{conversationId} {
+        allow get: if isValidId(userId) && isValidId(conversationId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+
+        allow create: if isValidId(userId)
+          && isValidId(conversationId)
+          && isOwner(userId)
+          && isValidSavedAIConversation(incoming(), conversationId, userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExists(userId);
+
+        allow update: if isValidId(userId)
+          && isValidId(conversationId)
+          && isValidSavedAIConversation(incoming(), conversationId, userId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && userExists(userId)
+          && (isAdmin() || isOwner(userId));
+
+        allow delete: if isValidId(userId) && isValidId(conversationId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Subcollection: /users/{userId}/activityHistory/{activityId} (Append-only)
+      match /activityHistory/{activityId} {
+        allow get: if isValidId(userId) && isValidId(activityId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+
+        allow create: if isValidId(userId)
+          && isValidId(activityId)
+          && isOwner(userId)
+          && isValidUserActivityLog(incoming(), activityId, userId)
+          && incoming().createdAt == request.time
+          && userExists(userId);
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(activityId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // Admin directory collection
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isValidId(adminId) && isAdmin();
+    }
+
+    // Public reference catalog collections (strictly admin-editable)
+    match /catalogZones/{zoneId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(zoneId) && isAdmin() && isValidCatalogZone(incoming(), zoneId) && incoming().updatedAt == request.time;
+      allow delete: if isValidId(zoneId) && isAdmin();
+    }
+
+    match /catalogIncentives/{incentiveId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(incentiveId) && isAdmin() && isValidCatalogIncentive(incoming(), incentiveId) && incoming().updatedAt == request.time;
+      allow delete: if isValidId(incentiveId) && isAdmin();
+    }
+
+    match /catalogRegulations/{regId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(regId) && isAdmin() && isValidCatalogRegulation(incoming(), regId) && incoming().updatedAt == request.time;
+      allow delete: if isValidId(regId) && isAdmin();
+    }
+
+    match /catalogSources/{sourceId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(sourceId) && isAdmin() && isValidCatalogSource(incoming(), sourceId) && incoming().updatedAt == request.time;
+      allow delete: if isValidId(sourceId) && isAdmin();
+    }
+
+    match /scoringConfig/{configId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(configId) && isAdmin() && isValidScoringConfig(incoming(), configId) && incoming().updatedAt == request.time;
+      allow delete: if isValidId(configId) && isAdmin();
+    }
+
+    // Immutable admin update history audit trail
+    match /updateHistory/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(logId) && isAdmin() && isValidUpdateHistory(incoming(), logId) && incoming().createdAt == request.time;
+      allow update, delete: if false;
     }
   }
 }

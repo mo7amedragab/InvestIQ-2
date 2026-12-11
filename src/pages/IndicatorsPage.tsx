@@ -92,8 +92,8 @@ export const IndicatorsPage: React.FC<IndicatorsPageProps> = ({ lang }) => {
           <div className="space-y-1">
             <p className="font-semibold">
               {lang === 'ar'
-                ? 'ضوابط قراءة المؤشرات (2014–2026)'
-                : 'Indicator Integrity & Methodology Rules (2014–2026)'}
+                ? 'ضوابط قراءة المؤشرات'
+                : 'Indicator Integrity & Methodology Rules'}
             </p>
             <ul className="list-disc list-inside space-y-1 text-xs text-amber-900">
               <li>{t(UI_TEXT.common.partial2026Note, lang)}</li>
@@ -161,8 +161,8 @@ export const IndicatorsPage: React.FC<IndicatorsPageProps> = ({ lang }) => {
         <StaggerCard className="bg-white border border-slate-200 rounded-2xl p-5 space-y-1.5">
           <p className="text-xs text-slate-500">
             {lang === 'ar'
-              ? 'السلاسل السنوية لـ JAFZA (2014–2026)'
-              : 'JAFZA Annual Series (2014–2026)'}
+              ? 'السلاسل السنوية لـ JAFZA'
+              : 'JAFZA Standalone Annual Series'}
           </p>
           <p className="text-base font-bold text-amber-800">
             {t(UI_TEXT.common.noVerifiedData, lang)}

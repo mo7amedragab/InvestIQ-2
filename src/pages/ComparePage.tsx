@@ -21,6 +21,12 @@ import {
   BarChart,
   CartesianGrid,
   LabelList,
+  Legend,
+  PolarAngleAxis,
+  PolarGrid,
+  PolarRadiusAxis,
+  Radar,
+  RadarChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -34,11 +40,11 @@ import {
   StaggerSection,
 } from '../components/MotionPrimitives';
 import { useAuth } from '../context/AuthContext';
+import { useCatalog } from '../context/CatalogContext';
 import { useInvestorProfile } from '../context/InvestorProfileContext';
 import {
   COMPARISON_ROWS,
   COST_FACTORS_DATA,
-  RESEARCH_SOURCES,
   TARGET_MARKETS_DATA,
 } from '../data/researchData';
 import {
@@ -46,6 +52,7 @@ import {
   DEFAULT_PRIORITIES,
 } from '../engine/decisionEngine';
 import {
+  formatFirestoreUiError,
   saveUserComparison,
   updateUserComparison,
   type SavedComparisonRecord,
@@ -66,7 +73,7 @@ const DIMENSION_LABELS: Record<Dimension, { ar: string; en: string }> = {
   tax: { ar: 'الحوافز الضريبية', en: 'Tax Incentives' },
   customs: { ar: 'الحوافز الجمركية', en: 'Customs Incentives' },
   legislative: { ar: 'التشريعية والإدارية', en: 'Legislative & Admin' },
-  financial: { ar: 'الحوافز المالية', en: 'Financial Incentives' },
+  financial: { ar: 'الحوافز والتكاليف المالية', en: 'Financial Incentives & Costs' },
   geography: { ar: 'الموقع الجغرافي', en: 'Geography' },
   infrastructure: { ar: 'البنية التحتية', en: 'Infrastructure' },
   logistics: { ar: 'الخدمات اللوجستية', en: 'Logistics' },
@@ -95,7 +102,8 @@ export const ComparePage: React.FC<ComparePageProps> = ({
   onComparisonSaved,
   onNavigate,
 }) => {
-  const { user, refreshWorkspaceData } = useAuth();
+  const { user, refreshWorkspaceData, recordActivity } = useAuth();
+  const { scoringConfig, sources } = useCatalog();
   const { profile, updatePriority } = useInvestorProfile();
 
   const [selectedDimensions, setSelectedDimensions] =
@@ -103,7 +111,7 @@ export const ComparePage: React.FC<ComparePageProps> = ({
   const [viewMode, setViewMode] = useState<'table' | 'cards'>(() =>
     typeof window !== 'undefined' && window.innerWidth < 768 ? 'cards' : 'table'
   );
-  const [showPriorityPanel, setShowPriorityPanel] = useState(true);
+  const [showPriorityPanel, setShowPriorityPanel] = useState(false);
   const [sortByPriority, setSortByPriority] = useState(true);
 
   const [titleDirty, setTitleDirty] = useState(false);
@@ -125,8 +133,18 @@ export const ComparePage: React.FC<ComparePageProps> = ({
   );
 
   const weightedComparison = useMemo(
-    () => computeWeightedComparisonScores(activePriorities, profile),
-    [activePriorities, profile]
+    () => computeWeightedComparisonScores(activePriorities, profile, scoringConfig),
+    [activePriorities, profile, scoringConfig]
+  );
+
+  const radarData = useMemo(
+    () =>
+      weightedComparison.dimensions.map((d) => ({
+        dimension: t(d.label, lang),
+        SCZone: Math.round(d.sczoneRawScore * 10),
+        JAFZA: Math.round(d.jafzaRawScore * 10),
+      })),
+    [weightedComparison.dimensions, lang]
   );
 
   useEffect(() => {
@@ -218,6 +236,12 @@ export const ComparePage: React.FC<ComparePageProps> = ({
       } else {
         const created = await saveUserComparison(user.uid, payload);
         onComparisonSaved?.(created);
+        await recordActivity({
+          actionType: 'comparison_saved',
+          title: payload.title,
+          detail: `${payload.focusZone.toUpperCase()} (${payload.selectedDimensions.length} axes)`,
+          targetPage: 'compare',
+        });
         await refreshWorkspaceData();
         setSaveNotice(
           lang === 'ar'
@@ -226,7 +250,7 @@ export const ComparePage: React.FC<ComparePageProps> = ({
         );
       }
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : String(err));
+      setSaveError(formatFirestoreUiError(err, lang));
     } finally {
       setSaving(false);
     }
@@ -249,7 +273,7 @@ export const ComparePage: React.FC<ComparePageProps> = ({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', 'investiq_sczone_vs_jafza.csv');
+    link.setAttribute('download', 'zerronm_invest_sczone_vs_jafza.csv');
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -273,6 +297,68 @@ export const ComparePage: React.FC<ComparePageProps> = ({
           {saveError}
         </div>
       )}
+
+      {/* Beginner-Friendly Quick Comparison Summary */}
+      <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+        <div className="space-y-1">
+          <p className="text-xs font-bold text-emerald-700">
+            {lang === 'ar' ? 'ملخص بسيط قبل التفاصيل' : 'Quick Summary for New Investors'}
+          </p>
+          <h2 className="text-base sm:text-lg font-bold text-[#0B192C]">
+            {lang === 'ar'
+              ? 'باختصار: أيهما أنسب لمشروعك — مصر (SCZone) أم دبي (JAFZA)؟'
+              : 'In Short: Should You Pick Egypt (SCZone) or Dubai (JAFZA)?'}
+          </h2>
+        </div>
+
+        <div className="grid md:grid-cols-2 gap-4 text-xs sm:text-sm">
+          <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 p-4 space-y-2">
+            <p className="font-bold text-[#0B192C]">
+              {lang === 'ar' ? 'اختر قناة السويس (SCZone — مصر) إذا:' : 'Pick SCZone (Egypt) if:'}
+            </p>
+            <ul className="space-y-1.5 text-slate-700 text-xs leading-relaxed">
+              <li>
+                {lang === 'ar'
+                  ? '• مشروعك صناعي أو إنتاجي وتحتاج تكاليف تشغيل وأجور وأرض أقل.'
+                  : '• You are building a factory/production line and want lower rent, labor, and utility costs.'}
+              </li>
+              <li>
+                {lang === 'ar'
+                  ? '• تبيع داخل السوق المصري أو تصدّر لأفريقيا وأوروبا بدون جمارك.'
+                  : '• You sell into Egypt or export duty-free to Africa & Europe.'}
+              </li>
+              <li>
+                {lang === 'ar'
+                  ? '• تستفيد من خصم ضريبي يصل إلى 50% من تكلفة التأسيس.'
+                  : '• You want up to 50% CAPEX tax deductions over the first 7 years.'}
+              </li>
+            </ul>
+          </div>
+
+          <div className="rounded-xl bg-amber-50/70 border border-amber-200 p-4 space-y-2">
+            <p className="font-bold text-[#0B192C]">
+              {lang === 'ar' ? 'اختر جبل علي (JAFZA — دبي) إذا:' : 'Pick JAFZA (Dubai, UAE) if:'}
+            </p>
+            <ul className="space-y-1.5 text-slate-700 text-xs leading-relaxed">
+              <li>
+                {lang === 'ar'
+                  ? '• مشروعك تجاري أو لوجستي وتحتاج سرعة تأسيس وإعادة تصدير عالمية.'
+                  : '• You run a trading, warehousing, or fast global re-export business.'}
+              </li>
+              <li>
+                {lang === 'ar'
+                  ? '• تحتاج ربطاً فورياً بين الميناء البحري والمطار (شحن بحري-جوي).'
+                  : '• You need instant sea-to-air shipping connecting port and airport.'}
+              </li>
+              <li>
+                {lang === 'ar'
+                  ? '• تبحث عن ضريبة شركات 0% على الأنشطة المؤهلة وملكية أجنبية 100%.'
+                  : '• You want 0% corporate tax on qualifying income and 100% foreign ownership.'}
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
 
       {/* Priority-Weighted Comparison Banner */}
       <section className="bg-[#0B192C] text-white rounded-2xl p-5 sm:p-6 border border-slate-800 space-y-4">
@@ -368,7 +454,7 @@ export const ComparePage: React.FC<ComparePageProps> = ({
                           key={num}
                           type="button"
                           onClick={() => updatePriority(key, num)}
-                          className={`w-6 h-6 rounded text-[11px] font-mono-num font-bold cursor-pointer ${
+                          className={`w-7 h-7 sm:w-8 sm:h-8 rounded-md text-[11px] font-mono-num font-bold cursor-pointer ${
                             w === num
                               ? 'bg-emerald-500 text-white'
                               : 'bg-slate-800 text-slate-400 hover:text-white'
@@ -589,6 +675,104 @@ export const ComparePage: React.FC<ComparePageProps> = ({
         </div>
       </motion.div>
 
+      {/* 9-Axis Radar & Priority Progress Indicators */}
+      <section className="grid lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-6 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-3">
+          <h3 className="text-sm font-bold text-[#0B192C]">
+            {lang === 'ar'
+              ? 'خريطة الرادار المرجّحة عبر المحاور التسعة'
+              : '9-Dimension Weighted Alignment Radar'}
+          </h3>
+          <p className="text-xs text-slate-500">
+            {lang === 'ar'
+              ? 'تمثيل بصري مقارن لأداء المنطقتين عبر الأبعاد الضريبية والجمركية واللوجستية والتشريعية.'
+              : 'Visual comparison across tax, customs, financial, legal, cost, geography, infrastructure, logistics, and market access.'}
+          </p>
+          <div className="h-72 w-full" dir="ltr">
+            <ResponsiveContainer width="100%" height="100%">
+              <RadarChart data={radarData} outerRadius="72%">
+                <PolarGrid stroke="#CBD5E1" />
+                <PolarAngleAxis dataKey="dimension" tick={{ fontSize: 10, fill: '#334155' }} />
+                <PolarRadiusAxis domain={[0, 100]} tick={{ fontSize: 9, fill: '#64748B' }} />
+                <Radar name="SCZone" dataKey="SCZone" stroke="#0B192C" fill="#0B192C" fillOpacity={0.28} />
+                <Radar name="JAFZA" dataKey="JAFZA" stroke="#059669" fill="#059669" fillOpacity={0.28} />
+                <Legend wrapperStyle={{ fontSize: '12px' }} />
+                <Tooltip />
+              </RadarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="lg:col-span-6 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-3.5">
+          <h3 className="text-sm font-bold text-[#0B192C]">
+            {lang === 'ar'
+              ? 'مؤشرات التقدم والنسبة المئوية لكل بُعد'
+              : 'Per-Dimension Percentage Fit Indicators'}
+          </h3>
+          <div className="space-y-2.5 max-h-72 overflow-y-auto pe-1">
+            {weightedComparison.dimensions.map((d) => {
+              const sczPct = Math.round(d.sczoneRawScore * 10);
+              const jafPct = Math.round(d.jafzaRawScore * 10);
+              return (
+                <div key={d.key} className="space-y-1 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-[#0B192C]">{t(d.label, lang)}</span>
+                    <span className="font-mono-num text-[11px] text-slate-500">
+                      {lang === 'ar' ? `الوزن ${d.weight}/5` : `Wt ${d.weight}/5`} · SCZ {sczPct}% / JAF {jafPct}%
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                      <div className="h-full bg-[#0B192C] rounded-full" style={{ width: `${sczPct}%` }} />
+                    </div>
+                    <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                      <div className="h-full bg-emerald-600 rounded-full" style={{ width: `${jafPct}%` }} />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Pros & Cons Summary Cards per Zone */}
+      <section className="grid md:grid-cols-2 gap-6">
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-3">
+          <h3 className="text-sm font-bold text-[#0B192C] border-b border-slate-100 pb-2.5">
+            {lang === 'ar' ? 'ملخص المزايا والتحديات — SCZone (مصر)' : 'SCZone (Egypt) — Pros & Constraints'}
+          </h3>
+          <div className="space-y-2 text-xs">
+            <p className="font-semibold text-emerald-700">{lang === 'ar' ? 'نقاط القوة:' : 'Strengths:'}</p>
+            <ul className="space-y-1 text-slate-700">
+              <li>• {lang === 'ar' ? 'حافز استثماري بخصم 50% من التكلفة الاستثمارية للقطاعات المؤهلة (قانون 72/2017).' : 'Up to 50% CAPEX tax deduction for qualifying sectors (Law 72/2017).'}</li>
+              <li>• {lang === 'ar' ? 'تكلفة أراضٍ صناعية بحق انتفاع طويل الأجل وميزة تنافسية في العمالة والتصنيع للتصدير إلى أوروبا وأفريقيا.' : 'Long-term industrial land usufruct & competitive export access to EU/COMESA FTAs.'}</li>
+            </ul>
+            <p className="font-semibold text-amber-700 pt-1">{lang === 'ar' ? 'قيود ونواقص الإفصاح:' : 'Constraints & Data Gaps:'}</p>
+            <ul className="space-y-1 text-slate-600">
+              <li>• {lang === 'ar' ? 'تعريفات المرافق والتسعير القطاعي التفصيلي غير منشورة بجدول موحد عام (لا تتوفر بيانات كافية).' : 'Detailed itemized utility & land tariff schedules vary by sub-zone (Insufficient Data publicly).'}</li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-3">
+          <h3 className="text-sm font-bold text-[#0B192C] border-b border-slate-100 pb-2.5">
+            {lang === 'ar' ? 'ملخص المزايا والتحديات — JAFZA (دبي)' : 'JAFZA (Dubai, UAE) — Pros & Constraints'}
+          </h3>
+          <div className="space-y-2 text-xs">
+            <p className="font-semibold text-emerald-700">{lang === 'ar' ? 'نقاط القوة:' : 'Strengths:'}</p>
+            <ul className="space-y-1 text-slate-700">
+              <li>• {lang === 'ar' ? '0% ضريبة شركات على الدخل المؤهل في المنطقة الحرة و100% ملكية أجنبية وتحويل كامل للأرباح.' : '0% UAE corporate tax on Qualifying Income, 100% foreign ownership & unrestricted repatriation.'}</li>
+              <li>• {lang === 'ar' ? 'أعلى تكامل بحري-جوي في المنطقة (ميناء جبل علي + مطار آل مكتوم) مع جمارك ميدانية فورية.' : 'Premier Sea-Air Multimodal Corridor with Onsite Customs clearance speed.'}</li>
+            </ul>
+            <p className="font-semibold text-amber-700 pt-1">{lang === 'ar' ? 'قيود ونواقص الإفصاح:' : 'Constraints & Data Gaps:'}</p>
+            <ul className="space-y-1 text-slate-600">
+              <li>• {lang === 'ar' ? 'المبيعات المباشرة لداخل السوق الإماراتي (Mainland) تخضع لرسوم جمركية وتصنيف ضريبي غير مؤهل (9%).' : 'Direct UAE mainland sales trigger customs duties and standard 9% corporate tax rules above threshold.'}</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
       {/* Visual Benchmark Cards + Chart */}
       <StaggerSection className="grid lg:grid-cols-2 gap-6">
         <StaggerCard className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-3">
@@ -716,12 +900,15 @@ export const ComparePage: React.FC<ComparePageProps> = ({
                         {row.dataGapNote && (
                           <p className="text-[11px] text-amber-800 bg-amber-50/70 border border-amber-200 rounded-lg px-2.5 py-1.5 flex items-start gap-1.5">
                             <AlertTriangle className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" />
-                            <span>{t(row.dataGapNote, lang)}</span>
+                            <span>
+                              <strong className="font-semibold me-1">[{t(UI_TEXT.common.insufficientData, lang)}]</strong>
+                              {t(row.dataGapNote, lang)}
+                            </span>
                           </p>
                         )}
                         <p className="text-[11px] text-slate-400">
                           {row.sourceIds
-                            .map((id) => RESEARCH_SOURCES[id]?.name[lang])
+                            .map((id) => sources[id]?.name[lang])
                             .filter(Boolean)
                             .join(' · ')}
                         </p>
@@ -822,7 +1009,7 @@ export const ComparePage: React.FC<ComparePageProps> = ({
                 <h4 className="text-sm font-bold text-[#0B192C]">{t(cost.category, lang)}</h4>
                 <span className="text-[11px] text-slate-400">
                   {cost.sourceIds
-                    .map((id) => RESEARCH_SOURCES[id]?.name[lang])
+                    .map((id) => sources[id]?.name[lang])
                     .filter(Boolean)
                     .join(' · ')}
                 </span>

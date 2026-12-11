@@ -7,13 +7,17 @@ import {
   BotMessageSquare,
   Calculator,
   Compass,
+  FileText,
+  FlaskConical,
   Grid2x2,
   Languages,
   LogIn,
   MapPinned,
   Menu,
   Search,
+  Settings,
   ShieldAlert,
+  ShieldCheck,
   SlidersHorizontal,
   UserCheck,
   X,
@@ -41,21 +45,38 @@ interface LayoutProps {
   children: React.ReactNode;
 }
 
-const NAV_ITEMS: {
+const ESSENTIAL_NAV_ITEMS: {
   id: PageId;
   icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
 }[] = [
   { id: 'landing', icon: Compass },
-  { id: 'advisor', icon: SlidersHorizontal },
   { id: 'dashboard', icon: BarChart3 },
-  { id: 'zones', icon: MapPinned },
-  { id: 'incentives', icon: Award },
+  { id: 'advisor', icon: SlidersHorizontal },
   { id: 'compare', icon: ArrowLeftRight },
-  { id: 'indicators', icon: Activity },
   { id: 'calculator', icon: Calculator },
   { id: 'assistant', icon: BotMessageSquare },
-  { id: 'account', icon: UserCheck },
 ];
+
+const EXTRA_NAV_ITEMS: {
+  id: PageId;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  adminOnly?: boolean;
+}[] = [
+  { id: 'incentives', icon: Award },
+  { id: 'simulator', icon: FlaskConical },
+  { id: 'reports', icon: FileText },
+  { id: 'zones', icon: MapPinned },
+  { id: 'indicators', icon: Activity },
+  { id: 'account', icon: UserCheck },
+  { id: 'settings', icon: Settings },
+  { id: 'admin', icon: ShieldCheck, adminOnly: true },
+];
+
+const NAV_ITEMS: {
+  id: PageId;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  adminOnly?: boolean;
+}[] = [...ESSENTIAL_NAV_ITEMS, ...EXTRA_NAV_ITEMS];
 
 const MOBILE_PRIMARY_TABS: {
   id: PageId;
@@ -69,18 +90,22 @@ const MOBILE_PRIMARY_TABS: {
 
 const MORE_SHEET_PAGES = new Set<PageId>([
   'dashboard',
+  'simulator',
+  'reports',
   'zones',
   'incentives',
   'indicators',
   'assistant',
   'account',
+  'settings',
+  'admin',
 ]);
 
-export const InvestIQLogo: React.FC<{ light?: boolean }> = ({ light = false }) => (
+export const ZERRONMInvestLogo: React.FC<{ light?: boolean }> = ({ light = false }) => (
   <span className="inline-flex items-center gap-2 whitespace-nowrap shrink-0">
     <motion.svg
-      width="28"
-      height="28"
+      width="30"
+      height="30"
       viewBox="0 0 32 32"
       fill="none"
       aria-hidden="true"
@@ -95,23 +120,33 @@ export const InvestIQLogo: React.FC<{ light?: boolean }> = ({ light = false }) =
         width="28"
         height="28"
         rx="8"
-        fill={light ? '#FFFFFF' : '#0B192C'}
+        fill={light ? '#11233D' : '#0B192C'}
+        stroke="#D4AF37"
+        strokeWidth="1.4"
+      />
+      <rect x="7.5" y="17" width="3.5" height="6.5" rx="1" fill="#FFFFFF" opacity="0.92" />
+      <rect x="13" y="13.5" width="3.5" height="10" rx="1" fill="#FFFFFF" opacity="0.96" />
+      <rect x="18.5" y="10.5" width="3.5" height="13" rx="1" fill="#D4AF37" />
+      <path
+        d="M6.5 16.5C12 15.5 17 12.5 24 7.5"
+        stroke="#FBBF24"
+        strokeWidth="2"
+        strokeLinecap="round"
       />
       <path
-        d="M9 21V15M14.5 21V11M20 21V13.5M23 10.5L18.5 14.5L14.5 11L9 16"
-        stroke={light ? '#0B192C' : '#FFFFFF'}
-        strokeWidth="2.1"
+        d="M21 7.2H24.6V10.8"
+        stroke="#FBBF24"
+        strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <circle cx="23" cy="10.5" r="2.2" fill="#16A34A" />
     </motion.svg>
     <span
-      className={`text-base sm:text-lg font-bold tracking-tight ${
+      className={`text-sm sm:text-base font-bold tracking-tight ${
         light ? 'text-white' : 'text-[#0B192C]'
       }`}
     >
-      InvestIQ
+      ZERRONM <span className={light ? 'text-amber-300' : 'text-amber-600'}>Invest</span>
     </span>
   </span>
 );
@@ -126,7 +161,15 @@ export const Layout: React.FC<LayoutProps> = ({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [moreSheetOpen, setMoreSheetOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
+  const visibleNavItems = NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin);
+  const visibleExtraItems = EXTRA_NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin);
+  const isExtraActive = visibleExtraItems.some((item) => item.id === activePage);
+  const [extraToolsExpanded, setExtraToolsExpanded] = useState<boolean>(isExtraActive);
+
+  useEffect(() => {
+    if (isExtraActive) setExtraToolsExpanded(true);
+  }, [isExtraActive]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -279,7 +322,7 @@ export const Layout: React.FC<LayoutProps> = ({
 
                 <div className="flex-1 overflow-y-auto p-4 space-y-4">
                   <div className="grid grid-cols-2 gap-2.5">
-                    {NAV_ITEMS.map(({ id, icon: Icon }) => {
+                    {visibleNavItems.map(({ id, icon: Icon }) => {
                       const isActive = activePage === id;
                       return (
                         <button
@@ -359,7 +402,7 @@ export const Layout: React.FC<LayoutProps> = ({
               whileTap={{ scale: 0.97 }}
               className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B192C] rounded-md cursor-pointer"
             >
-              <InvestIQLogo />
+              <ZERRONMInvestLogo />
             </motion.button>
 
             <nav className="hidden lg:flex items-center gap-4 xl:gap-6 text-sm font-medium text-slate-700">
@@ -422,7 +465,7 @@ export const Layout: React.FC<LayoutProps> = ({
             onClick={() => handleNav('landing')}
             className="focus-visible:outline-2 focus-visible:outline-white rounded-md cursor-pointer"
           >
-            <InvestIQLogo light />
+            <ZERRONMInvestLogo light />
           </button>
           <button
             type="button"
@@ -435,41 +478,88 @@ export const Layout: React.FC<LayoutProps> = ({
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-          {NAV_ITEMS.map(({ id, icon: Icon }) => {
-            const isActive = activePage === id;
-            const isAccount = id === 'account';
-            return (
-              <motion.button
-                key={id}
-                type="button"
-                onClick={() => handleNav(id)}
-                whileTap={{ scale: 0.985 }}
-                className={`relative w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
-                  isActive
-                    ? 'text-emerald-300'
-                    : 'text-slate-300 hover:bg-slate-800/60 hover:text-white'
-                }`}
-              >
-                {isActive && (
-                  <motion.span
-                    layoutId="sidebarActiveRail"
-                    transition={SPRING_MAGNETIC}
-                    className="absolute inset-0 rounded-xl bg-emerald-600/20 border border-emerald-500/35 pointer-events-none"
-                  />
-                )}
-                <span className="relative z-10 flex items-center gap-3 min-w-0">
-                  <Icon className="w-4 h-4 shrink-0" strokeWidth={1.85} />
-                  <span className="truncate">{t(UI_TEXT.navFull[id], lang)}</span>
-                </span>
-                {isAccount && user && (
-                  <span className="relative z-10 text-[10px] font-semibold text-emerald-300 shrink-0">
-                    {lang === 'ar' ? 'متصل' : 'On'}
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-4">
+          <div className="space-y-1">
+            <p className="px-3.5 pb-1 text-[11px] font-semibold text-amber-300/90">
+              {lang === 'ar' ? 'ابدأ من هنا (الأساسيات)' : 'Start Here (Core Steps)'}
+            </p>
+            {ESSENTIAL_NAV_ITEMS.map(({ id, icon: Icon }) => {
+              const isActive = activePage === id;
+              return (
+                <motion.button
+                  key={id}
+                  type="button"
+                  onClick={() => handleNav(id)}
+                  whileTap={{ scale: 0.985 }}
+                  className={`relative w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
+                    isActive
+                      ? 'text-emerald-300'
+                      : 'text-slate-300 hover:bg-slate-800/60 hover:text-white'
+                  }`}
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId="sidebarActiveRail"
+                      transition={SPRING_MAGNETIC}
+                      className="absolute inset-0 rounded-xl bg-emerald-600/20 border border-emerald-500/35 pointer-events-none"
+                    />
+                  )}
+                  <span className="relative z-10 flex items-center gap-3 min-w-0">
+                    <Icon className="w-4 h-4 shrink-0" strokeWidth={1.85} />
+                    <span className="truncate">{t(UI_TEXT.nav[id], lang)}</span>
                   </span>
-                )}
-              </motion.button>
-            );
-          })}
+                </motion.button>
+              );
+            })}
+          </div>
+
+          <div className="pt-2 border-t border-slate-800/80 space-y-1">
+            <button
+              type="button"
+              onClick={() => setExtraToolsExpanded((prev) => !prev)}
+              className="w-full flex items-center justify-between px-3.5 py-1.5 text-[11px] font-semibold text-slate-400 hover:text-white transition-colors cursor-pointer"
+            >
+              <span>
+                {lang === 'ar' ? 'أدوات متقدمة وإضافية' : 'Advanced & Extra Tools'}
+              </span>
+              <span>{extraToolsExpanded ? '−' : '+'}</span>
+            </button>
+            {extraToolsExpanded &&
+              visibleExtraItems.map(({ id, icon: Icon }) => {
+                const isActive = activePage === id;
+                const isAccount = id === 'account';
+                return (
+                  <motion.button
+                    key={id}
+                    type="button"
+                    onClick={() => handleNav(id)}
+                    whileTap={{ scale: 0.985 }}
+                    className={`relative w-full flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
+                      isActive
+                        ? 'text-emerald-300'
+                        : 'text-slate-300 hover:bg-slate-800/60 hover:text-white'
+                    }`}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="sidebarActiveRail"
+                        transition={SPRING_MAGNETIC}
+                        className="absolute inset-0 rounded-xl bg-emerald-600/20 border border-emerald-500/35 pointer-events-none"
+                      />
+                    )}
+                    <span className="relative z-10 flex items-center gap-3 min-w-0">
+                      <Icon className="w-4 h-4 shrink-0" strokeWidth={1.85} />
+                      <span className="truncate">{t(UI_TEXT.nav[id], lang)}</span>
+                    </span>
+                    {isAccount && user && (
+                      <span className="relative z-10 text-[10px] font-semibold text-emerald-300 shrink-0">
+                        {lang === 'ar' ? 'متصل' : 'On'}
+                      </span>
+                    )}
+                  </motion.button>
+                );
+              })}
+          </div>
         </nav>
 
         <div className="p-4 border-t border-slate-800/80 space-y-2.5">
@@ -508,7 +598,7 @@ export const Layout: React.FC<LayoutProps> = ({
               className="relative w-72 max-w-[84vw] bg-[#0B192C] text-slate-100 h-full flex flex-col z-10 shadow-2xl"
             >
               <div className="h-14 px-5 flex items-center justify-between border-b border-slate-800">
-                <InvestIQLogo light />
+                <ZERRONMInvestLogo light />
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
@@ -519,7 +609,7 @@ export const Layout: React.FC<LayoutProps> = ({
                 </button>
               </div>
               <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-                {NAV_ITEMS.map(({ id, icon: Icon }) => {
+                {visibleNavItems.map(({ id, icon: Icon }) => {
                   const isActive = activePage === id;
                   return (
                     <button
@@ -623,7 +713,7 @@ export const Layout: React.FC<LayoutProps> = ({
               <span>{t(UI_TEXT.common.platformDisclaimer, lang)}</span>
             </div>
             <span className="whitespace-nowrap font-mono-num">
-              SCZone · JAFZA · 2014–2026
+              SCZone · JAFZA
             </span>
           </div>
         </footer>

@@ -17,6 +17,7 @@ import {
   InvestorPriorityKey,
   InvestorProjectInput,
   PriorityDimensionScore,
+  ScoringConfigValues,
   ShiftedIncentiveSummary,
   SourceRef,
   WhatIfComparisonResult,
@@ -117,9 +118,10 @@ const FX_MULTIPLIER_FROM_USD: Record<CurrencyCode, number> = {
 
 function evaluateSingleIncentive(
   inc: IncentiveItem,
-  input: InvestorProjectInput
+  input: InvestorProjectInput,
+  sourcesMap: Record<string, SourceRef> = RESEARCH_SOURCES
 ): IncentiveEvaluation {
-  const source = RESEARCH_SOURCES[inc.sourceId];
+  const source = sourcesMap[inc.sourceId] ?? RESEARCH_SOURCES[inc.sourceId];
   const isIndustrialOrEnergy =
     input.activityId === 'green_energy' ||
     input.activityId === 'heavy_manufacturing' ||
@@ -136,14 +138,19 @@ function evaluateSingleIncentive(
 
   switch (inc.id) {
     case 'scz-tax-72-2017': {
-      if (input.capexUsd >= 500000 || isIndustrialOrEnergy) {
+      if (
+        isIndustrialOrEnergy ||
+        input.activityId === 'tech_datacenters' ||
+        input.activityId === 'maritime_services' ||
+        input.taxPriority === 'capex_deduction'
+      ) {
         return {
           incentive: inc,
           source,
           applicability: 'applicable',
           reason: {
-            ar: 'ينطبق على مشروعك كمشروع استثماري جديد داخل القطاع (أ)؛ يسمح بخصم 50% من التكلفة الاستثمارية من صافي الأرباح الخاضعة للضريبة حتى 80% من رأس المال المدفوع ولمدة 7 سنوات.',
-            en: 'Applies to your project as a new Sector A investment; allows deducting 50% of investment costs from taxable net profit up to 80% of paid-up capital for up to 7 years.',
+            ar: 'ينطبق على مشروعك كمشروع استثماري جديد في القطاعات الإنتاجية/الاستراتيجية داخل القطاع (أ)؛ يسمح بخصم 50% من التكلفة الاستثمارية من صافي الأرباح الخاضعة للضريبة حتى 80% من رأس المال المدفوع ولمدة 7 سنوات.',
+            en: 'Applies to your project as a new productive/priority Sector A investment; allows deducting 50% of investment costs from taxable net profit up to 80% of paid-up capital for up to 7 years.',
           },
           actionNote: {
             ar: 'يتطلب التحقق الدوري من التوافق مع تعديلات قانون 72/2017 ودليل GAFI وتحديد رأس المال المدفوع.',
@@ -447,26 +454,42 @@ function evaluateSingleIncentive(
       };
     }
 
-    default:
+    default: {
+      const activityMatched =
+        !inc.applicableActivities ||
+        inc.applicableActivities.length === 0 ||
+        inc.applicableActivities.includes(input.activityId);
+      const isActiveStatus = inc.status === 'verified_active';
       return {
         incentive: inc,
         source,
-        applicability: 'conditional',
+        applicability:
+          inc.status === 'historical'
+            ? 'not_applicable'
+            : activityMatched && isActiveStatus
+              ? 'applicable'
+              : 'conditional',
         reason: {
-          ar: 'خاضع للمراجعة الدورية وفق شروط النشاط والهيئة المختصة.',
-          en: 'Subject to periodic review against activity and authority rules.',
+          ar: activityMatched
+            ? inc.eligibility.ar || 'ينطبق وفق شروط النشاط والجهة المختصة.'
+            : 'خاضع لملاءمة النشاط الاقتصادي وموافقة الهيئة المختصة.',
+          en: activityMatched
+            ? inc.eligibility.en || 'Matches project sector eligibility subject to authority approval.'
+            : 'Conditional on sector classification and formal zone authority verification.',
         },
         actionNote: {
-          ar: 'راجع البوابة الرسمية قبل اتخاذ القرار النهائي.',
-          en: 'Confirm latest circular on the official portal.',
+          ar: inc.restrictions.ar || 'راجع البوابة الرسمية قبل اتخاذ القرار النهائي.',
+          en: inc.restrictions.en || 'Confirm latest circular on the official portal.',
         },
       };
+    }
   }
 }
 
 export function computeWeightedComparisonScores(
   prioritiesInput?: Partial<Record<InvestorPriorityKey, number>>,
-  profile?: Partial<InvestorProjectInput>
+  profile?: Partial<InvestorProjectInput>,
+  scoringConfig?: ScoringConfigValues
 ): {
   dimensions: PriorityDimensionScore[];
   sczoneWeightedPct: number;
@@ -547,20 +570,25 @@ export function computeWeightedComparisonScores(
     (markets.includes('uae_mainland') ? 1.0 : 0) +
     (goal === 'reexport_hub' || goal === 'regional_hq' ? 0.9 : 0);
 
+  const incMult = scoringConfig?.incentiveWeightMultiplier ?? 1;
+  const logMult = scoringConfig?.logisticsWeightMultiplier ?? 1;
+  const infMult = scoringConfig?.infrastructureWeightMultiplier ?? 1;
+
   const rawRows: Array<{
     key: InvestorPriorityKey;
     label: BilingualText;
     scz: number;
     jaf: number;
+    mult?: number;
   }> = [
-    { key: 'tax', label: { ar: 'الإعفاءات والخصومات الضريبية', en: 'Tax Incentives & Deductions' }, scz: clampTen(taxScz), jaf: clampTen(taxJaf) },
-    { key: 'customs', label: { ar: 'الجمارك والاستيراد/التصدير', en: 'Customs & Input Exemptions' }, scz: clampTen(cusScz), jaf: clampTen(cusJaf) },
-    { key: 'financial', label: { ar: 'الحوافز المالية والأراضي والتدريب', en: 'Financial, Land & Training Support' }, scz: clampTen(finScz), jaf: clampTen(finJaf) },
+    { key: 'tax', label: { ar: 'الإعفاءات والخصومات الضريبية', en: 'Tax Incentives & Deductions' }, scz: clampTen(taxScz), jaf: clampTen(taxJaf), mult: incMult },
+    { key: 'customs', label: { ar: 'الجمارك والاستيراد/التصدير', en: 'Customs & Input Exemptions' }, scz: clampTen(cusScz), jaf: clampTen(cusJaf), mult: incMult },
+    { key: 'financial', label: { ar: 'الحوافز المالية والأراضي والتدريب', en: 'Financial, Land & Training Support' }, scz: clampTen(finScz), jaf: clampTen(finJaf), mult: incMult },
     { key: 'legislative_admin', label: { ar: 'التشريعات والتسهيلات الإدارية والتحويلات', en: 'Legal, Admin Speed & Repatriation' }, scz: clampTen(legScz), jaf: clampTen(legJaf) },
     { key: 'operating_costs', label: { ar: 'التكاليف التشغيلية والطاقة والعمالة', en: 'Operating, Energy & Labor Costs' }, scz: clampTen(opScz), jaf: clampTen(opJaf) },
     { key: 'geography', label: { ar: 'الموقع الاستراتيجي والممر الملاحي', en: 'Geographic Location & Trade Corridor' }, scz: clampTen(geoScz), jaf: clampTen(geoJaf) },
-    { key: 'infrastructure', label: { ar: 'البنية التحتية والموانئ والمساحات', en: 'Ports, Land Scale & Infrastructure' }, scz: clampTen(infScz), jaf: clampTen(infJaf) },
-    { key: 'logistics', label: { ar: 'الخدمات اللوجستية وسرعة الإفراج', en: 'Logistics Velocity & Clearance' }, scz: clampTen(logScz), jaf: clampTen(logJaf) },
+    { key: 'infrastructure', label: { ar: 'البنية التحتية والموانئ والمساحات', en: 'Ports, Land Scale & Infrastructure' }, scz: clampTen(infScz), jaf: clampTen(infJaf), mult: infMult },
+    { key: 'logistics', label: { ar: 'الخدمات اللوجستية وسرعة الإفراج', en: 'Logistics Velocity & Clearance' }, scz: clampTen(logScz), jaf: clampTen(logJaf), mult: logMult },
     { key: 'market_access', label: { ar: 'النفاذ للأسواق المستهدفة واتفاقيات التجارة', en: 'Target Market Access & FTAs' }, scz: clampTen(mktScz), jaf: clampTen(mktJaf) },
   ];
 
@@ -569,7 +597,8 @@ export function computeWeightedComparisonScores(
   let jafWeightedSum = 0;
 
   const dimensions: PriorityDimensionScore[] = rawRows.map((row) => {
-    const w = Math.min(5, Math.max(1, Math.round(weights[row.key] ?? 3)));
+    const baseW = Math.min(5, Math.max(1, Math.round(weights[row.key] ?? 3)));
+    const w = Number((baseW * (row.mult ?? 1)).toFixed(2));
     totalWeight += w;
     const sczW = Number((row.scz * w).toFixed(1));
     const jafW = Number((row.jaf * w).toFixed(1));
@@ -578,7 +607,7 @@ export function computeWeightedComparisonScores(
     return {
       key: row.key,
       label: row.label,
-      weight: w,
+      weight: baseW,
       sczoneRawScore: row.scz,
       jafzaRawScore: row.jaf,
       sczoneWeightedScore: sczW,
@@ -587,8 +616,13 @@ export function computeWeightedComparisonScores(
   });
 
   const safeWeight = Math.max(1, totalWeight);
-  const sczoneWeightedPct = Number(((sczWeightedSum / (safeWeight * 10)) * 100).toFixed(1));
-  const jafzaWeightedPct = Number(((jafWeightedSum / (safeWeight * 10)) * 100).toFixed(1));
+  const clampPct = (v: number) => Math.min(100, Math.max(0, Number(v.toFixed(1))));
+  const sczoneWeightedPct = clampPct(
+    (sczWeightedSum / (safeWeight * 10)) * 100 + (scoringConfig?.sczoneCalibration ?? 0)
+  );
+  const jafzaWeightedPct = clampPct(
+    (jafWeightedSum / (safeWeight * 10)) * 100 + (scoringConfig?.jafzaCalibration ?? 0)
+  );
 
   return {
     dimensions,
@@ -598,7 +632,16 @@ export function computeWeightedComparisonScores(
   };
 }
 
-export function analyzeProjectFit(input: InvestorProjectInput): ZoneRecommendationResult {
+export interface DecisionAnalysisOptions {
+  incentives?: IncentiveItem[];
+  scoringConfig?: ScoringConfigValues;
+  sources?: Record<string, SourceRef>;
+}
+
+export function analyzeProjectFit(
+  input: InvestorProjectInput,
+  options?: DecisionAnalysisOptions
+): ZoneRecommendationResult {
   const activityProfile =
     ELIGIBLE_ACTIVITIES_DATA.find((a) => a.id === input.activityId) ??
     ELIGIBLE_ACTIVITIES_DATA[0];
@@ -610,7 +653,7 @@ export function analyzeProjectFit(input: InvestorProjectInput): ZoneRecommendati
     matchedMarkets.length > 0 ? matchedMarkets : [TARGET_MARKETS_DATA[0]];
 
   const { dimensions: weightedDimensions, sczoneWeightedPct, jafzaWeightedPct } =
-    computeWeightedComparisonScores(input.priorities, input);
+    computeWeightedComparisonScores(input.priorities, input, options?.scoringConfig);
 
   const dimByKey = Object.fromEntries(
     weightedDimensions.map((d) => [d.key, d])
@@ -723,8 +766,11 @@ export function analyzeProjectFit(input: InvestorProjectInput): ZoneRecommendati
     },
   ];
 
-  const incentiveEvaluations = INCENTIVES_DATA.map((inc) =>
-    evaluateSingleIncentive(inc, input)
+  const activeIncentives = options?.incentives ?? INCENTIVES_DATA;
+  const activeSources = options?.sources ?? RESEARCH_SOURCES;
+
+  const incentiveEvaluations = activeIncentives.map((inc) =>
+    evaluateSingleIncentive(inc, input, activeSources)
   );
   const orderWeight: Record<IncentiveApplicabilityStatus, number> = {
     applicable: 0,
@@ -869,7 +915,7 @@ export function analyzeProjectFit(input: InvestorProjectInput): ZoneRecommendati
   // Profile completeness & inconclusive handling
   const profileGaps: BilingualText[] = [];
   let filledChecks = 4; // activityId, primaryGoal, capexUsd, expectedJobs are pre-populated
-  const totalChecks = 8;
+  const totalChecks = 10;
 
   if (input.projectName.trim().length > 0) filledChecks += 1;
   else {
@@ -885,6 +931,11 @@ export function analyzeProjectFit(input: InvestorProjectInput): ZoneRecommendati
       ar: 'لم يتم تحديد وصف المنتجات أو الخدمات المستهدفة للتصنيف الدقيق للنشاط والجمارك.',
       en: 'Products/services description is blank; specifying core SKUs/services improves tariff & qualification matching.',
     });
+  }
+
+  if (input.projectDescription && input.projectDescription.trim().length > 0) filledChecks += 1;
+  if (input.transportRequirements?.trim() || input.shippingRequirements?.trim() || input.portAccessNeed?.trim()) {
+    filledChecks += 1;
   }
 
   if (input.targetMarkets.length > 0) filledChecks += 1;
@@ -934,13 +985,13 @@ export function analyzeProjectFit(input: InvestorProjectInput): ZoneRecommendati
   effectiveMarkets.forEach((m) => m.sourceIds.forEach((id) => citedIds.add(id)));
 
   const citedSources = Array.from(citedIds)
-    .map((id) => RESEARCH_SOURCES[id])
+    .map((id) => activeSources[id] ?? RESEARCH_SOURCES[id])
     .filter((s): s is SourceRef => Boolean(s));
 
   const targetZoneForCalc = recommendedZone === 'jafza' ? 'jafza' : 'sczone';
   const useSectorAShield =
     targetZoneForCalc === 'sczone' &&
-    (input.capexUsd >= 500000 || input.taxPriority === 'capex_deduction');
+    (input.activityId !== 'trade_reexport' || input.taxPriority === 'capex_deduction');
   const suggestedTaxRate =
     targetZoneForCalc === 'jafza'
       ? input.freeZoneSubstanceReady && !input.targetMarkets.includes('uae_mainland')
@@ -1050,10 +1101,11 @@ export function analyzeProjectFit(input: InvestorProjectInput): ZoneRecommendati
 
 export function compareDecisionScenarios(
   baselineInput: InvestorProjectInput,
-  simulatedInput: InvestorProjectInput
+  simulatedInput: InvestorProjectInput,
+  options?: DecisionAnalysisOptions
 ): WhatIfComparisonResult {
-  const baseline = analyzeProjectFit(baselineInput);
-  const simulated = analyzeProjectFit(simulatedInput);
+  const baseline = analyzeProjectFit(baselineInput, options);
+  const simulated = analyzeProjectFit(simulatedInput, options);
 
   const zoneFlipped = baseline.recommendedZone !== simulated.recommendedZone;
   const sczoneDelta = Number((simulated.sczoneTotalScore - baseline.sczoneTotalScore).toFixed(1));

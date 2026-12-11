@@ -15,10 +15,10 @@ export default defineConfig(() => {
         includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'icon.svg', 'icon-maskable.svg'],
         manifest: {
           id: '/',
-          name: 'InvestIQ | منصة الذكاء الاستثماري',
-          short_name: 'InvestIQ',
+          name: 'ZERRONM Invest | منصة ذكية لدعم القرار الاستثماري',
+          short_name: 'ZERRONM Invest',
           description:
-            'منصة ذكاء استثماري مقارنة بين المنطقة الاقتصادية لقناة السويس (SCZone) والمنطقة الحرة بجبل علي (JAFZA) ونمذجة الجدوى المالية.',
+            'Smart Investment Decision Support Platform — منصة ذكية لدعم القرار الاستثماري ومقارنة الحوافز بين SCZone وJAFZA مع محاكي القرار والتقرير المخصص.',
           theme_color: '#0B192C',
           background_color: '#0B192C',
           display: 'standalone',
@@ -49,26 +49,26 @@ export default defineConfig(() => {
           ],
           shortcuts: [
             {
-              name: 'Project Fit Advisor | محلل المشروع',
-              short_name: 'Advisor',
+              name: 'Investor Profile & Simulator | الملف والمحاكي',
+              short_name: 'Simulator',
               url: '/#advisor',
               icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
             },
             {
-              name: 'Financial Calculator | الحاسبة المالية',
-              short_name: 'Calculator',
-              url: '/#calculator',
-              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
-            },
-            {
-              name: 'Compare Zones | المقارنة',
+              name: 'Smart Investment Comparison | المقارنة الذكية',
               short_name: 'Compare',
               url: '/#compare',
               icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
             },
             {
-              name: 'InvestIQ AI | المستشار الذكي',
-              short_name: 'AI Advisor',
+              name: 'Smart Incentive Finder | دليل الحوافز',
+              short_name: 'Incentives',
+              url: '/#incentives',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'ZERRONM Invest AI | المساعد الاستثماري الذكي',
+              short_name: 'AI Assistant',
               url: '/#assistant',
               icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
             },

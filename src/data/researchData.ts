@@ -15,15 +15,15 @@ export const RESEARCH_SOURCES: Record<string, SourceRef> = {
   thesis_primary: {
     id: 'thesis_primary',
     name: {
-      ar: 'التقارير الرسمية والمصادر التشريعية المقارنة (2014–2026)',
-      en: 'Official Reports & Comparative Regulatory Registry (2014–2026)',
+      ar: 'التقارير الرسمية والمصادر التشريعية المقارنة',
+      en: 'Official Reports & Comparative Regulatory Registry',
     },
     type: 'academic',
-    yearOrDate: '2014–2026',
+    yearOrDate: 'بيانات رسمية محدثة / Current',
     lastVerified: '2026-09-02',
     supports: {
-      ar: 'مصفوفة البيانات التشريعية والاقتصادية المعتمدة للمنطقتين للفترة 2014–2026',
-      en: 'Verified legislative and economic benchmark matrix across SCZone & JAFZA (2014–2026)',
+      ar: 'مصفوفة البيانات التشريعية والاقتصادية المعتمدة للمنطقتين',
+      en: 'Verified legislative and economic benchmark matrix across SCZone & JAFZA',
     },
   },
   sczone_law_83_2002: {
@@ -353,11 +353,11 @@ export const ZONES_DATA: Record<'sczone' | 'jafza', ZoneProfile> = {
         period: 'أحدث بيان رسمي منشور / Latest Official',
       },
       {
-        label: { ar: 'السلاسل الزمنية السنوية (2014–2026)', en: 'Annual Time Series (2014–2026)' },
+        label: { ar: 'السلاسل الزمنية السنوية', en: 'Annual Time Series' },
         value: { ar: 'لا تتوفر بيانات منشورة حاليًا', en: 'No published data currently available' },
         definitionNote: { ar: 'لا تتوفر سلاسل سنوية تفصيلية منشورة ومفصولة عن البيانات المجمعة لدبي حتى تاريخه', en: 'Detailed standalone annual series are not publicly disclosed separately from Dubai aggregates' },
         sourceId: 'jafza_official',
-        period: '2014–2026',
+        period: 'غير منشورة منفردة / Unpublished',
       },
     ],
     dataAvailabilityNote: {
@@ -963,7 +963,7 @@ export const INDICATOR_OBSERVATIONS: IndicatorObservation[] = [
     displayValue: { ar: 'نحو 15 مليار دولار (70% أجنبي)', en: '~$15B (70% foreign)' },
     isPartialYear: true,
     sourceId: 'dne_feb_2026',
-    caveat: { ar: 'بيانات جزئية لعام 2026 حسب أحدث تصريح رسمي حتى تاريخ الدراسة.', en: 'Partial 2026 data based on latest official announcement up to study date.' },
+    caveat: { ar: 'بيانات جزئية لعام 2026 حسب أحدث تصريح رسمي منشور.', en: 'Partial 2026 data based on latest official announcement.' },
   },
   {
     id: 'scz-2026-sokhna-cum',
@@ -1031,7 +1031,7 @@ export const INDICATOR_OBSERVATIONS: IndicatorObservation[] = [
     isPartialYear: true,
     isCumulative: true,
     sourceId: 'teda_ahram_2026',
-    caveat: { ar: 'تجاوزت فترة الدراسة (منذ 2008)، بيانات معلنة من المطور دون تدقيق مستقل (تصريح رئيس الهيئة في 2025 ذكر >3 مليار دولار).', en: 'Starts 2008 (precedes 2014–2026 window); developer-reported without independent audit (SCZone cited >$3B in Nov 2025).' },
+    caveat: { ar: 'بيانات تراكمية منذ 2008 معلنة من المطور دون تدقيق مستقل (تصريح رئيس الهيئة في 2025 ذكر >3 مليار دولار).', en: 'Cumulative since 2008; developer-reported without independent audit (SCZone cited >$3B in Nov 2025).' },
   },
   {
     id: 'jafza-snap-companies',
@@ -1162,6 +1162,32 @@ export const COMPARISON_ROWS: ComparisonRow[] = [
     sourceIds: ['egypt_investment_law_72_2017', 'jafza_official'],
   },
   {
+    id: 'cmp-costs-1',
+    dimension: 'financial',
+    priorityKeys: ['operating_costs', 'financial'],
+    criterion: {
+      ar: 'التكاليف الموثقة (الأرض، الطاقة، التشغيل والعمالة)',
+      en: 'Documented Costs (Land, Energy, Operations & Labor)',
+    },
+    sczoneValue: {
+      ar: 'حق انتفاع يصل إلى 50 عامًا، إمكانية تخصيص أراضٍ بمقابل رمزي أو مؤجل ورد 50% عند الإنتاج خلال عامين، وميزة تنافسية في كلفة الأرض والطاقة والعمالة الصناعية.',
+      en: 'Up to 50-yr renewable usufruct, optional nominal/deferred land, 50% land refund within 2 yrs, and competitive industrial land/energy/labor base.',
+    },
+    jafzaValue: {
+      ar: 'تأجير تجاري طويل الأجل لقطع الأراضي والمستودعات الجاهزة دون منح أراضٍ مجانية معلنة، مع خفض فعلي لتكاليف النقل والتأخير والجمارك عبر تكامل جبل علي وDP World.',
+      en: 'Commercial long-term leasing of serviced plots & turnkey warehouses (no published free-land grants), paired with lower drayage/demurrage friction via DP World integration.',
+    },
+    analyticalNote: {
+      ar: 'SCZone تناسب المشروعات كثيفة الأرض والطاقة والعمالة، بينما جافزا تخفض تكلفة الزمن وسلاسل الإمداد للمشروعات سريعة الدوران.',
+      en: 'SCZone favors land-, energy-, and labor-intensive plants; JAFZA minimizes turnaround and inventory-holding cost for high-velocity trade.',
+    },
+    dataGapNote: {
+      ar: 'فجوة بيانات رسمية: لا تنشر أي من المنطقتين تعريفة موحدة ثابتة لكل متر مربع أو جدول تعريفة طاقة ثابت لكل الأنشطة؛ يتم التسعير حسب ملف المشروع والمنطقة الفرعية.',
+      en: 'Official data gap: Neither zone publishes a universal fixed per-sqm plot tariff or single energy schedule across all activities; pricing is project- and sub-zone specific.',
+    },
+    sourceIds: ['egypt_investment_law_72_2017', 'sczone_law_83_2002', 'jafza_official'],
+  },
+  {
     id: 'cmp-geo-1',
     dimension: 'geography',
     priorityKeys: ['geography', 'market_access'],
@@ -1255,8 +1281,8 @@ export const COMPARISON_ROWS: ComparisonRow[] = [
       en: 'Wide gap in cumulative firm count reflects JAFZA 1985 inception vs. SCZone 2015 restructuring.',
     },
     dataGapNote: {
-      ar: 'بيانات غير متاحة: لا تنشر SCZone سلسلة تدفقات FDI النقدية الفعلية منفصلةً عن التعاقدات، ولا تنشر جافزا سلاسل زمنية سنوية مفصولة (2014–2026) خارج المؤشرات الإجمالية.',
-      en: 'Unavailable series: SCZone does not publish isolated actual cash FDI inflows, and JAFZA does not disclose standalone annual time series (2014–2026) separately from Dubai aggregates.',
+      ar: 'بيانات غير متاحة: لا تنشر SCZone سلسلة تدفقات FDI النقدية الفعلية منفصلةً عن التعاقدات، ولا تنشر جافزا سلاسل زمنية سنوية مفصولة خارج المؤشرات الإجمالية.',
+      en: 'Unavailable series: SCZone does not publish isolated actual cash FDI inflows, and JAFZA does not disclose standalone annual time series separately from Dubai aggregates.',
     },
     sourceIds: ['cabinet_dec_2025', 'dne_feb_2026', 'jafza_official'],
   },
@@ -1279,7 +1305,7 @@ export const COMPARISON_ROWS: ComparisonRow[] = [
     },
     dataGapNote: {
       ar: 'ملاحظة إفصاح: تلتزم المنصة بعدم دمج تعريفات SCZone المختلفة أو تقدير سنوات غير منشورة في جافزا.',
-      en: 'Disclosure note: InvestIQ strictly avoids merging differing SCZone accounting definitions or estimating unpublished JAFZA years.',
+      en: 'Disclosure note: ZERRONM Invest strictly avoids merging differing SCZone accounting definitions or estimating unpublished JAFZA years.',
     },
     sourceIds: ['thesis_primary'],
   },
@@ -1696,7 +1722,7 @@ export const OFFICIAL_DATA_GAPS_REGISTRY: DataGapItem[] = [
     },
     impactOnDecision: {
       ar: 'تُعامَل هذه الحوافز في المنصة كحوافز مشروطة وغير مضمونة تلقائيًا ضمن التقييم التحوطي.',
-      en: 'InvestIQ conservatively treats these incentives as conditional rather than guaranteed automatic cash inflows.',
+      en: 'ZERRONM Invest conservatively treats these incentives as conditional rather than guaranteed automatic cash inflows.',
     },
     sourceIds: ['egypt_investment_law_72_2017', 'sczone_law_83_2002'],
   },
@@ -1713,7 +1739,7 @@ export const OFFICIAL_DATA_GAPS_REGISTRY: DataGapItem[] = [
     },
     impactOnDecision: {
       ar: 'تُعرض المؤشرات في المنصة مفصولة حسب تعريفها الرسمي دون جمع أو حساب معدل نمو مضلل.',
-      en: 'InvestIQ separates every indicator by exact accounting definition without merging or deriving misleading CAGR figures.',
+      en: 'ZERRONM Invest separates every indicator by exact accounting definition without merging or deriving misleading CAGR figures.',
     },
     sourceIds: ['cabinet_dec_2025', 'dne_feb_2026', 'sczone_historical_series'],
   },
@@ -1721,11 +1747,11 @@ export const OFFICIAL_DATA_GAPS_REGISTRY: DataGapItem[] = [
     id: 'gap-jafza-annual-series',
     zoneScope: 'jafza',
     title: {
-      ar: 'السلاسل الزمنية السنوية المفصولة لجافزا (2014–2026)',
-      en: 'Standalone Annual Time Series for JAFZA (2014–2026)',
+      ar: 'السلاسل الزمنية السنوية المفصولة لجافزا',
+      en: 'Standalone Annual Time Series for JAFZA',
     },
     reason: {
-      ar: 'تنشر جافزا مؤشرات مرجعية إجمالية (أكثر من 11,000 شركة، >130,000 وظيفة، ~23.9% من FDI دبي)، لكن لا تتوفر سلاسل سنوية تفصيلية مفصولة عن إجماليات إمارة دبي للفترة 2014–2026.',
+      ar: 'تنشر جافزا مؤشرات مرجعية إجمالية (أكثر من 11,000 شركة، >130,000 وظيفة، ~23.9% من FDI دبي)، لكن لا تتوفر سلاسل سنوية تفصيلية مفصولة عن إجماليات إمارة دبي.',
       en: 'JAFZA publishes authoritative aggregate benchmarks (11,000+ firms, >130,000 jobs, ~23.9% of Dubai FDI) without standalone annual breakdowns separated from Dubai totals.',
     },
     impactOnDecision: {

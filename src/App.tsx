@@ -10,6 +10,7 @@ import { Layout } from './components/Layout';
 import { PageTransition } from './components/MotionPrimitives';
 import { AIChatProvider } from './context/AIChatContext';
 import { AuthProvider } from './context/AuthContext';
+import { CatalogProvider } from './context/CatalogContext';
 import { InvestorProfileProvider } from './context/InvestorProfileContext';
 import {
   type SavedAssessmentRecord,
@@ -17,6 +18,7 @@ import {
   type SavedProjectRecord,
 } from './firebase';
 import { AccountPage } from './pages/AccountPage';
+import { AdminPage } from './pages/AdminPage';
 import { AdvisorPage } from './pages/AdvisorPage';
 import { AssistantPage } from './pages/AssistantPage';
 import { CalculatorPage } from './pages/CalculatorPage';
@@ -25,6 +27,8 @@ import { DashboardPage } from './pages/DashboardPage';
 import { IncentivesPage } from './pages/IncentivesPage';
 import { IndicatorsPage } from './pages/IndicatorsPage';
 import { LandingPage } from './pages/LandingPage';
+import { ReportsPage } from './pages/ReportsPage';
+import { SettingsPage } from './pages/SettingsPage';
 import { ZonesPage } from './pages/ZonesPage';
 import { UI_TEXT } from './i18n/translations';
 import { CalculatorSeedConfig, Language, PageId } from './types';
@@ -36,10 +40,14 @@ const VALID_PAGES = new Set<PageId>([
   'zones',
   'incentives',
   'compare',
+  'simulator',
+  'reports',
   'indicators',
   'calculator',
   'assistant',
   'account',
+  'settings',
+  'admin',
 ]);
 
 function readPageFromHash(): PageId {
@@ -51,7 +59,9 @@ function readPageFromHash(): PageId {
 function readInitialLang(): Language {
   if (typeof window === 'undefined') return 'ar';
   try {
-    const saved = window.localStorage.getItem('investiq_lang');
+    const saved =
+      window.localStorage.getItem('zerronm_invest_lang') ??
+      window.localStorage.getItem('investiq_lang');
     return saved === 'en' ? 'en' : 'ar';
   } catch {
     return 'ar';
@@ -72,12 +82,16 @@ function AppShell() {
     prompt: string;
     seq: number;
   } | null>(null);
+  const [advisorViewSeed, setAdvisorViewSeed] = useState<{
+    mode: 'analysis' | 'simulator' | 'report';
+    seq: number;
+  } | null>(null);
 
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
     try {
-      window.localStorage.setItem('investiq_lang', lang);
+      window.localStorage.setItem('zerronm_invest_lang', lang);
     } catch {
       // Ignore storage access errors in restricted iframes
     }
@@ -102,6 +116,9 @@ function AppShell() {
   };
 
   const handleNavigate = (page: PageId) => {
+    if (page === 'advisor') {
+      setAdvisorViewSeed(null);
+    }
     setActivePage(page);
     if (typeof window !== 'undefined') {
       const targetHash = `#${page}`;
@@ -138,10 +155,35 @@ function AppShell() {
     handleNavigate('assistant');
   };
 
+  const handleOpenAdvisorMode = (mode: 'analysis' | 'simulator' | 'report') => {
+    if (mode === 'simulator') {
+      handleNavigate('simulator');
+      return;
+    }
+    if (mode === 'report') {
+      handleNavigate('reports');
+      return;
+    }
+    setAdvisorViewSeed((prev) => ({ mode, seq: (prev?.seq ?? 0) + 1 }));
+    setActivePage('advisor');
+    if (typeof window !== 'undefined') {
+      if (window.location.hash !== '#advisor') {
+        window.location.hash = '#advisor';
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   const renderPage = () => {
     switch (activePage) {
       case 'landing':
-        return <LandingPage lang={lang} onNavigate={handleNavigate} />;
+        return (
+          <LandingPage
+            lang={lang}
+            onNavigate={handleNavigate}
+            onOpenAdvisorMode={handleOpenAdvisorMode}
+          />
+        );
       case 'advisor':
         return (
           <AdvisorPage
@@ -151,6 +193,27 @@ function AppShell() {
             onNavigate={handleNavigate}
             onOpenInCalculator={handleOpenSeedInCalculator}
             onOpenInAssistant={handleOpenPromptInAssistant}
+            initialViewMode={advisorViewSeed}
+          />
+        );
+      case 'simulator':
+        return (
+          <AdvisorPage
+            lang={lang}
+            loadedAssessment={loadedAssessment}
+            onAssessmentSaved={setLoadedAssessment}
+            onNavigate={handleNavigate}
+            onOpenInCalculator={handleOpenSeedInCalculator}
+            onOpenInAssistant={handleOpenPromptInAssistant}
+            initialViewMode={{ mode: 'simulator', seq: 99999 }}
+          />
+        );
+      case 'reports':
+        return (
+          <ReportsPage
+            lang={lang}
+            onNavigate={handleNavigate}
+            onOpenInCalculator={handleOpenSeedInCalculator}
           />
         );
       case 'dashboard':
@@ -158,6 +221,7 @@ function AppShell() {
           <DashboardPage
             lang={lang}
             onNavigate={handleNavigate}
+            onOpenAdvisorMode={handleOpenAdvisorMode}
             onLoadProject={handleOpenProjectInCalculator}
             onLoadComparison={handleOpenComparisonInCompare}
             onLoadAssessment={handleOpenAssessmentInAdvisor}
@@ -207,23 +271,35 @@ function AppShell() {
             onLoadAssessment={handleOpenAssessmentInAdvisor}
           />
         );
+      case 'settings':
+        return (
+          <SettingsPage
+            lang={lang}
+            onToggleLang={handleToggleLang}
+            onNavigate={handleNavigate}
+          />
+        );
+      case 'admin':
+        return <AdminPage lang={lang} onNavigate={handleNavigate} />;
     }
   };
 
   return (
     <AuthProvider lang={lang}>
-      <InvestorProfileProvider>
-        <AIChatProvider lang={lang} activePage={activePage}>
-          <Layout
-            lang={lang}
-            onToggleLang={handleToggleLang}
-            activePage={activePage}
-            onNavigate={handleNavigate}
-          >
-            <PageTransition pageKey={activePage}>{renderPage()}</PageTransition>
-          </Layout>
-        </AIChatProvider>
-      </InvestorProfileProvider>
+      <CatalogProvider>
+        <InvestorProfileProvider>
+          <AIChatProvider lang={lang} activePage={activePage}>
+            <Layout
+              lang={lang}
+              onToggleLang={handleToggleLang}
+              activePage={activePage}
+              onNavigate={handleNavigate}
+            >
+              <PageTransition pageKey={activePage}>{renderPage()}</PageTransition>
+            </Layout>
+          </AIChatProvider>
+        </InvestorProfileProvider>
+      </CatalogProvider>
     </AuthProvider>
   );
 }

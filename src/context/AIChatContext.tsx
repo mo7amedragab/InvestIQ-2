@@ -1,8 +1,8 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useState } from 'react';
 import { ELIGIBLE_ACTIVITIES_DATA } from '../data/researchData';
 import { DEFAULT_PRIORITIES } from '../engine/decisionEngine';
 import { UI_TEXT } from '../i18n/translations';
-import { InvestorPriorityKey, Language, PageId } from '../types';
+import { FactSplitPayload, InvestorPriorityKey, Language, PageId } from '../types';
 import { useInvestorProfile } from './InvestorProfileContext';
 
 export type FocusModeId =
@@ -17,9 +17,12 @@ export interface RecommendedAction {
   label: string;
 }
 
+export type ReplyStyle = 'conversational' | 'focused' | 'comprehensive';
+
 export interface AIChatMessage {
   id: string;
   role: 'user' | 'assistant';
+  replyStyle?: ReplyStyle;
   headline?: string;
   summary?: string;
   text: string;
@@ -29,6 +32,7 @@ export interface AIChatMessage {
   keyHighlights?: string[];
   followUps?: string[];
   sources?: string[];
+  factSplit?: FactSplitPayload;
   isError?: boolean;
 }
 
@@ -65,171 +69,9 @@ export const AI_FOCUS_MODES: {
     id: 'indicators',
     label: { ar: 'المؤشرات والأرقام', en: 'Economic Data' },
     lensInstruction:
-      'Verified 2014–2026 indicators, strict metric definition separation, cumulative sub-zone figures, and transparent disclosure of unavailable data',
+      'Verified economic indicators, strict metric definition separation, cumulative sub-zone figures, and transparent disclosure of unavailable data',
   },
 ];
-
-export const GENERAL_STARTER_PROMPTS: { ar: string; en: string }[] = [
-  {
-    ar: 'بصفتي مستثمرًا أجنبيًا، كيف أختار بين قناة السويس (SCZone) وجبل علي (JAFZA)؟',
-    en: 'As a foreign investor, how should I choose between SCZone and JAFZA?',
-  },
-  {
-    ar: 'قارن الحوافز الضريبية والجمركية السارية حاليًا وشروط الاستفادة منها',
-    en: 'Compare active tax and customs incentives and their eligibility conditions',
-  },
-  {
-    ar: 'هل يمكنني الجمع بين المنطقتين (تصنيع في السويس وتوزيع في جافزا)؟',
-    en: 'Can I combine both hubs (manufacture in SCZone and distribute via JAFZA)?',
-  },
-  {
-    ar: 'ما تكاليف الأراضي والمرافق والتراخيص وتحويل الأرباح في كل منطقة؟',
-    en: 'How do land, utilities, licensing, and profit repatriation compare?',
-  },
-  {
-    ar: 'كيف أفسر أرقام العقود والاستثمارات المجتذبة وما البيانات غير المتاحة؟',
-    en: 'How do I read contracted vs. attracted figures and what data is unavailable?',
-  },
-  {
-    ar: 'كيف أطبّق الحاسبة المالية بشكل سليم لحساب NPV وIRR؟',
-    en: 'How should I configure the Feasibility Calculator for accurate NPV and IRR?',
-  },
-];
-
-export const PAGE_CONTEXT_PROMPTS: Record<PageId, { ar: string; en: string }[]> = {
-  landing: GENERAL_STARTER_PROMPTS.slice(0, 4),
-  advisor: [
-    {
-      ar: 'ما الأنشطة المؤهلة للأولوية القصوى في كل من SCZone وJAFZA؟',
-      en: 'Which activities hold top priority status in SCZone vs. JAFZA?',
-    },
-    {
-      ar: 'ما شروط الحصول على الرخصة الذهبية ورد 50% من قيمة الأرض في مصر؟',
-      en: 'What conditions unlock the Golden License and 50% land refund in SCZone?',
-    },
-    {
-      ar: 'متى تخضع شركتي في جافزا لضريبة 0% ومتى تطبق 9%؟',
-      en: 'When does a JAFZA company qualify for 0% vs. 9% UAE corporate tax?',
-    },
-  ],
-  dashboard: [
-    {
-      ar: 'أعطني ملخصًا تنفيذيًا سريعًا للفارق الجوهري بين SCZone وJAFZA في 2026',
-      en: 'Give me an executive brief on the core SCZone vs. JAFZA trade-offs in 2026',
-    },
-    {
-      ar: 'ما أحدث أرقام التعاقدات والشركات المعلنة في المنطقتين؟',
-      en: 'What are the latest verified company and contract counts across both zones?',
-    },
-  ],
-  zones: [
-    {
-      ar: 'قارن بين المناطق الصناعية الأربع في SCZone (السخنة، القنطرة، الإسماعيلية، بورسعيد)',
-      en: 'Compare the 4 industrial zones in SCZone (Sokhna, Qantara, Ismailia, Port Said)',
-    },
-    {
-      ar: 'كيف يعمل الممر البحري-الجوي في جافزا وما دور DP World في ميناء السخنة؟',
-      en: 'How does JAFZA Sea-Air Corridor work and what is DP World role at Sokhna?',
-    },
-  ],
-  incentives: [
-    {
-      ar: 'لماذا ألغت مصر السعر الضريبي 10% في 2015 وما البديل الساري حاليًا بالقطاع أ؟',
-      en: 'Why was the 10% tax rate suspended in 2015 and what active Sector A relief applies?',
-    },
-    {
-      ar: 'اشرح قاعدة احتساب الجمارك على المكون الأجنبي فقط عند البيع داخل مصر',
-      en: 'Explain the foreign-component-only customs rule when selling from SCZone into Egypt',
-    },
-  ],
-  compare: [
-    {
-      ar: 'ما أبرز الفروق في تكاليف التشغيل وسلاسل الإمداد وتحويل الأرباح بين المنطقتين؟',
-      en: 'What are the main operating cost, supply-chain, and repatriation differences?',
-    },
-    {
-      ar: 'أي منطقة تتفوق للتصدير إلى أوروبا وأفريقيا مقابل أسواق الخليج وآسيا؟',
-      en: 'Which zone wins for Europe & Africa FTAs vs. GCC and Asia distribution?',
-    },
-  ],
-  indicators: [
-    {
-      ar: 'ما الفرق بين التعاقدات المؤكدة (12.96 مليار) والاستثمارات المجتذبة (15 مليار) وتيدا؟',
-      en: 'Explain the difference between $12.96B contracts, $15B attracted, and TEDA data',
-    },
-    {
-      ar: 'لماذا لا تتوفر سلاسل سنوية مفصولة لجافزا أو تدفقات FDI نقدية لـ SCZone؟',
-      en: 'Why are standalone JAFZA annual series and isolated SCZone cash FDI unpublished?',
-    },
-  ],
-  calculator: [
-    {
-      ar: 'ما معدل الضريبة الواقعي الذي يجب إدخاله عند محاكاة مشروع في SCZone مقابل JAFZA؟',
-      en: 'What realistic tax rate should I model for SCZone vs. JAFZA scenarios?',
-    },
-    {
-      ar: 'كيف أفسر نتائج NPV وIRR وفترة الاسترداد عند اختلاف تكلفة رأس المال؟',
-      en: 'How should I interpret NPV, IRR, and Payback under discount-rate sensitivity?',
-    },
-  ],
-  assistant: GENERAL_STARTER_PROMPTS.slice(0, 4),
-  account: [
-    {
-      ar: 'ما الخطوات الأساسية التي يجب تجهيزها قبل تقديم ملف التأسيس والترخيص؟',
-      en: 'What key steps and documents should I prepare before filing zone incorporation?',
-    },
-  ],
-};
-
-function createWelcomeMessage(lang: Language): AIChatMessage {
-  return {
-    id: 'welcome',
-    role: 'assistant',
-    headline:
-      lang === 'ar'
-        ? 'أهلًا بك في المستشار الاستثماري الشامل InvestIQ AI'
-        : 'Welcome to InvestIQ AI Comprehensive Advisor',
-    summary:
-      lang === 'ar'
-        ? 'مستشارك الذكي المعتمد على قاعدة البيانات الكاملة لـ SCZone (مصر) وJAFZA (دبي): الحوافز والشروط القانونية، الأنشطة المؤهلة، التكاليف، الأسواق والاتفاقيات، المؤشرات الاقتصادية 2014–2026، ونمذجة الجدوى.'
-        : 'Your intelligent advisor backed by the complete SCZone & JAFZA knowledge base: active incentives & conditions, eligible clusters, costs, FTA access, 2014–2026 metrics, and feasibility modeling.',
-    text:
-      lang === 'ar'
-        ? 'اسألني أي سؤال عن مشروعك أو خطتك الاستثمارية — من اختيار المنطقة المناسبة وفحص شروط الإعفاءات والجمارك، إلى حساب الجدوى أو خطوات التأسيس وتجنب المخاطر التنظيمية.'
-        : 'Ask anything about your investment plan — from zone selection and eligibility rules to customs, cost factors, FTA reach, financial modeling, or structuring across both hubs.',
-    investorGuidance:
-      lang === 'ar'
-        ? 'ابدأ بذكر طبيعة نشاطك والأسواق التي تستهدفها وحجم الاستثمار التقريبي، أو اختر أحد المحاور السريعة أدناه للحصول على توجيه فوري.'
-        : 'Share your sector, target markets, and approximate CAPEX — or select one of the contextual prompts below for immediate guidance.',
-    keyHighlights:
-      lang === 'ar'
-        ? [
-            'تغطية كاملة لقانون 83/2002، 27/2015، 72/2017 (مصر) والمرسوم 47/2022 وقانون دبي 19/2021.',
-            'تمييز صارم بين الحوافز السارية والتاريخية والجوازية، وبين التعاقدات والتدفقات الفعلية.',
-            'توجيه عملي يربط إجاباتك مباشرة بأدوات المنصة (المحلل، الحاسبة، المستكشف، والمقارنة).',
-          ]
-        : [
-            'Complete statutory grounding across Egypt Laws 83/2002, 27/2015, 72/2017 & UAE Decree-Law 47/2022.',
-            'Strict separation of active vs. historical incentives and confirmed contracts vs. cash FDI.',
-            'Actionable guidance linking directly to InvestIQ Advisor, Calculator, Incentives & Comparison tools.',
-          ],
-    followUps:
-      lang === 'ar'
-        ? [
-            'أي منطقة أنسب لمشروعي الصناعي أو اللوجستي؟',
-            'قارن الضرائب والجمارك السارية حاليًا في المنطقتين',
-          ]
-        : [
-            'Which zone fits my manufacturing or logistics project best?',
-            'Compare active tax and customs rules across SCZone & JAFZA',
-          ],
-    sources: [
-      lang === 'ar'
-        ? 'التشريعات والمصادر الرسمية المعتمدة لـ SCZone وJAFZA (2014–2026)'
-        : 'Official SCZone & JAFZA Statutes & Disclosures (2014–2026)',
-    ],
-  };
-}
 
 interface AIChatContextValue {
   messages: AIChatMessage[];
@@ -244,6 +86,10 @@ interface AIChatContextValue {
   setInput: React.Dispatch<React.SetStateAction<string>>;
   submitQuery: (queryText: string) => Promise<void>;
   resetChat: () => void;
+  loadSavedThread: (
+    savedMessages: { role: 'user' | 'assistant'; text: string; timestamp?: number }[],
+    mode?: FocusModeId
+  ) => void;
   openDrawerWithPrompt: (prompt: string) => void;
   seedInputText: (prompt: string) => void;
 }
@@ -257,20 +103,11 @@ export const AIChatProvider: React.FC<{
 }> = ({ lang, activePage, children }) => {
   const { profile } = useInvestorProfile();
   const [focusMode, setFocusMode] = useState<FocusModeId>('general');
-  const [messages, setMessages] = useState<AIChatMessage[]>(() => [createWelcomeMessage(lang)]);
+  const [messages, setMessages] = useState<AIChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [lastFailedQuery, setLastFailedQuery] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
-
-  useEffect(() => {
-    setMessages((prev) => {
-      if (prev.length === 1 && prev[0].id === 'welcome') {
-        return [createWelcomeMessage(lang)];
-      }
-      return prev;
-    });
-  }, [lang]);
 
   const toggleDrawer = useCallback(() => {
     setDrawerOpen((prev) => !prev);
@@ -278,10 +115,10 @@ export const AIChatProvider: React.FC<{
 
   const resetChat = useCallback(() => {
     if (isLoading) return;
-    setMessages([createWelcomeMessage(lang)]);
+    setMessages([]);
     setLastFailedQuery(null);
     setInput('');
-  }, [isLoading, lang]);
+  }, [isLoading]);
 
   const seedInputText = useCallback((prompt: string) => {
     setInput(prompt);
@@ -291,6 +128,26 @@ export const AIChatProvider: React.FC<{
     setInput(prompt);
     setDrawerOpen(true);
   }, []);
+
+  const loadSavedThread = useCallback(
+    (
+      savedMessages: { role: 'user' | 'assistant'; text: string; timestamp?: number }[],
+      mode?: FocusModeId
+    ) => {
+      if (isLoading) return;
+      if (mode) setFocusMode(mode);
+      setMessages(
+        savedMessages.map((m, idx) => ({
+          id: `loaded-${idx}-${m.timestamp ?? Date.now()}`,
+          role: m.role,
+          replyStyle: m.role === 'assistant' ? 'focused' : undefined,
+          text: m.text,
+        }))
+      );
+      setLastFailedQuery(null);
+    },
+    [isLoading]
+  );
 
   const submitQuery = useCallback(
     async (queryText: string) => {
@@ -354,6 +211,7 @@ export const AIChatProvider: React.FC<{
         });
 
         const data = (await response.json()) as {
+          replyStyle?: ReplyStyle;
           headline?: string;
           summary?: string;
           answer?: string;
@@ -363,6 +221,7 @@ export const AIChatProvider: React.FC<{
           keyHighlights?: string[];
           followUps?: string[];
           sources?: string[];
+          factSplit?: FactSplitPayload;
           message?: string;
         };
 
@@ -390,6 +249,7 @@ export const AIChatProvider: React.FC<{
           {
             id: `a-${Date.now()}`,
             role: 'assistant',
+            replyStyle: data.replyStyle,
             headline: data.headline,
             summary: data.summary,
             text: data.answer || '',
@@ -400,6 +260,7 @@ export const AIChatProvider: React.FC<{
             keyHighlights: Array.isArray(data.keyHighlights) ? data.keyHighlights : [],
             followUps: Array.isArray(data.followUps) ? data.followUps : [],
             sources: Array.isArray(data.sources) ? data.sources : [],
+            factSplit: data.factSplit,
           },
         ]);
       } catch (error) {
@@ -441,6 +302,7 @@ export const AIChatProvider: React.FC<{
         setInput,
         submitQuery,
         resetChat,
+        loadSavedThread,
         openDrawerWithPrompt,
         seedInputText,
       }}

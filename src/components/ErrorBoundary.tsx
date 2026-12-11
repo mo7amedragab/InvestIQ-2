@@ -24,18 +24,20 @@ export class ErrorBoundary extends React.Component<
 
   render() {
     if (this.state.hasError) {
-      let friendly = this.state.message;
+      let friendly =
+        'حدث خطأ غير متوقع أثناء عرض الواجهة. يمكنك إعادة تحميل المنصة للمتابعة. / An unexpected display error occurred. Reload to continue.';
       try {
         const parsed = JSON.parse(this.state.message) as {
           error?: string;
-          operationType?: string;
-          path?: string;
         };
         if (parsed?.error) {
-          friendly = `${parsed.error} (${parsed.operationType || 'op'} · ${parsed.path || 'db'})`;
+          friendly =
+            'تعذر إتمام عملية المزامنة السحابية للبيانات. يرجى إعادة التحميل والمحاولة مجددًا. / Cloud data sync encountered an issue. Please reload and retry.';
         }
       } catch {
-        // Keep plain error message
+        if (this.state.message && !this.state.message.includes('{') && this.state.message.length < 180) {
+          friendly = this.state.message;
+        }
       }
 
       return (

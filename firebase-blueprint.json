@@ -2,178 +2,56 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Authenticated investor profile containing account identity and language preferences.",
+      "description": "Authenticated investor profile containing account identity, company metadata, and language/currency preferences.",
       "type": "object",
       "properties": {
-        "uid": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Firebase Auth UID matching the document ID."
-        },
-        "email": {
-          "type": "string",
-          "format": "email",
-          "maxLength": 254,
-          "description": "Verified account email address."
-        },
-        "displayName": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120,
-          "description": "Investor display name."
-        },
-        "photoURL": {
-          "type": "string",
-          "maxLength": 500,
-          "description": "Profile avatar URL."
-        },
-        "preferredLang": {
-          "type": "string",
-          "enum": ["ar", "en"],
-          "description": "Preferred platform interface language."
-        },
-        "role": {
-          "type": "string",
-          "enum": ["investor", "admin"],
-          "description": "Assigned platform role (investor only on client registration)."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of initial profile creation."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of latest profile update."
-        }
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "preferredLang": { "type": "string", "enum": ["ar", "en"] },
+        "role": { "type": "string", "enum": ["investor", "admin"] },
+        "companyName": { "type": "string", "maxLength": 140 },
+        "defaultCurrency": { "type": "string", "enum": ["USD", "EGP", "AED"] },
+        "phone": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "email", "displayName", "preferredLang", "role", "createdAt", "updatedAt"]
     },
     "InvestorProject": {
       "title": "InvestorProject",
-      "description": "Saved financial feasibility scenario modeled in the InvestIQ Calculator.",
+      "description": "Saved financial feasibility scenario modeled in the Financial Calculator.",
       "type": "object",
       "properties": {
-        "id": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Project document identifier."
-        },
-        "ownerId": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Owner Firebase Auth UID."
-        },
-        "name": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 140,
-          "description": "Project title."
-        },
-        "zoneId": {
-          "type": "string",
-          "enum": ["sczone", "jafza"],
-          "description": "Selected target investment zone."
-        },
-        "sector": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 100,
-          "description": "Target industry or activity sector."
-        },
-        "currency": {
-          "type": "string",
-          "enum": ["USD", "EGP", "AED"],
-          "description": "Single unified modeling currency."
-        },
-        "initialInvestment": {
-          "type": "number",
-          "description": "Initial CAPEX outlay."
-        },
-        "annualRevenue": {
-          "type": "number",
-          "description": "Year 1 operating revenue."
-        },
-        "annualOpex": {
-          "type": "number",
-          "description": "Year 1 operating expenditure."
-        },
-        "revenueGrowthPct": {
-          "type": "number",
-          "description": "Annual revenue growth percentage."
-        },
-        "opexGrowthPct": {
-          "type": "number",
-          "description": "Annual operating cost growth percentage."
-        },
-        "durationYears": {
-          "type": "integer",
-          "description": "Project horizon in years (1 to 25)."
-        },
-        "discountRatePct": {
-          "type": "number",
-          "description": "Discount rate (WACC) percentage."
-        },
-        "taxRatePct": {
-          "type": "number",
-          "description": "Assumed corporate tax rate percentage."
-        },
-        "npv": {
-          "type": "number",
-          "description": "Calculated Net Present Value."
-        },
-        "roiPct": {
-          "type": "number",
-          "description": "Calculated Return on Investment percentage."
-        },
-        "irrPct": {
-          "type": "number",
-          "description": "Calculated Internal Rate of Return percentage (nullable)."
-        },
-        "simplePayback": {
-          "type": "number",
-          "description": "Simple payback period in years (nullable)."
-        },
-        "status": {
-          "type": "string",
-          "enum": ["active", "archived"],
-          "description": "Lifecycle state of the modeled project."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of project creation."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of latest update."
-        }
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "zoneId": { "type": "string", "enum": ["sczone", "jafza"] },
+        "sector": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "currency": { "type": "string", "enum": ["USD", "EGP", "AED"] },
+        "initialInvestment": { "type": "number" },
+        "annualRevenue": { "type": "number" },
+        "annualOpex": { "type": "number" },
+        "revenueGrowthPct": { "type": "number" },
+        "opexGrowthPct": { "type": "number" },
+        "durationYears": { "type": "integer" },
+        "discountRatePct": { "type": "number" },
+        "taxRatePct": { "type": "number" },
+        "npv": { "type": "number" },
+        "roiPct": { "type": "number" },
+        "irrPct": { "type": "number" },
+        "simplePayback": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
-        "id",
-        "ownerId",
-        "name",
-        "zoneId",
-        "sector",
-        "currency",
-        "initialInvestment",
-        "annualRevenue",
-        "annualOpex",
-        "revenueGrowthPct",
-        "opexGrowthPct",
-        "durationYears",
-        "discountRatePct",
-        "taxRatePct",
-        "npv",
-        "roiPct",
-        "status",
-        "createdAt",
-        "updatedAt"
+        "id", "ownerId", "name", "zoneId", "sector", "currency",
+        "initialInvestment", "annualRevenue", "annualOpex",
+        "revenueGrowthPct", "opexGrowthPct", "durationYears",
+        "discountRatePct", "taxRatePct", "npv", "roiPct",
+        "status", "createdAt", "updatedAt"
       ]
     },
     "SavedComparison": {
@@ -181,206 +59,309 @@
       "description": "Saved custom zone comparison configuration and investor evaluation notes.",
       "type": "object",
       "properties": {
-        "id": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Comparison snapshot document ID."
-        },
-        "ownerId": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Owner Firebase Auth UID."
-        },
-        "title": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 140,
-          "description": "Saved comparison snapshot title."
-        },
-        "focusZone": {
-          "type": "string",
-          "enum": ["sczone", "jafza", "balanced"],
-          "description": "Investor preference emphasis for this snapshot."
-        },
-        "selectedDimensions": {
-          "type": "array",
-          "description": "Bounded list (1 to 10 items) of comparison dimension keys."
-        },
-        "notes": {
-          "type": "string",
-          "maxLength": 1000,
-          "description": "Investor evaluation notes."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of snapshot creation."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of snapshot update."
-        }
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "focusZone": { "type": "string", "enum": ["sczone", "jafza", "balanced"] },
+        "selectedDimensions": { "type": "array" },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "id",
-        "ownerId",
-        "title",
-        "focusZone",
-        "selectedDimensions",
-        "notes",
-        "createdAt",
-        "updatedAt"
-      ]
+      "required": ["id", "ownerId", "title", "focusZone", "selectedDimensions", "notes", "createdAt", "updatedAt"]
     },
     "ProjectAssessment": {
       "title": "ProjectAssessment",
-      "description": "Saved foreign-investor project intake profile and comparative SCZone vs. JAFZA recommendation assessment.",
+      "description": "Saved investor project profile, priorities, and comparative SCZone vs. JAFZA assessment.",
       "type": "object",
       "properties": {
-        "id": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Assessment document identifier."
-        },
-        "ownerId": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Owner Firebase Auth UID."
-        },
-        "projectName": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 140,
-          "description": "Investor project title."
-        },
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "projectDescription": { "type": "string", "maxLength": 1200 },
         "activityId": {
           "type": "string",
           "enum": [
-            "green_energy",
-            "heavy_manufacturing",
-            "pharma_medical",
-            "trade_reexport",
-            "logistics_sea_air",
-            "tech_datacenters",
-            "textiles_consumer",
-            "maritime_services"
-          ],
-          "description": "Selected economic activity category."
+            "green_energy", "heavy_manufacturing", "pharma_medical", "trade_reexport",
+            "logistics_sea_air", "tech_datacenters", "textiles_consumer", "maritime_services"
+          ]
         },
         "primaryGoal": {
           "type": "string",
-          "enum": [
-            "industrial_localization",
-            "reexport_hub",
-            "domestic_egypt_access",
-            "regional_hq"
-          ],
-          "description": "Primary strategic objective."
+          "enum": ["industrial_localization", "reexport_hub", "domestic_egypt_access", "regional_hq"]
         },
-        "targetMarkets": {
-          "type": "array",
-          "description": "Bounded list (1 to 5 items) of target market codes."
-        },
-        "capexUsd": {
-          "type": "number",
-          "description": "Estimated initial capital expenditure in USD."
-        },
-        "expectedJobs": {
-          "type": "integer",
-          "description": "Expected workforce size."
-        },
-        "productionWithinTwoYears": {
-          "type": "boolean",
-          "description": "Whether production starts within 2 years."
-        },
-        "strategicGoldenLicense": {
-          "type": "boolean",
-          "description": "Whether project seeks strategic fast-track Golden License."
-        },
-        "importsHeavyEquipment": {
-          "type": "boolean",
-          "description": "Whether project imports machinery/raw materials."
-        },
-        "needsSeaAirCorridor": {
-          "type": "boolean",
-          "description": "Whether project requires integrated sea-air cargo corridor."
-        },
-        "costSensitivity": {
-          "type": "string",
-          "enum": ["capex_opex_relief", "speed_clearance", "balanced"],
-          "description": "Cost vs operational speed priority."
-        },
-        "taxPriority": {
-          "type": "string",
-          "enum": ["ongoing_zero_qualifying", "capex_deduction", "balanced"],
-          "description": "Preferred tax relief structure."
-        },
-        "freeZoneSubstanceReady": {
-          "type": "boolean",
-          "description": "Whether entity meets UAE Qualifying Free Zone substance rules."
-        },
-        "unrestrictedRepatriationPriority": {
-          "type": "boolean",
-          "description": "Priority on unrestricted capital/profit repatriation."
-        },
-        "recommendedZone": {
-          "type": "string",
-          "enum": ["sczone", "jafza", "dual_fit"],
-          "description": "Engine recommendation output."
-        },
-        "sczoneScore": {
-          "type": "number",
-          "description": "Calculated SCZone fit score (0-100)."
-        },
-        "jafzaScore": {
-          "type": "number",
-          "description": "Calculated JAFZA fit score (0-100)."
-        },
-        "customNotes": {
-          "type": "string",
-          "maxLength": 1000,
-          "description": "Optional investor notes."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of creation."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of latest update."
-        }
+        "targetMarkets": { "type": "array" },
+        "capexUsd": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD", "EGP", "AED"] },
+        "projectScale": { "type": "string", "enum": ["small_medium", "large", "mega_strategic"] },
+        "expectedJobs": { "type": "integer" },
+        "productsServices": { "type": "string", "maxLength": 400 },
+        "infrastructureNeed": { "type": "string", "maxLength": 60 },
+        "transportRequirements": { "type": "string", "maxLength": 500 },
+        "shippingRequirements": { "type": "string", "maxLength": 500 },
+        "portAccessNeed": { "type": "string", "maxLength": 400 },
+        "priorities": { "type": "object" },
+        "productionWithinTwoYears": { "type": "boolean" },
+        "strategicGoldenLicense": { "type": "boolean" },
+        "importsHeavyEquipment": { "type": "boolean" },
+        "needsSeaAirCorridor": { "type": "boolean" },
+        "costSensitivity": { "type": "string", "enum": ["capex_opex_relief", "speed_clearance", "balanced"] },
+        "taxPriority": { "type": "string", "enum": ["ongoing_zero_qualifying", "capex_deduction", "balanced"] },
+        "freeZoneSubstanceReady": { "type": "boolean" },
+        "unrestrictedRepatriationPriority": { "type": "boolean" },
+        "recommendedZone": { "type": "string", "enum": ["sczone", "jafza", "dual_fit"] },
+        "sczoneScore": { "type": "number" },
+        "jafzaScore": { "type": "number" },
+        "customNotes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
-        "id",
-        "ownerId",
-        "projectName",
-        "activityId",
-        "primaryGoal",
-        "targetMarkets",
-        "capexUsd",
-        "expectedJobs",
-        "productionWithinTwoYears",
-        "strategicGoldenLicense",
-        "importsHeavyEquipment",
-        "needsSeaAirCorridor",
-        "costSensitivity",
-        "taxPriority",
-        "freeZoneSubstanceReady",
-        "unrestrictedRepatriationPriority",
-        "recommendedZone",
-        "sczoneScore",
-        "jafzaScore",
-        "customNotes",
-        "createdAt",
-        "updatedAt"
+        "id", "ownerId", "projectName", "activityId", "primaryGoal", "targetMarkets",
+        "capexUsd", "expectedJobs", "productionWithinTwoYears", "strategicGoldenLicense",
+        "importsHeavyEquipment", "needsSeaAirCorridor", "costSensitivity", "taxPriority",
+        "freeZoneSubstanceReady", "unrestrictedRepatriationPriority", "recommendedZone",
+        "sczoneScore", "jafzaScore", "customNotes", "createdAt", "updatedAt"
       ]
+    },
+    "SavedSimulation": {
+      "title": "SavedSimulation",
+      "description": "Saved what-if investment decision simulation comparing baseline vs. scenario B.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "baselineZone": { "type": "string", "enum": ["sczone", "jafza", "dual_fit"] },
+        "simulatedZone": { "type": "string", "enum": ["sczone", "jafza", "dual_fit"] },
+        "baselineSczoneScore": { "type": "number" },
+        "baselineJafzaScore": { "type": "number" },
+        "simulatedSczoneScore": { "type": "number" },
+        "simulatedJafzaScore": { "type": "number" },
+        "zoneFlipped": { "type": "boolean" },
+        "scenarioSummary": { "type": "object" },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "ownerId", "title", "baselineZone", "simulatedZone",
+        "baselineSczoneScore", "baselineJafzaScore", "simulatedSczoneScore", "simulatedJafzaScore",
+        "zoneFlipped", "scenarioSummary", "notes", "createdAt", "updatedAt"
+      ]
+    },
+    "SavedReport": {
+      "title": "SavedReport",
+      "description": "Saved structured 11-section investment decision report snapshot.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "projectName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "activityId": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "recommendedZone": { "type": "string", "enum": ["sczone", "jafza", "dual_fit"] },
+        "sczoneScore": { "type": "number" },
+        "jafzaScore": { "type": "number" },
+        "lang": { "type": "string", "enum": ["ar", "en"] },
+        "summaryHeadline": { "type": "string", "maxLength": 400 },
+        "reportData": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "ownerId", "title", "projectName", "activityId", "recommendedZone",
+        "sczoneScore", "jafzaScore", "lang", "summaryHeadline", "reportData",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "SavedAIConversation": {
+      "title": "SavedAIConversation",
+      "description": "Saved AI Investment Assistant conversation thread.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "focusMode": { "type": "string", "enum": ["general", "compare", "incentives", "sczone", "jafza"] },
+        "messageCount": { "type": "integer" },
+        "lastUserQuery": { "type": "string", "maxLength": 500 },
+        "messages": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "title", "focusMode", "messageCount", "lastUserQuery", "messages", "createdAt", "updatedAt"]
+    },
+    "UserActivityLog": {
+      "title": "UserActivityLog",
+      "description": "Append-only chronological log of user actions across ZERRONM Invest.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actionType": {
+          "type": "string",
+          "enum": ["profile_saved", "comparison_saved", "simulation_saved", "report_saved", "project_saved", "ai_session", "account_updated"]
+        },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "detail": { "type": "string", "maxLength": 400 },
+        "targetPage": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "actionType", "title", "detail", "targetPage", "createdAt"]
+    },
+    "AdminRoleDoc": {
+      "title": "AdminRoleDoc",
+      "description": "Explicit Firestore admin allowlist entries managed by admins.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 254 },
+        "grantedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "grantedBy", "createdAt"]
+    },
+    "CatalogZoneOverride": {
+      "title": "CatalogZoneOverride",
+      "description": "Admin-managed investment zone overview overrides and verification status.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "enum": ["sczone", "jafza"] },
+        "nameAr": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "nameEn": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "authorityAr": { "type": "string", "maxLength": 200 },
+        "authorityEn": { "type": "string", "maxLength": 200 },
+        "summaryAr": { "type": "string", "maxLength": 1500 },
+        "summaryEn": { "type": "string", "maxLength": 1500 },
+        "areaNoteAr": { "type": "string", "maxLength": 300 },
+        "areaNoteEn": { "type": "string", "maxLength": 300 },
+        "verificationStatus": { "type": "string", "enum": ["Verified", "Needs Review", "Demo Data", "Unavailable"] },
+        "updatedBy": { "type": "string", "maxLength": 254 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "nameAr", "nameEn", "authorityAr", "authorityEn",
+        "summaryAr", "summaryEn", "areaNoteAr", "areaNoteEn",
+        "verificationStatus", "updatedBy", "updatedAt"
+      ]
+    },
+    "CatalogIncentive": {
+      "title": "CatalogIncentive",
+      "description": "Admin-managed incentive rule overriding or extending baseline incentives.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "zoneId": { "type": "string", "enum": ["sczone", "jafza"] },
+        "category": { "type": "string", "enum": ["tax", "customs", "legislative", "financial", "administrative"] },
+        "titleAr": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "summaryAr": { "type": "string", "maxLength": 1200 },
+        "summaryEn": { "type": "string", "maxLength": 1200 },
+        "eligibilityAr": { "type": "string", "maxLength": 1000 },
+        "eligibilityEn": { "type": "string", "maxLength": 1000 },
+        "legalBasisAr": { "type": "string", "maxLength": 300 },
+        "legalBasisEn": { "type": "string", "maxLength": 300 },
+        "statutoryStatus": { "type": "string", "enum": ["verified_active", "needs_verification", "historical", "unknown"] },
+        "verificationBadge": { "type": "string", "enum": ["Verified", "Needs Review", "Demo Data", "Unavailable"] },
+        "applicableActivities": { "type": "array" },
+        "effectiveStart": { "type": "string", "maxLength": 80 },
+        "effectiveEnd": { "type": "string", "maxLength": 80 },
+        "restrictionsAr": { "type": "string", "maxLength": 800 },
+        "restrictionsEn": { "type": "string", "maxLength": 800 },
+        "sourceId": { "type": "string", "maxLength": 128 },
+        "lastVerified": { "type": "string", "maxLength": 40 },
+        "updatedBy": { "type": "string", "maxLength": 254 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "zoneId", "category", "titleAr", "titleEn", "summaryAr", "summaryEn",
+        "eligibilityAr", "eligibilityEn", "legalBasisAr", "legalBasisEn",
+        "statutoryStatus", "verificationBadge", "applicableActivities",
+        "effectiveStart", "effectiveEnd", "restrictionsAr", "restrictionsEn",
+        "sourceId", "lastVerified", "updatedBy", "updatedAt"
+      ]
+    },
+    "CatalogRegulation": {
+      "title": "CatalogRegulation",
+      "description": "Admin-managed regulatory entry or legislative guidance.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "zoneId": { "type": "string", "enum": ["sczone", "jafza", "both"] },
+        "titleAr": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "lawReference": { "type": "string", "maxLength": 200 },
+        "summaryAr": { "type": "string", "maxLength": 1200 },
+        "summaryEn": { "type": "string", "maxLength": 1200 },
+        "status": { "type": "string", "enum": ["verified_active", "needs_verification", "historical", "unknown"] },
+        "verificationBadge": { "type": "string", "enum": ["Verified", "Needs Review", "Demo Data", "Unavailable"] },
+        "sourceId": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 254 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "zoneId", "titleAr", "titleEn", "lawReference", "summaryAr", "summaryEn",
+        "status", "verificationBadge", "sourceId", "updatedBy", "updatedAt"
+      ]
+    },
+    "CatalogSource": {
+      "title": "CatalogSource",
+      "description": "Admin-managed official reference source.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "zoneId": { "type": "string", "enum": ["sczone", "jafza", "both"] },
+        "titleAr": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "authorityAr": { "type": "string", "maxLength": 200 },
+        "authorityEn": { "type": "string", "maxLength": 200 },
+        "url": { "type": "string", "maxLength": 500 },
+        "publishedDate": { "type": "string", "maxLength": 60 },
+        "verificationBadge": { "type": "string", "enum": ["Verified", "Needs Review", "Demo Data", "Unavailable"] },
+        "updatedBy": { "type": "string", "maxLength": 254 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "zoneId", "titleAr", "titleEn", "authorityAr", "authorityEn",
+        "url", "publishedDate", "verificationBadge", "updatedBy", "updatedAt"
+      ]
+    },
+    "ScoringConfig": {
+      "title": "ScoringConfig",
+      "description": "Admin-calibrated decision scoring multipliers and zone offsets.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "sczoneCalibration": { "type": "number" },
+        "jafzaCalibration": { "type": "number" },
+        "incentiveWeightMultiplier": { "type": "number" },
+        "logisticsWeightMultiplier": { "type": "number" },
+        "infrastructureWeightMultiplier": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "updatedBy": { "type": "string", "maxLength": 254 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "sczoneCalibration", "jafzaCalibration",
+        "incentiveWeightMultiplier", "logisticsWeightMultiplier", "infrastructureWeightMultiplier",
+        "notes", "updatedBy", "updatedAt"
+      ]
+    },
+    "UpdateHistoryLog": {
+      "title": "UpdateHistoryLog",
+      "description": "Immutable audit trail of admin catalog and configuration edits.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "entityType": { "type": "string", "enum": ["zone", "incentive", "regulation", "source", "scoring", "user_role"] },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "action": { "type": "string", "enum": ["create", "update", "delete"] },
+        "summary": { "type": "string", "maxLength": 300 },
+        "adminEmail": { "type": "string", "maxLength": 254 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "entityType", "entityId", "action", "summary", "adminEmail", "createdAt"]
     }
   },
   "firestore": {
@@ -390,15 +371,59 @@
     },
     "/users/{userId}/projects/{projectId}": {
       "schema": { "$ref": "#/entities/InvestorProject" },
-      "description": "User-owned financial feasibility projects persisted from the InvestIQ Calculator."
+      "description": "User-owned financial feasibility projects."
     },
     "/users/{userId}/comparisons/{comparisonId}": {
       "schema": { "$ref": "#/entities/SavedComparison" },
-      "description": "User-owned SCZone vs. JAFZA comparison snapshots and analytical notes."
+      "description": "User-owned SCZone vs. JAFZA comparison snapshots."
     },
     "/users/{userId}/assessments/{assessmentId}": {
       "schema": { "$ref": "#/entities/ProjectAssessment" },
-      "description": "User-owned project fit evaluations and zone recommendations."
+      "description": "User-owned investor profiles and zone recommendations."
+    },
+    "/users/{userId}/simulations/{simulationId}": {
+      "schema": { "$ref": "#/entities/SavedSimulation" },
+      "description": "User-owned decision simulator what-if scenarios."
+    },
+    "/users/{userId}/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/SavedReport" },
+      "description": "User-owned 11-section investment decision reports."
+    },
+    "/users/{userId}/aiConversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/SavedAIConversation" },
+      "description": "User-owned AI Investment Assistant conversation threads."
+    },
+    "/users/{userId}/activityHistory/{activityId}": {
+      "schema": { "$ref": "#/entities/UserActivityLog" },
+      "description": "Append-only user activity audit log."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRoleDoc" },
+      "description": "Admin role directory entries."
+    },
+    "/catalogZones/{zoneId}": {
+      "schema": { "$ref": "#/entities/CatalogZoneOverride" },
+      "description": "Publicly readable, admin-managed zone metadata overrides."
+    },
+    "/catalogIncentives/{incentiveId}": {
+      "schema": { "$ref": "#/entities/CatalogIncentive" },
+      "description": "Publicly readable, admin-managed incentive rules."
+    },
+    "/catalogRegulations/{regId}": {
+      "schema": { "$ref": "#/entities/CatalogRegulation" },
+      "description": "Publicly readable, admin-managed regulatory notes."
+    },
+    "/catalogSources/{sourceId}": {
+      "schema": { "$ref": "#/entities/CatalogSource" },
+      "description": "Publicly readable, admin-managed official source registry."
+    },
+    "/scoringConfig/{configId}": {
+      "schema": { "$ref": "#/entities/ScoringConfig" },
+      "description": "Publicly readable, admin-managed decision scoring calibration parameters."
+    },
+    "/updateHistory/{logId}": {
+      "schema": { "$ref": "#/entities/UpdateHistoryLog" },
+      "description": "Admin-only immutable update history audit log."
     }
   }
 }
