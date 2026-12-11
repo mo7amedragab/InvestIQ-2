@@ -125,10 +125,12 @@ export const UI_TEXT = {
     logistics: { ar: 'الخدمات اللوجستية وسرعة الإفراج', en: 'Logistics Services' },
     market_access: { ar: 'النفاذ للأسواق واتفاقيات التجارة', en: 'Market Accessibility' },
   } as Record<InvestorPriorityKey, { ar: string; en: string }>,
+  // Band names only: no figure here, so a band can never be read as a claim
+  // about the investor's own capital. The thresholds live in deriveProjectScale.
   projectScales: {
-    small_medium: { ar: 'مشروع صغير إلى متوسط (< 5 ملايين دولار)', en: 'Small / Medium (< $5M)' },
-    large: { ar: 'مشروع صناعي/تجاري كبير (5–25 مليون دولار)', en: 'Large Project ($5M–$25M)' },
-    mega_strategic: { ar: 'مشروع استراتيجي / قومي ضخم (> 25 مليون دولار)', en: 'Mega Strategic (> $25M)' },
+    small_medium: { ar: 'مشروع صغير إلى متوسط', en: 'Small to medium project' },
+    large: { ar: 'مشروع كبير', en: 'Large project' },
+    mega_strategic: { ar: 'مشروع ضخم استراتيجي', en: 'Mega strategic project' },
   } as Record<ProjectScaleId, { ar: string; en: string }>,
   infrastructureNeeds: {
     industrial_land_port: {

@@ -1753,3 +1753,188 @@ export async function listAllUsersAdmin(): Promise<InvestorProfileDoc[]> {
     handleFirestoreError(error, OperationType.LIST, 'users');
   }
 }
+
+/* ==========================================================================
+   Published capital requirements + change-review proposals
+   ========================================================================== */
+
+export interface CatalogRequirementRecord {
+  id: string;
+  statementAr: string;
+  statementEn: string;
+  amountLocal?: number;
+  sourceUrl: string;
+  sourceNameAr: string;
+  sourceNameEn: string;
+  checkedOn: string;
+}
+
+export async function fetchCatalogRequirements(): Promise<CatalogRequirementRecord[]> {
+  try {
+    const snap = await getDocs(collection(db, 'catalogRequirements'));
+    return snap.docs.map((d) => {
+      const data = d.data();
+      return {
+        id: String(data.id ?? d.id),
+        statementAr: String(data.statementAr ?? ''),
+        statementEn: String(data.statementEn ?? ''),
+        amountLocal:
+          typeof data.amountLocal === 'number' && Number.isFinite(data.amountLocal)
+            ? data.amountLocal
+            : undefined,
+        sourceUrl: String(data.sourceUrl ?? ''),
+        sourceNameAr: String(data.sourceNameAr ?? ''),
+        sourceNameEn: String(data.sourceNameEn ?? ''),
+        checkedOn: String(data.checkedOn ?? ''),
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
+export async function saveCatalogRequirementAdmin(
+  record: CatalogRequirementRecord,
+  adminEmail: string,
+  note: string
+): Promise<void> {
+  const safeId = sanitizeId(record.id);
+  const docPath = `catalogRequirements/${safeId}`;
+  try {
+    await setDoc(doc(db, docPath), {
+      ...record,
+      id: safeId,
+      updatedAt: serverTimestamp(),
+    });
+    await appendUpdateHistoryAdmin({
+      entityType: 'regulation',
+      entityId: safeId,
+      action: 'update',
+      summary: `${note} (${record.sourceUrl})`,
+      adminEmail,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, docPath);
+  }
+}
+
+export interface ProposedChangeRecord {
+  id: string;
+  sourceId: string;
+  sourceName: { ar: string; en: string };
+  sourceUrl: string;
+  targetCollection: string;
+  targetId: string;
+  field: string;
+  fieldLabel: { ar: string; en: string };
+  currentValue: string;
+  proposedValue: string | null;
+  quote: string | null;
+  errorCode?: string;
+  checkedAt: string;
+  status: 'pending' | 'approved' | 'rejected';
+  quoteHash: string;
+  resolvedAt?: string;
+  resolvedBy?: string;
+}
+
+export async function fetchProposedChangesAdmin(): Promise<ProposedChangeRecord[]> {
+  try {
+    const q = query(collection(db, 'proposedChanges'), orderBy('checkedAt', 'desc'), limit(60));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data();
+      return {
+        id: String(data.id ?? d.id),
+        sourceId: String(data.sourceId ?? ''),
+        sourceName: {
+          ar: String(data.sourceNameAr ?? ''),
+          en: String(data.sourceNameEn ?? ''),
+        },
+        sourceUrl: String(data.sourceUrl ?? ''),
+        targetCollection: String(data.targetCollection ?? ''),
+        targetId: String(data.targetId ?? ''),
+        field: String(data.field ?? ''),
+        fieldLabel: {
+          ar: String(data.fieldLabelAr ?? ''),
+          en: String(data.fieldLabelEn ?? ''),
+        },
+        currentValue: String(data.currentValue ?? ''),
+        proposedValue: typeof data.proposedValue === 'string' ? data.proposedValue : null,
+        quote: typeof data.quote === 'string' ? data.quote : null,
+        errorCode: typeof data.errorCode === 'string' ? data.errorCode : undefined,
+        checkedAt: String(data.checkedAt ?? ''),
+        status:
+          data.status === 'approved'
+            ? 'approved'
+            : data.status === 'rejected'
+              ? 'rejected'
+              : 'pending',
+        quoteHash: String(data.quoteHash ?? ''),
+        resolvedAt: typeof data.resolvedAt === 'string' ? data.resolvedAt : undefined,
+        resolvedBy: typeof data.resolvedBy === 'string' ? data.resolvedBy : undefined,
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
+export async function saveProposedChangeAdmin(
+  proposal: ProposedChangeRecord
+): Promise<void> {
+  const safeId = sanitizeId(proposal.id);
+  const docPath = `proposedChanges/${safeId}`;
+  try {
+    await setDoc(doc(db, docPath), {
+      id: safeId,
+      sourceId: proposal.sourceId,
+      sourceNameAr: proposal.sourceName.ar,
+      sourceNameEn: proposal.sourceName.en,
+      sourceUrl: proposal.sourceUrl,
+      targetCollection: proposal.targetCollection,
+      targetId: proposal.targetId,
+      field: proposal.field,
+      fieldLabelAr: proposal.fieldLabel.ar,
+      fieldLabelEn: proposal.fieldLabel.en,
+      currentValue: proposal.currentValue,
+      proposedValue: proposal.proposedValue,
+      quote: proposal.quote,
+      errorCode: proposal.errorCode ?? null,
+      checkedAt: proposal.checkedAt,
+      status: proposal.status,
+      quoteHash: proposal.quoteHash,
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, docPath);
+  }
+}
+
+export async function resolveProposedChangeAdmin(
+  id: string,
+  status: 'approved' | 'rejected',
+  adminEmail: string
+): Promise<void> {
+  const safeId = sanitizeId(id);
+  const docPath = `proposedChanges/${safeId}`;
+  try {
+    await updateDoc(doc(db, docPath), {
+      status,
+      resolvedAt: new Date().toISOString(),
+      resolvedBy: adminEmail,
+    });
+    await appendUpdateHistoryAdmin({
+      entityType: 'regulation',
+      entityId: safeId,
+      action: status === 'approved' ? 'update' : 'delete',
+      summary:
+        status === 'approved'
+          ? `Approved proposed change ${safeId}`
+          : `Rejected proposed change ${safeId} (kept so it is not proposed again unchanged)`,
+      adminEmail,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, docPath);
+  }
+}

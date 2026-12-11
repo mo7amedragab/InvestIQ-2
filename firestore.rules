@@ -735,6 +735,18 @@ service cloud.firestore {
       allow delete: if isValidId(incentiveId) && isAdmin();
     }
 
+    match /catalogRequirements/{requirementId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(requirementId) && isAdmin() && incoming().updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    match /proposedChanges/{proposalId} {
+      allow get, list: if isAdmin();
+      allow create, update: if isValidId(proposalId) && isAdmin();
+      allow delete: if isAdmin();
+    }
+
     match /catalogRegulations/{regId} {
       allow get, list: if true;
       allow create, update: if isValidId(regId) && isAdmin() && isValidCatalogRegulation(incoming(), regId) && incoming().updatedAt == request.time;

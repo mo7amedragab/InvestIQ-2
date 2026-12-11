@@ -1,5 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useExplainSnapshot } from '../context/ExplainContext';
+import { useInvestorProfile } from '../context/InvestorProfileContext';
+import { EGYPT_JOINT_STOCK_REQUIREMENT, evaluateCapitalGate } from '../data/capitalRequirements';
+import { FX_FROM_USD, formatMoney } from '../utils/money';
 import {
   AlertTriangle,
   BookOpen,
@@ -35,6 +38,8 @@ import {
   type SavedProjectRecord,
 } from '../firebase';
 import { CalculatorSeedConfig, Language, PageId, ZoneId } from '../types';
+import { ELIGIBLE_ACTIVITIES_DATA } from '../data/researchData';
+import { t } from '../i18n/translations';
 import {
   AnimatedIconBadge,
   AnimatedNumber,
@@ -305,14 +310,15 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
   const [nameDirty, setNameDirty] = useState(false);
   const [sectorDirty, setSectorDirty] = useState(false);
 
-  const [projectName, setProjectName] = useState(
-    lang === 'ar' ? 'مشروع صناعي لوجستي افتراضي' : 'Virtual Industrial Logistics Project'
-  );
+  const { profile: activeProfile } = useInvestorProfile();
+  const activeActivityLabel = (() => {
+    const found = ELIGIBLE_ACTIVITIES_DATA.find((a) => a.id === activeProfile.activityId);
+    return found ? t(found.label, lang) : lang === 'ar' ? 'غير محدد' : 'Not set';
+  })();
+  const [projectName, setProjectName] = useState(activeProfile.projectName.trim());
   const [zoneId, setZoneId] = useState<ZoneId>('sczone');
-  const [sector, setSector] = useState(
-    lang === 'ar' ? 'الطاقة الخضراء واللوجستيات' : 'Green Energy & Logistics'
-  );
-  const [currency, setCurrency] = useState<CurrencyCode>('USD');
+  const [sector, setSector] = useState(activeActivityLabel);
+  const [currency, setCurrency] = useState<CurrencyCode>(activeProfile.currency ?? 'EGP');
   const [initialInvestment, setInitialInvestment] = useState<string>('');
   const [annualRevenue, setAnnualRevenue] = useState<string>('');
   const [annualOpex, setAnnualOpex] = useState<string>('');
@@ -338,14 +344,20 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
 
   useEffect(() => {
     if (!nameDirty && !loadedProject && !seedConfig) {
-      setProjectName(
-        lang === 'ar' ? 'مشروع صناعي لوجستي افتراضي' : 'Virtual Industrial Logistics Project'
-      );
+      setProjectName(activeProfile.projectName.trim());
     }
     if (!sectorDirty && !loadedProject && !seedConfig) {
-      setSector(lang === 'ar' ? 'الطاقة الخضراء واللوجستيات' : 'Green Energy & Logistics');
+      setSector(activeActivityLabel);
     }
-  }, [lang, nameDirty, sectorDirty, loadedProject, seedConfig]);
+  }, [
+    lang,
+    nameDirty,
+    sectorDirty,
+    loadedProject,
+    seedConfig,
+    activeProfile.projectName,
+    activeActivityLabel,
+  ]);
 
   useEffect(() => {
     if (!loadedProject) return;
@@ -1011,6 +1023,44 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 ? 'الحاسبة مش بتفترض مبيعاتك ولا مصاريفك. الأرقام اللي هتكتبها هنا هي اللي بتتحسب، والنتيجة بتتغيّر معاها.'
                 : 'The calculator does not assume your sales or costs. Only the numbers you type here are used, and the result moves with them.'}
             </p>
+
+            {(() => {
+              const entered = Number(initialInvestment);
+              if (!Number.isFinite(entered) || entered <= 0) return null;
+              const enteredEgp = entered * FX_FROM_USD[currency];
+              if (enteredEgp >= (EGYPT_JOINT_STOCK_REQUIREMENT.amountLocal ?? 0)) return null;
+              return (
+                <div className="bg-amber-50 border border-amber-300 rounded-lg p-2.5 space-y-1 text-[11px] text-amber-950">
+                  <p className="font-bold">
+                    {lang === 'ar'
+                      ? `المبلغ ده أقل من الحد المنشور لتأسيس شركة مساهمة (${formatMoney(
+                          (EGYPT_JOINT_STOCK_REQUIREMENT.amountLocal ?? 0) / FX_FROM_USD.EGP,
+                          currency,
+                          lang
+                        )})`
+                      : `This amount is below the published joint-stock company minimum (${formatMoney(
+                          (EGYPT_JOINT_STOCK_REQUIREMENT.amountLocal ?? 0) / FX_FROM_USD.EGP,
+                          currency,
+                          lang
+                        )})`}
+                  </p>
+                  <p className="leading-relaxed">
+                    {lang === 'ar'
+                      ? 'الحساب اللي تحت نموذج رياضي على أرقامك، مش دليل إن المشروع قابل للتأسيس أو الترخيص. المنطقتان مش بينشروا حد أدنى للنشاط، لكن الترخيص بيحتاج إثبات تمويل وخطة عمل.'
+                      : 'The calculation below is a mathematical model on your numbers, not proof the project can be incorporated or licensed. Neither zone publishes an activity minimum, but a licence needs evidence of funding and a business plan.'}
+                  </p>
+                  <a
+                    href={EGYPT_JOINT_STOCK_REQUIREMENT.sourceUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline"
+                  >
+                    {lang === 'ar' ? 'المصدر: ' : 'Source: '}
+                    {EGYPT_JOINT_STOCK_REQUIREMENT.sourceName[lang]}
+                  </a>
+                </div>
+              );
+            })()}
 
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">

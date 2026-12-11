@@ -428,7 +428,8 @@ export const DecisionReportView: React.FC<DecisionReportViewProps> = ({
   };
 
   const derivedScale = deriveProjectScale(input.capexUsd);
-  const effectiveScale = input.projectScale ?? derivedScale;
+  // The size band always comes from the capital the investor entered.
+  const effectiveScale = derivedScale;
   const scaleLabel = UI_TEXT.projectScales[effectiveScale];
   const capitalGate = evaluateCapitalGate(input, lang);
   const infraLabel = UI_TEXT.infrastructureNeeds[input.infrastructureNeed ?? 'industrial_land_port'];
@@ -546,6 +547,79 @@ export const DecisionReportView: React.FC<DecisionReportViewProps> = ({
         </div>
       )}
 
+      {/* One-page summary */}
+      <section className="bg-white border-2 border-[#0B192C]/15 rounded-2xl p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <h3 className="text-base font-bold text-[#0B192C]">
+            {lang === 'ar' ? 'الخلاصة في صفحة واحدة' : 'One-page summary'}
+          </h3>
+          <span className="text-[11px] text-slate-500">
+            {lang === 'ar' ? 'التفاصيل الكاملة في الأقسام تحت' : 'Full detail in the sections below'}
+          </span>
+        </div>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
+            <p className="text-slate-500">{lang === 'ar' ? 'التوصية' : 'Recommendation'}</p>
+            <p className="font-bold text-[#0B192C]">
+              {result.recommendedZone === 'dual_fit'
+                ? lang === 'ar'
+                  ? 'المنطقتان متقاربتان'
+                  : 'Both zones close'
+                : result.recommendedZone === 'sczone'
+                  ? lang === 'ar'
+                    ? 'SCZone — قناة السويس'
+                    : 'SCZone'
+                  : 'JAFZA'}
+            </p>
+          </div>
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
+            <p className="text-slate-500">{lang === 'ar' ? 'الدرجات' : 'Scores'}</p>
+            <p className="font-bold font-mono-num text-[#0B192C]">
+              SCZone {result.sczoneTotalScore} · JAFZA {result.jafzaTotalScore}
+            </p>
+          </div>
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
+            <p className="text-slate-500">{lang === 'ar' ? 'رأس المال' : 'Capital'}</p>
+            <p className="font-bold font-mono-num text-[#0B192C]">
+              {formatMoney(input.capexUsd, input.currency, lang)}
+            </p>
+          </div>
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
+            <p className="text-slate-500">{lang === 'ar' ? 'العمالة' : 'Jobs'}</p>
+            <p className="font-bold font-mono-num text-[#0B192C]">
+              {input.expectedJobs > 0
+                ? input.expectedJobs
+                : lang === 'ar'
+                  ? 'غير محددة'
+                  : 'Not specified'}
+            </p>
+          </div>
+        </div>
+        <div className="grid md:grid-cols-2 gap-3 text-xs">
+          <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 space-y-1">
+            <p className="font-bold text-emerald-900">
+              {lang === 'ar' ? 'أقوى سبب للترجيح' : 'Strongest reason'}
+            </p>
+            <p className="text-emerald-900 leading-relaxed">
+              {result.primaryReasons[0] ? t(result.primaryReasons[0].title, lang) : '—'}
+            </p>
+          </div>
+          <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-1">
+            <p className="font-bold text-amber-900">
+              {lang === 'ar' ? 'أهم تحفّظ قبل القرار' : 'Main caveat'}
+            </p>
+            <p className="text-amber-900 leading-relaxed">
+              {result.caveatsAndRisks[0] ? t(result.caveatsAndRisks[0].title, lang) : '—'}
+            </p>
+          </div>
+        </div>
+        <p className="text-[11px] text-slate-500 leading-relaxed">
+          {lang === 'ar'
+            ? 'الخطوة العملية بعد التقرير: تحقق من الشروط القانونية في المنطقة المختارة، ثم احفظ التقرير أو شاركه مع مستشارك قبل أي التزام.'
+            : 'Practical next step: verify the legal conditions in the chosen zone, then save or share this report with your adviser before committing.'}
+        </p>
+      </section>
+
       {/* Section 1: Investor Information */}
       <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
@@ -650,7 +724,11 @@ export const DecisionReportView: React.FC<DecisionReportViewProps> = ({
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1">
             <p className="text-slate-500">{lang === 'ar' ? 'الأسواق المستهدفة' : 'Target Markets'}</p>
             <p className="font-medium text-slate-800 leading-relaxed">
-              {result.matchedMarkets.map((m) => t(m.label, lang)).join(' · ')}
+              {result.matchedMarkets.length > 0
+                ? result.matchedMarkets.map((m) => t(m.label, lang)).join(' · ')
+                : lang === 'ar'
+                  ? 'غير محددة'
+                  : 'Not specified'}
             </p>
           </div>
         </div>
@@ -658,60 +736,98 @@ export const DecisionReportView: React.FC<DecisionReportViewProps> = ({
         <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 space-y-2 text-xs">
           <p className="font-bold text-amber-950">
             {lang === 'ar'
-              ? 'الافتراضات اللي التقييم اتبنى عليها (كلها من إجاباتك، والباقي مذكور هنا صريح)'
-              : 'Assumptions this assessment used (all listed openly)'}
+              ? 'الافتراضات اللي التقييم استخدمها — وكل واحد مكتوب جنبه: من إجاباتك ولا افتراضي من المنصة'
+              : 'Assumptions this assessment used — each one labelled as your answer or a platform default'}
           </p>
           <div className="grid sm:grid-cols-2 gap-x-4 gap-y-1 text-amber-900">
             {[
               {
+                key: 'productionWithinTwoYears',
                 ar: 'الإنتاج خلال سنتين',
                 en: 'Production within 2 years',
                 value: input.productionWithinTwoYears,
               },
               {
+                key: 'strategicGoldenLicense',
                 ar: 'الرخصة الذهبية الاستراتيجية',
                 en: 'Strategic golden licence',
                 value: input.strategicGoldenLicense,
               },
               {
+                key: 'importsHeavyEquipment',
                 ar: 'استيراد معدات ثقيلة',
                 en: 'Heavy equipment imports',
                 value: input.importsHeavyEquipment,
               },
               {
+                key: 'freeZoneSubstanceReady',
                 ar: 'استيفاء الجوهر الاقتصادي في المنطقة الحرة',
                 en: 'Free-zone economic substance met',
                 value: input.freeZoneSubstanceReady,
               },
               {
+                key: 'needsSeaAirCorridor',
                 ar: 'الربط البحري-الجوي مطلوب',
                 en: 'Sea-air corridor required',
                 value: input.needsSeaAirCorridor,
               },
               {
+                key: 'unrestrictedRepatriationPriority',
                 ar: 'أولوية تحويل الأرباح بدون قيود',
                 en: 'Unrestricted repatriation is a priority',
                 value: input.unrestrictedRepatriationPriority,
               },
-            ].map((assumption) => (
-              <p key={assumption.en} className="flex items-center justify-between gap-2">
-                <span>{assumption[lang]}</span>
-                <span className="font-bold">
-                  {assumption.value
-                    ? lang === 'ar'
-                      ? 'نعم'
-                      : 'Yes'
+              {
+                key: 'targetMarkets',
+                ar: 'الأسواق المستهدفة',
+                en: 'Target markets',
+                value: true,
+                text:
+                  result.matchedMarkets.length > 0
+                    ? result.matchedMarkets.map((m) => t(m.label, lang)).join(' · ')
                     : lang === 'ar'
-                      ? 'لا'
-                      : 'No'}
-                </span>
-              </p>
-            ))}
+                      ? 'غير محددة'
+                      : 'Not specified',
+              },
+            ].map((assumption) => {
+              const answered = (input.answeredFields ?? []).includes(assumption.key);
+              return (
+                <p key={assumption.en} className="flex items-start justify-between gap-2">
+                  <span>
+                    {assumption[lang]}
+                    <span
+                      className={`ms-1.5 text-[10px] px-1.5 py-0.5 rounded ${
+                        answered ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
+                      }`}
+                    >
+                      {answered
+                        ? lang === 'ar'
+                          ? 'من إجاباتك'
+                          : 'your answer'
+                        : lang === 'ar'
+                          ? 'افتراضي من المنصة'
+                          : 'platform default'}
+                    </span>
+                  </span>
+                  <span className="font-bold whitespace-nowrap">
+                    {assumption.text
+                      ? assumption.text
+                      : assumption.value
+                        ? lang === 'ar'
+                          ? 'نعم'
+                          : 'Yes'
+                        : lang === 'ar'
+                          ? 'لا'
+                          : 'No'}
+                  </span>
+                </p>
+              );
+            })}
           </div>
           <p className="text-[11px] text-amber-800 leading-relaxed">
             {lang === 'ar'
-              ? 'لو أي افتراض منهم مش صح، غيّره في الملف الاستثماري والنتيجة هتتحسب من جديد. مفيش رقم في التقرير مش جاي من إجاباتك أو من حساب على إجاباتك.'
-              : 'If any of these is wrong, change it in the investor profile and the score recalculates. No figure in this report comes from anywhere except your answers or a calculation on them.'}
+              ? 'الافتراضات اللي مكتوب عليها «افتراضي من المنصة» هي إعدادات جاهزة استخدمها المحرك لأنك ماجاوبتش عليها — مش إجاباتك. غيّرها من الملف الاستثماري والنتيجة هتتحسب من جديد، ومفيش رقم في التقرير جاي من غير إجاباتك أو حساب عليها.'
+              : 'Anything labelled "platform default" is a preset the engine used because you were not asked; it is not your answer. Change it in the investor profile and the score recalculates. No figure in this report comes from anywhere except your answers or a calculation on them.'}
           </p>
         </div>
       </section>

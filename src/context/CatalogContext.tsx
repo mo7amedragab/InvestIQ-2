@@ -1,11 +1,14 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { INCENTIVES_DATA, RESEARCH_SOURCES, ZONES_DATA } from '../data/researchData';
+import { setActiveJointStockMinimumEgp } from '../data/capitalRequirements';
 import {
+  fetchCatalogRequirements,
   fetchCatalogIncentives,
   fetchCatalogRegulations,
   fetchCatalogSources,
   fetchCatalogZones,
   fetchScoringConfig,
+  type CatalogRequirementRecord,
   type CatalogZoneOverrideRecord,
 } from '../firebase';
 import type {
@@ -50,23 +53,26 @@ export const CatalogProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [regulations, setRegulations] = useState<CatalogRegulationItem[]>([]);
   const [catalogSources, setCatalogSources] = useState<SourceRef[]>([]);
   const [scoringConfig, setScoringConfig] = useState<ScoringConfigValues>(DEFAULT_SCORING_CONFIG);
+  const [catalogRequirements, setCatalogRequirements] = useState<CatalogRequirementRecord[]>([]);
   const [catalogLoading, setCatalogLoading] = useState(true);
 
   const reloadCatalog = useCallback(async () => {
     setCatalogLoading(true);
     try {
-      const [z, inc, reg, src, sc] = await Promise.all([
+      const [z, inc, reg, src, sc, reqs] = await Promise.all([
         fetchCatalogZones(),
         fetchCatalogIncentives(),
         fetchCatalogRegulations(),
         fetchCatalogSources(),
         fetchScoringConfig(),
+        fetchCatalogRequirements(),
       ]);
       setZoneOverrides(z);
       setCatalogIncentives(inc);
       setRegulations(reg);
       setCatalogSources(src);
       setScoringConfig(sc ?? DEFAULT_SCORING_CONFIG);
+      setCatalogRequirements(reqs);
     } finally {
       setCatalogLoading(false);
     }
@@ -126,6 +132,14 @@ export const CatalogProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
     return Array.from(map.values());
   }, [catalogIncentives]);
+
+  // The approved capital requirement (Firestore) becomes the single threshold
+  // every gate in the app reads; without an approved record the bundled,
+  // sourced value stays in force.
+  useEffect(() => {
+    const jointStock = catalogRequirements.find((r) => r.id === 'egypt_joint_stock_minimum');
+    setActiveJointStockMinimumEgp(jointStock?.amountLocal ?? null);
+  }, [catalogRequirements]);
 
   const sources = useMemo(() => {
     const map: Record<string, SourceRef> = { ...RESEARCH_SOURCES };

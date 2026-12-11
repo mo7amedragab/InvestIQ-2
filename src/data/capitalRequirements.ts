@@ -86,6 +86,21 @@ export const PUBLISHED_CAPITAL_REQUIREMENTS: PublishedRequirement[] = [
   EGYPT_LLC_REQUIREMENT,
 ];
 
+/**
+ * The catalog loads the approved value from Firestore (if any) and registers it
+ * here, so every gate in the app reads the same approved threshold.
+ */
+let activeJointStockMinimumEgp: number | null = null;
+
+export function setActiveJointStockMinimumEgp(value: number | null): void {
+  activeJointStockMinimumEgp =
+    typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+export function getActiveJointStockMinimumEgp(): number {
+  return activeJointStockMinimumEgp ?? EGYPT_JOINT_STOCK_REQUIREMENT.amountLocal ?? 0;
+}
+
 export interface CapitalGateResult {
   ok: boolean;
   /** The only published numeric floor: the Egyptian joint-stock company minimum. */
@@ -104,7 +119,7 @@ export function evaluateCapitalGate(
   input: Pick<InvestorProjectInput, 'capexUsd' | 'currency'>,
   lang: 'ar' | 'en' = 'ar'
 ): CapitalGateResult {
-  const thresholdEgp = EGYPT_JOINT_STOCK_REQUIREMENT.amountLocal ?? 0;
+  const thresholdEgp = getActiveJointStockMinimumEgp();
   const enteredEgp = Math.max(0, input.capexUsd || 0) * FX_FROM_USD.EGP;
   return {
     ok: enteredEgp >= thresholdEgp,

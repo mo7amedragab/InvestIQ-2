@@ -939,6 +939,117 @@ export function createApiApp() {
   // Explains the screen the investor is looking at. Explanation only: the model is
   // forbidden from computing or changing any figure, and the client never writes the
   // answer back into app state.
+  /**
+   * Reads a published source and returns the exact sentence that answers one
+   * question. It never returns a value or an interpretation: only a quote, or
+   * "unverifiable". Comparison and writes happen in the client, deterministically.
+   */
+  app.post('/api/catalog/check-sources', async (req: Request, res: Response) => {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return res.status(503).json({
+        error: 'GEMINI_API_KEY_MISSING',
+        message:
+          'Source checking needs a server model key. Add GEMINI_API_KEY in the Vercel project settings.',
+      });
+    }
+
+    const rawSources = Array.isArray(req.body?.sources) ? req.body.sources : [];
+    const sources: { id: string; url: string; question: string }[] = rawSources
+      .filter(
+        (item: unknown): item is { id: string; url: string; question: string } =>
+          typeof item === 'object' &&
+          item !== null &&
+          typeof (item as { id?: unknown }).id === 'string' &&
+          typeof (item as { url?: unknown }).url === 'string' &&
+          typeof (item as { question?: unknown }).question === 'string'
+      )
+      .slice(0, 8);
+
+    const stripHtml = (html: string): string =>
+      html
+        .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+        .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/&nbsp;/g, ' ')
+        .replace(/&amp;/g, '&')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    const results = await Promise.all(
+      sources.map(async (source) => {
+        try {
+          const pageResponse = await fetch(source.url, {
+            redirect: 'follow',
+            headers: {
+              'user-agent': 'ZERRONM-Invest-Source-Check/1.0 (+catalog review)',
+              accept: 'text/html,application/xhtml+xml,application/pdf;q=0.9,*/*;q=0.8',
+            },
+            signal: AbortSignal.timeout(20000),
+          });
+          if (!pageResponse.ok) {
+            return { id: source.id, quote: null, error: `HTTP ${pageResponse.status}` };
+          }
+          const contentType = pageResponse.headers.get('content-type') ?? '';
+          const bodyText = await pageResponse.text();
+          const text = stripHtml(bodyText).slice(0, 60000);
+          if (text.length < 200) {
+            return { id: source.id, quote: null, error: 'SOURCE_UNREADABLE' };
+          }
+
+          const { result } = await generateAcrossModels((model) =>
+            withHardTimeout(
+              generateWithTransientRetry(() =>
+                generateContentRest(apiKey, {
+                  model,
+                  contents: [
+                    `Question: ${source.question}`,
+                    `Source text (verbatim, truncated):\n${text}`,
+                  ].join('\n\n'),
+                  config: {
+                    systemInstruction:
+                      'You extract one verbatim quote from the provided source text. You never paraphrase, never infer, never supply a number that is not literally in the text. If the text does not state an answer to the question, return found=false with an empty quote.',
+                    responseMimeType: 'application/json',
+                    maxOutputTokens: 500,
+                    ...(model.startsWith('gemini-4')
+                      ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+                      : { thinkingConfig: { thinkingBudget: 0 } }),
+                    responseSchema: {
+                      type: Type.OBJECT,
+                      properties: {
+                        found: { type: Type.BOOLEAN },
+                        quote: { type: Type.STRING },
+                      },
+                      required: ['found', 'quote'],
+                    },
+                  },
+                })
+              ),
+              25000,
+              'check-sources'
+            )
+          );
+
+          const parsed = JSON.parse(result.text) as { found?: boolean; quote?: string };
+          const quote = typeof parsed.quote === 'string' ? parsed.quote.trim().slice(0, 1200) : '';
+          if (!parsed.found || quote.length === 0) {
+            return { id: source.id, quote: null, error: 'NOT_FOUND_IN_SOURCE' };
+          }
+          return { id: source.id, quote };
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          return { id: source.id, quote: null, error: message.slice(0, 200) };
+        }
+      })
+    );
+
+    return res.json({ checkedAt: new Date().toISOString(), results });
+  });
+
   app.post('/api/ai/explain', async (req: Request, res: Response) => {
     const lang = req.body?.lang === 'en' ? 'en' : 'ar';
     try {
