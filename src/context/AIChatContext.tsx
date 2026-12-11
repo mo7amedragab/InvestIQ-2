@@ -202,6 +202,7 @@ export const AIChatProvider: React.FC<{
         .filter((k) => priorityWeights[k] >= 4)
         .map((k) => `${UI_TEXT.priorities[k]?.en ?? k} (${priorityWeights[k]}/5)`)
         .join(', ');
+      const userName = (profile.displayName || '').trim().split(' ')[0] || '';
       const investorProfileSummary = [
         profile.projectName.trim() ? `Project="${profile.projectName.trim()}"` : '',
         `Activity="${activityObj?.label.en ?? profile.activityId}"`,
@@ -267,6 +268,7 @@ export const AIChatProvider: React.FC<{
             currentPage: activePage,
             focusArea: selectedFocus?.lensInstruction || '',
             investorProfileSummary,
+            userName,
             history: historySnapshot,
           }),
         });

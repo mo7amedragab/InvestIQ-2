@@ -1,6 +1,5 @@
-خطوات تركيب الفيكس:
+التعديل ده بيخلي المساعد يعرف اسمك ويسلم عليك بيه.
 
-1. فك ضغط الملف ده جوه فولدر المشروع InvestIQ-2 نفسه (Replace للملفات الموجودة).
-2. امسح الملف api/[...route].ts القديم من المشروع.
-3. من VS Code: Source Control ← اكتب رسالة زي fix vercel api ← Commit ← Push.
-4. فيرسل هيعمل deploy لوحده، استنى دقيقتين.
+1. فك الضغط جوه فولدر InvestIQ-2 واستبدل الملفين.
+2. من VS Code: Source Control ← اكتب ai knows my name ← Commit ← Sync Changes.
+3. استنى deploy دقيقتين.
