@@ -1,7 +1,8 @@
-import React, { createContext, useCallback, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useState, useEffect } from 'react';
 import { ELIGIBLE_ACTIVITIES_DATA } from '../data/researchData';
 import { DEFAULT_PRIORITIES } from '../engine/decisionEngine';
 import { UI_TEXT } from '../i18n/translations';
+import { answerFromKnowledgeBase, navLabelFor } from '../engine/knowledgeAssistant';
 import { FactSplitPayload, InvestorPriorityKey, Language, PageId } from '../types';
 import { useInvestorProfile } from './InvestorProfileContext';
 
@@ -34,6 +35,10 @@ export interface AIChatMessage {
   sources?: string[];
   factSplit?: FactSplitPayload;
   isError?: boolean;
+  /** 'local' means the answer came from the in-app verified knowledge base, not the hosted model. */
+  answerMode?: 'gemini' | 'local';
+  /** Short, visible reason the local engine answered instead of the hosted model. */
+  fallbackNote?: string;
 }
 
 export const AI_FOCUS_MODES: {
@@ -107,6 +112,27 @@ export const AIChatProvider: React.FC<{
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [lastFailedQuery, setLastFailedQuery] = useState<string | null>(null);
+
+  // 'local' means no hosted model is configured, so questions are answered from
+  // the verified in-app knowledge base without a failing network call.
+  const [engineMode, setEngineMode] = useState<'unknown' | 'gemini' | 'local'>('unknown');
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/ai/status');
+        if (!res.ok) throw new Error('status unavailable');
+        const data = (await res.json()) as { geminiConfigured?: boolean };
+        if (!cancelled) setEngineMode(data.geminiConfigured ? 'gemini' : 'local');
+      } catch {
+        if (!cancelled) setEngineMode('local');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const toggleDrawer = useCallback(() => {
@@ -194,10 +220,45 @@ export const AIChatProvider: React.FC<{
 
       setMessages((prev) => [...prev, userMsg]);
       setInput('');
+
+      if (engineMode === 'local') {
+        const local = answerFromKnowledgeBase(trimmed, lang);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `kb-${Date.now()}`,
+            role: 'assistant',
+            headline: local.headline,
+            summary: local.summary,
+            text: local.text,
+            dataGapDisclosure: local.dataGapDisclosure,
+            recommendedAction: local.recommendedPage
+              ? { pageId: local.recommendedPage, label: navLabelFor(local.recommendedPage, lang) }
+              : undefined,
+            keyHighlights: local.keyHighlights,
+            followUps: local.followUps,
+            sources: local.sources,
+            answerMode: 'local',
+            fallbackNote:
+              lang === 'ar'
+                ? 'الإجابة من قاعدة المعرفة داخل التطبيق (مفيش مفتاح موديل مفعّل).'
+                : 'Answered from the in-app knowledge base (no model key configured).',
+            replyStyle: local.replyStyle,
+          },
+        ]);
+        setLastFailedQuery(null);
+        return;
+      }
+
       setIsLoading(true);
 
       try {
+        // Never leave the investor watching a spinner: if the hosted model has not
+        // answered in 15s, abandon it and answer from the verified knowledge base.
+        const controller = new AbortController();
+        const clientTimer = setTimeout(() => controller.abort(), 28000);
         const response = await fetch('/api/ai/chat', {
+          signal: controller.signal,
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -210,6 +271,7 @@ export const AIChatProvider: React.FC<{
           }),
         });
 
+        clearTimeout(clientTimer);
         const data = (await response.json()) as {
           replyStyle?: ReplyStyle;
           headline?: string;
@@ -226,19 +288,37 @@ export const AIChatProvider: React.FC<{
         };
 
         if (!response.ok) {
-          const errText =
-            data.message ||
-            (lang === 'ar'
-              ? 'تعذر الاتصال بخدمة الذكاء الاصطناعي حاليًا.'
-              : 'Unable to reach Gemini AI service right now.');
-          setLastFailedQuery(trimmed);
+          // Hosted model unavailable: log exactly why, then answer locally.
+          console.warn(
+            '[assistant] hosted model failed',
+            response.status,
+            data.message || '(no message)',
+            (data as { diagnostics?: unknown }).diagnostics
+          );
+          const reason = `${response.status}${data.message ? ` · ${data.message}` : ''}`;
+          const local = answerFromKnowledgeBase(trimmed, lang);
+          setLastFailedQuery(null);
           setMessages((prev) => [
             ...prev,
             {
-              id: `err-${Date.now()}`,
+              id: `kb-${Date.now()}`,
               role: 'assistant',
-              text: errText,
-              isError: true,
+              headline: local.headline,
+              summary: local.summary,
+              text: local.text,
+              dataGapDisclosure: local.dataGapDisclosure,
+              recommendedAction: local.recommendedPage
+                ? { pageId: local.recommendedPage, label: navLabelFor(local.recommendedPage, lang) }
+                : undefined,
+              keyHighlights: local.keyHighlights,
+              followUps: local.followUps,
+              sources: local.sources,
+              answerMode: 'local',
+              fallbackNote:
+                lang === 'ar'
+                  ? `الإجابة من قاعدة المعرفة — الموديل مردّش (${reason}).`
+                  : `Answered from the knowledge base; the model did not answer (${reason}).`,
+              replyStyle: local.replyStyle,
             },
           ]);
           return;
@@ -264,27 +344,42 @@ export const AIChatProvider: React.FC<{
           },
         ]);
       } catch (error) {
-        const msg =
-          error instanceof Error
-            ? error.message
-            : lang === 'ar'
-              ? 'حدث خطأ في الشبكة أثناء الاتصال بالخادم.'
-              : 'Network error while contacting server.';
-        setLastFailedQuery(trimmed);
+        const aborted = error instanceof Error && error.name === 'AbortError';
+        console.warn('[assistant] hosted call failed', aborted ? 'aborted after 28s' : String(error));
+        const local = answerFromKnowledgeBase(trimmed, lang);
+        setLastFailedQuery(null);
         setMessages((prev) => [
           ...prev,
           {
-            id: `err-${Date.now()}`,
+            id: `kb-${Date.now()}`,
             role: 'assistant',
-            text: msg,
-            isError: true,
+            headline: local.headline,
+            summary: local.summary,
+            text: local.text,
+            dataGapDisclosure: local.dataGapDisclosure,
+            recommendedAction: local.recommendedPage
+              ? { pageId: local.recommendedPage, label: navLabelFor(local.recommendedPage, lang) }
+              : undefined,
+            keyHighlights: local.keyHighlights,
+            followUps: local.followUps,
+            sources: local.sources,
+            answerMode: 'local',
+            fallbackNote:
+              lang === 'ar'
+                ? aborted
+                  ? 'الإجابة من قاعدة المعرفة — الموديل اتأخر أكتر من ٢٨ ثانية.'
+                  : 'الإجابة من قاعدة المعرفة — تعذر الوصول للموديل.'
+                : aborted
+                  ? 'Answered from the knowledge base; the model took longer than 28s.'
+                  : 'Answered from the knowledge base; the model was unreachable.',
+            replyStyle: local.replyStyle,
           },
         ]);
       } finally {
         setIsLoading(false);
       }
     },
-    [activePage, focusMode, isLoading, lang, messages, profile]
+    [activePage, engineMode, focusMode, isLoading, lang, messages, profile]
   );
 
   return (

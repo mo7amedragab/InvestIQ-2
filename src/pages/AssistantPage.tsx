@@ -16,6 +16,7 @@ import {
   Plus,
   RotateCcw,
   Send,
+  ShieldCheck,
   Trash2,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -414,6 +415,11 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
                           <div className="flex items-start justify-between gap-3">
                             <div className="flex-1 min-w-0">
                               {renderFormattedLines(msg.text)}
+                              {msg.fallbackNote && (
+                                <p className="mt-1.5 text-[10px] leading-snug text-amber-700/90">
+                                  {msg.fallbackNote}
+                                </p>
+                              )}
                             </div>
                             <button
                               type="button"
@@ -501,6 +507,24 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
                           <h3 className="text-sm font-bold text-[#0B192C] truncate">
                             {msg.headline || (lang === 'ar' ? 'تحليل ZERRONM Invest AI' : 'ZERRONM Invest AI Brief')}
                           </h3>
+                          {msg.fallbackNote && (
+                            <span className="shrink-0 text-[10px] text-amber-700/90 max-w-[45%] truncate">
+                              {msg.fallbackNote}
+                            </span>
+                          )}
+                          {msg.answerMode === 'local' && (
+                            <span
+                              className="shrink-0 inline-flex items-center gap-1 rounded-full bg-slate-100 border border-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-600"
+                              title={
+                                lang === 'ar'
+                                  ? 'إجابة من قاعدة المعرفة داخل التطبيق، بدون الموديل الخارجي'
+                                  : 'Answered from the in-app knowledge base, not the hosted model'
+                              }
+                            >
+                              <ShieldCheck className="w-3 h-3" />
+                              <span>{lang === 'ar' ? 'قاعدة المعرفة' : 'Knowledge base'}</span>
+                            </span>
+                          )}
                         </div>
 
                         <button

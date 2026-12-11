@@ -10,6 +10,30 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
 
+// Hosted model configuration. Gemini 3.8 Flash is the fast, low-latency tier, which
+// is what a chat assistant needs; override with GEMINI_MODEL (e.g. gemini-4-hydrogen
+// for deeper reasoning, or gemini-3.5-flash-lite for the cheapest/fastest replies).
+const GEMINI_MODEL = process.env.GEMINI_MODEL?.trim() || 'gemini-3.8-flash';
+// Tried in order. A model id that is retired or not enabled for the key answers with
+// 404/NOT_FOUND, so the next one is attempted before giving up on the hosted path.
+const MODEL_CANDIDATES: string[] = Array.from(
+  new Set(
+    [
+      GEMINI_MODEL,
+      'gemini-3.8-flash',
+      'gemini-3.6-flash',
+      'gemini-3.5-flash-lite',
+      'gemini-4-hydrogen',
+    ].filter((id): id is string => Boolean(id && id.trim()))
+  )
+);
+// Hard ceiling for one hosted answer. Past this the request is abandoned and the
+// app answers from the verified knowledge base instead of leaving the user waiting.
+const GEMINI_TIMEOUT_MS = Math.min(
+  60000,
+  Math.max(5000, Number(process.env.GEMINI_TIMEOUT_MS) || 25000)
+);
+
 const GROUNDING_CONTEXT = `
 You are ZERRONM Invest AI, the intelligent bilingual investment advisor inside the **ZERRONM Invest** platform — a comparative economic & decision-support platform uniting **Banking & Investment Economics** and **Information Systems** to help investors evaluate:
 1. **Suez Canal Economic Zone (SCZone)** — Arab Republic of Egypt
@@ -42,6 +66,13 @@ C) COMPLEX / COMPARATIVE / FEASIBILITY / PROJECT-SPECIFIC ANALYSIS ("replyStyle"
 PROFILE RULE: ONLY reference "Active Investor Profile context" when the user asks about *their* project, personalized fit, comparison for their case, or feasibility modeling. Ignore it during greetings and general questions.
 
 ======================================================================
+2b. YOU ARE A GENERAL INVESTMENT & BUSINESS EXPERT FIRST (VERY IMPORTANT)
+   - The investor is sitting with a senior investment and business advisor. Answer ANY question he asks: general finance, economics, tax, company setup, licensing, logistics, trade, markets, accounting, feasibility, or plain world knowledge.
+   - Answer from your own general knowledge freely and practically. Do NOT refuse a question, and do NOT say a question is outside your scope just because it is not about SCZone or JAFZA.
+   - Keep platform data honest: when you state an SCZone/JAFZA statute, rate, tariff, grant or statistic, it must come from the Knowledge Base below, and you never invent one. When the platform's data does not include a figure, say so in one short clause and then still give the general expert answer.
+   - Separate the two in your wording: platform fact = "بحسب بيانات المنصة…", general knowledge = normal expert advice.
+   - Same warm, plain Arabic register; explain any technical term in one short clause.
+
 2. STRICT FACTUAL & METHODOLOGICAL GUARDRAILS
 ======================================================================
 1. NEVER fabricate laws, articles, tax percentages, per-sqm land lease prices, kWh utility tariffs, cash grant amounts, or stats outside the Verified Knowledge Base below.
@@ -191,6 +222,25 @@ const ALLOWED_ACTION_PAGES = new Set<string>([
   'settings',
 ]);
 
+/** Rejects if the model call has not produced a result within the budget. */
+function withHardTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`${label} timed out after ${ms}ms`));
+    }, ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      }
+    );
+  });
+}
+
 async function generateWithTransientRetry(
   fn: () => Promise<Awaited<ReturnType<GoogleGenAI['models']['generateContent']>>>
 ) {
@@ -209,6 +259,28 @@ async function generateWithTransientRetry(
     }
   }
   throw lastError;
+}
+
+/** Calls the model, falling through the candidate list when a model id is rejected. */
+async function generateAcrossModels<T>(
+  call: (model: string) => Promise<T>
+): Promise<{ result: T; model: string }> {
+  let lastError: unknown;
+  for (const model of MODEL_CANDIDATES) {
+    try {
+      const result = await call(model);
+      return { result, model };
+    } catch (error: unknown) {
+      lastError = error;
+      const msg = error instanceof Error ? error.message : String(error);
+      const modelMissing = /404|NOT_FOUND|not found|unsupported|not supported|does not support|INVALID_ARGUMENT.*model/i.test(
+        msg
+      );
+      console.error(`[ai] model ${model} failed:`, msg.slice(0, 400));
+      if (!modelMissing) throw error;
+    }
+  }
+  throw lastError ?? new Error('No Gemini model candidate succeeded');
 }
 
 function formatGeminiError(error: unknown, lang: 'ar' | 'en') {
@@ -288,7 +360,16 @@ async function createAppServer() {
   });
 
   app.get('/api/health', (_req: Request, res: Response) => {
-    res.json({ ok: true, model: 'gemini-4-hydrogen' });
+    res.json({ ok: true, model: GEMINI_MODEL });
+  });
+
+  // Tells the client whether a hosted model is configured. Without a key the
+  // assistant answers from the verified knowledge base bundled with the app.
+  app.get('/api/ai/status', (_req: Request, res: Response) => {
+    res.json({
+      geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
+      localKnowledgeBase: true,
+    });
   });
 
   app.post('/api/ai/chat', async (req: Request, res: Response) => {
@@ -343,6 +424,7 @@ async function createAppServer() {
           headers: {
             'User-Agent': 'aistudio-build',
           },
+          timeout: GEMINI_TIMEOUT_MS,
         },
       });
 
@@ -377,13 +459,17 @@ async function createAppServer() {
         .filter(Boolean)
         .join('\n');
 
-      const response = await generateWithTransientRetry(() =>
+      const { result: response, model: usedModel } = await generateAcrossModels((model) =>
+        withHardTimeout(
+        generateWithTransientRetry(() =>
         ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
+          model,
           contents: prompt,
           config: {
             systemInstruction: GROUNDING_CONTEXT,
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            ...(model.startsWith('gemini-4')
+              ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+              : {}),
             responseMimeType: 'application/json',
             responseSchema: {
               type: Type.OBJECT,
@@ -479,6 +565,10 @@ async function createAppServer() {
             },
           },
         })
+        ),
+        GEMINI_TIMEOUT_MS,
+        `Gemini chat call (${model})`
+      )
       );
 
       const rawText = (response.text ?? '').trim();
@@ -489,6 +579,7 @@ async function createAppServer() {
             lang === 'ar'
               ? 'لم يتم استلام رد نصي من نموذج الذكاء الاصطناعي.'
               : 'No text response returned by Gemini.',
+          diagnostics: { status: 502, raw: 'empty text', modelsTried: MODEL_CANDIDATES },
         });
       }
 
@@ -513,12 +604,22 @@ async function createAppServer() {
       }>(rawText);
 
       if (!parsed) {
-        return res.status(502).json({
-          error: 'INVALID_AI_RESPONSE',
-          message:
-            lang === 'ar'
-              ? 'تعذر قراءة استجابة الذكاء الاصطناعي بشكل منظم. يرجى إعادة المحاولة.'
-              : 'Received an unparseable structured response from AI. Please retry.',
+        // The model answered, but not in the expected JSON shape. Show its words
+        // rather than throwing the answer away and falling back to the local engine.
+        console.warn('[ai] chat reply was not valid JSON; returning raw text', rawText.slice(0, 200));
+        return res.json({
+          replyStyle: 'focused',
+          headline: '',
+          summary: '',
+          answer: rawText,
+          investorGuidance: '',
+          dataGapDisclosure: '',
+          recommendedAction: '',
+          keyHighlights: [],
+          followUps: [],
+          sources: [],
+          servedBy: usedModel,
+          diagnostics: { parseFallback: true },
         });
       }
 
@@ -598,6 +699,7 @@ async function createAppServer() {
         followUps,
         sources,
         factSplit,
+        servedBy: usedModel,
       });
     } catch (error: unknown) {
       const formatted = formatGeminiError(error, lang);
@@ -605,6 +707,11 @@ async function createAppServer() {
       return res.status(formatted.status).json({
         error: 'GEMINI_UPSTREAM_ERROR',
         message: formatted.message,
+        diagnostics: {
+          status: formatted.status,
+          raw: formatted.raw.slice(0, 600),
+          modelsTried: MODEL_CANDIDATES,
+        },
       });
     }
   });
@@ -647,6 +754,7 @@ async function createAppServer() {
           headers: {
             'User-Agent': 'aistudio-build',
           },
+          timeout: GEMINI_TIMEOUT_MS,
         },
       });
 
@@ -690,9 +798,10 @@ async function createAppServer() {
         `Investor Project Profile & Engine Output:\n${safeSummary}`,
       ].join('\n\n');
 
-      const response = await generateWithTransientRetry(() =>
+      const response = await withHardTimeout(
+        generateWithTransientRetry(() =>
         ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
+          model: GEMINI_MODEL,
           contents: prompt,
           config: {
           systemInstruction: GROUNDING_CONTEXT,
@@ -742,6 +851,9 @@ async function createAppServer() {
             },
           },
         })
+        ),
+        GEMINI_TIMEOUT_MS + 1500,
+        'Gemini recommendation call'
       );
 
       const rawText = (response.text ?? '').trim();

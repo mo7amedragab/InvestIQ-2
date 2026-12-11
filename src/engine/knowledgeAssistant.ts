@@ -26,6 +26,8 @@ import type { Language, LocalizedText, PageId } from '../types';
 
 export interface KnowledgeAnswer {
   confident: boolean;
+  /** 'conversational' renders as a short chat bubble rather than a structured brief. */
+  replyStyle?: 'conversational' | 'focused' | 'comprehensive';
   headline: string;
   summary: string;
   text: string;
@@ -528,7 +530,97 @@ function buildCoverageNote(lang: Language): string {
 /**
  * Answer a question from the in-app verified knowledge base only.
  */
+type SocialIntent = 'greeting' | 'identity' | 'capabilities' | 'thanks' | 'goodbye' | 'howareyou';
+
+/** Plain social messages get a short human reply, never a knowledge-base dump. */
+function detectSocialIntent(query: string): SocialIntent | null {
+  const q = normalize(query);
+  const words = q.split(' ').filter(Boolean);
+  const short = words.length <= 4;
+
+  if (/^(السلام عليكم|سلام عليكم|سلام|سلامو|اهلا|اهلن|أهلا|هاي|هلا|مرحبا|صباح الخير|صباح النور|مساء الخير|مساء النور|hi|hello|hey|good morning|good evening)/.test(q)) {
+    return 'greeting';
+  }
+  if (/^(شكرا|شكرًا|متشكر|متشكرة|تسلم|تسلمي|ميرسي|thanks|thank you|thx)/.test(q)) {
+    return 'thanks';
+  }
+  if (/^(باي|مع السلامه|مع السلامة|الى اللقاء|إلى اللقاء|سلام بقي|bye|goodbye|see you)/.test(q)) {
+    return 'goodbye';
+  }
+  if (/(ازيك|إزيك|عامل ايه|عاملة ايه|اخبارك|أخبارك|كيف حالك|how are you|how is it going)/.test(q)) {
+    return 'howareyou';
+  }
+  if (
+    /(كيف يمكنك|كيف تقدر|ازاي تقدر|إزاي تقدر|ازاي تساعدني|إزاي تساعدني|كيف تساعدني|مساعدتي|تساعدني في ايه|تساعدني في إيه|تقدر تساعدني|تقدر تعمل ايه|بتساعد في ايه|بتساعد في إيه|بتساعدني في ايه|بتساعدني في إيه|ايه اللي تقدر|إيه اللي تقدر|امكانياتك|إمكانياتك|خدماتك|how can you help|what can you help|what do you offer|help me)/.test(
+      q
+    )
+  ) {
+    return 'capabilities';
+  }
+  if (
+    /(انت مين|أنت مين|مين انت|مين أنت|من انت|من أنت|بتعمل ايه|بتعمل إيه|انت بتعمل|مين عملك|مين عاملك|ايه انت|إيه أنت|what are you|who are you|what do you do|what can you do)/.test(
+      q
+    ) ||
+    (short && /^(انت|أنت|اسمك|اسمك ايه)/.test(q))
+  ) {
+    return 'identity';
+  }
+  return null;
+}
+
+const SOCIAL_REPLIES: Record<SocialIntent, { ar: string; en: string }> = {
+  greeting: {
+    ar: 'أهلاً بيك 👋 أنا مساعد ZERRONM Invest. تحب نبدأ بمشروعك، ولا نشوف الفرق بين قناة السويس وجبل علي؟',
+    en: 'Welcome 👋 I am the ZERRONM Invest assistant. Shall we start with your project, or look at how SCZone and JAFZA differ?',
+  },
+  howareyou: {
+    ar: 'تمام الحمد لله، شكرًا لسؤالك 🙂 جاهز أساعدك في مشروعك أو في أي سؤال عن المنطقتين.',
+    en: 'All good, thank you 🙂 Ready to help with your project or any question about the two zones.',
+  },
+  identity: {
+    ar: 'أنا مساعد منصة ZERRONM Invest — منصة بتساعدك تختار المكان الأنسب لمشروعك بين المنطقة الاقتصادية لقناة السويس وجبل علي. أقدر أشرح الحوافز وشروطها، وأقارن بين المنطقتين، وأوضح التكاليف والأسواق، وأحسب الجدوى معاك.',
+    en: 'I am the assistant of the ZERRONM Invest platform, which helps you choose the right zone for your project between the Suez Canal Economic Zone and Jebel Ali. I can explain incentives and their conditions, compare the two zones, cover costs and markets, and work through feasibility with you.',
+  },
+  capabilities: {
+    ar: 'أقدر أساعدك في ٤ حاجات: أولًا أحلل مشروعك (النشاط، رأس المال، الأسواق، أولوياتك) وأقولك المنطقة الأنسب وليه. ثانيًا أشرح أي حافز وشروطه وأساسه القانوني. ثالثًا أقارن قناة السويس وجبل علي معيار بمعيار. ورابعًا أحسب الجدوى معاك (NPV وIRR وفترة الاسترداد). واسألني براحتك في أي حاجة استثمارية أو مالية، حتى لو مش عن المنطقتين.',
+    en: 'I can do four things: analyse your project (activity, capital, markets, priorities) and tell you which zone fits and why; explain any incentive with its conditions and legal basis; compare SCZone and JAFZA criterion by criterion; and work through feasibility with you (NPV, IRR, payback). Ask me anything investment or finance related, even outside the two zones.',
+  },
+  thanks: {
+    ar: 'العفو 🙂 لو حابب نكمل، ابعتلي سؤال عن مشروعك أو عن المنطقتين.',
+    en: 'You are welcome 🙂 Whenever you want to continue, ask me about your project or the two zones.',
+  },
+  goodbye: {
+    ar: 'مع السلامة 👋 لو احتجت أي حاجة أنا هنا.',
+    en: 'Goodbye 👋 I am here whenever you need anything.',
+  },
+};
+
+/** Words that mark a question as being about this platform's subject. */
+const PLATFORM_TERMS =
+  /(منطق|مناطق|sczone|jafza|جافزا|قناه السويس|السويس|جبل علي|حافز|حوافز|اعفاء|إعفاء|جمرك|ضريب|ضرائب|استثمار|مستثمر|راس المال|رأس المال|تكلف|تكاليف|سعر|ارض|أرض|ميناء|موانئ|لوجست|شحن|تصدير|استيراد|سوق|اسواق|أسواق|نشاط|قطاع|مؤشر|مؤشرات|مقارن|توصي|توصية|جدوي|جدوى|رخص|ترخيص|شركه|شركة|مشروع|تمويل|ارباح|أرباح|invest|incentive|customs|tax|zone|port|logistic|market|indicator|comparison|feasib|npv|irr|roi|project|capital|cost|license|company)/;
+
+function isPlatformQuestion(query: string): boolean {
+  return PLATFORM_TERMS.test(normalize(query));
+}
+
 export function answerFromKnowledgeBase(query: string, lang: Language): KnowledgeAnswer {
+  // 1) Greetings, identity, thanks and goodbyes: a short human reply.
+  const socialIntent = detectSocialIntent(query);
+  if (socialIntent) {
+    const reply = SOCIAL_REPLIES[socialIntent];
+    return {
+      confident: true,
+      replyStyle: 'conversational',
+      headline: '',
+      summary: '',
+      text: reply[lang],
+      keyHighlights: [],
+      followUps: [],
+      sources: [],
+      dataGapDisclosure: '',
+    };
+  }
+
   const { tokens, ranked, zones } = scoreQuery(query);
   const recommendedPage = detectPage(query);
 
@@ -611,6 +703,24 @@ export function answerFromKnowledgeBase(query: string, lang: Language): Knowledg
             ? 'النتائج المالية تقديرات دعم قرار مبنية على مدخلاتك، وليست ضمانًا للأرباح.'
             : 'Financial outputs are decision-support estimates based on your inputs, not profit guarantees.',
         recommendedPage: moduleHint.page,
+      };
+    }
+
+    // 2) Something unrelated to the platform: say so in one line, no platform dump.
+    if (!isPlatformQuestion(query)) {
+      return {
+        confident: true,
+        replyStyle: 'conversational',
+        headline: '',
+        summary: '',
+        text:
+          lang === 'ar'
+            ? 'السؤال ده برّه موضوع المنصة، فمش هقدر أفيدك فيه. أنا هنا أساعدك في مشروعك: الحوافز وشروطها، والمقارنة بين قناة السويس وجبل علي، والتكاليف، والجدوى.'
+            : 'That is outside the platform\'s subject, so I cannot help with it. I am here for your project: incentives and their conditions, the SCZone vs. JAFZA comparison, costs and feasibility.',
+        keyHighlights: [],
+        followUps: [],
+        sources: [],
+        dataGapDisclosure: '',
       };
     }
 
