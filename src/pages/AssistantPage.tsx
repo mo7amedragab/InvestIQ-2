@@ -538,19 +538,7 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
                               {msg.fallbackNote}
                             </span>
                           )}
-                          {msg.answerMode === 'local' && (
-                            <span
-                              className="shrink-0 inline-flex items-center gap-1 rounded-full bg-surface-3 border border-line px-2 py-0.5 text-[10px] font-semibold text-ink-muted"
-                              title={
-                                lang === 'ar'
-                                  ? 'إجابة من قاعدة المعرفة داخل التطبيق، بدون الموديل الخارجي'
-                                  : 'Answered from the in-app knowledge base, not the hosted model'
-                              }
-                            >
-                              <ShieldCheck className="w-3 h-3" />
-                              <span>{lang === 'ar' ? 'قاعدة المعرفة' : 'Knowledge base'}</span>
-                            </span>
-                          )}
+                          
                         </div>
 
                         <button

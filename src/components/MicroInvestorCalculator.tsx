@@ -203,25 +203,24 @@ const MicroInvestorCalculator: React.FC<MicroInvestorCalculatorProps> = ({
                   {figures.length > 0 && (
                     <ul className="space-y-1">
                       {figures.map((figure) => (
-                        <li key={figure.figure_id} className="text-xs text-ink-muted">
-                          <span className="text-ink-subtle">
-                            {microFigureLabel(figure, lang)}
+                        <li key={figure.figure_id} className="space-y-0.5">
+                          <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0">
+                            <span className="text-xs text-ink-subtle break-words">
+                              {microFigureLabel(figure, lang)}
+                            </span>
                             {figure.as_of && (
-                              <span className="whitespace-nowrap">
-                                {' · '}
-                                <span dir="ltr" className="font-mono-num">
-                                  {figure.as_of}
-                                </span>
+                              <span dir="ltr" className="text-[10px] font-mono-num text-ink-subtle whitespace-nowrap">
+                                {figure.as_of}
                               </span>
                             )}
-                          </span>
-                          <span className="mx-1">—</span>
-                          {microFigureParts(figure, lang).map((part, index) => (
-                            <React.Fragment key={`${figure.figure_id}-${index}`}>
-                              {index > 0 && <span className="mx-1">·</span>}
-                              <Value part={part} />
-                            </React.Fragment>
-                          ))}
+                          </div>
+                          <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-xs text-ink-muted">
+                            {microFigureParts(figure, lang).map((part, index) => (
+                              <React.Fragment key={`${figure.figure_id}-${index}`}>
+                                <Value part={part} />
+                              </React.Fragment>
+                            ))}
+                          </div>
                         </li>
                       ))}
                     </ul>
