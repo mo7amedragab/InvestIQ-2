@@ -1,3 +1,9 @@
+/** A link the assistant actually retrieved from live web search, kept apart from the grounded sources. */
+export interface WebSourceLink {
+  title: string;
+  uri: string;
+}
+
 export type Language = 'ar' | 'en';
 
 export type PageId =
@@ -445,3 +451,4 @@ export interface MicroInvestorInput {
   businessIdea: string;
   wantsIslamicSharia: boolean;
 }
+

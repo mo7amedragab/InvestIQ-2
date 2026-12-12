@@ -4,7 +4,7 @@ import { ELIGIBLE_ACTIVITIES_DATA } from '../data/researchData';
 import { DEFAULT_PRIORITIES } from '../engine/decisionEngine';
 import { UI_TEXT } from '../i18n/translations';
 import { answerFromKnowledgeBase, navLabelFor } from '../engine/knowledgeAssistant';
-import { FactSplitPayload, InvestorPriorityKey, Language, PageId } from '../types';
+import { FactSplitPayload, InvestorPriorityKey, Language, PageId, WebSourceLink } from '../types';
 import { useInvestorProfile } from './InvestorProfileContext';
 import { useAuth } from './AuthContext';
 
@@ -35,6 +35,8 @@ export interface AIChatMessage {
   keyHighlights?: string[];
   followUps?: string[];
   sources?: string[];
+  /** External links returned by live web search; never mixed with the grounded sources. */
+  webSources?: WebSourceLink[];
   factSplit?: FactSplitPayload;
   isError?: boolean;
   /** 'local' means the answer came from the in-app verified knowledge base, not the hosted model. */
@@ -293,6 +295,7 @@ export const AIChatProvider: React.FC<{
           keyHighlights?: string[];
           followUps?: string[];
           sources?: string[];
+          webSources?: WebSourceLink[];
           factSplit?: FactSplitPayload;
           message?: string;
         };
@@ -350,6 +353,9 @@ export const AIChatProvider: React.FC<{
             keyHighlights: Array.isArray(data.keyHighlights) ? data.keyHighlights : [],
             followUps: Array.isArray(data.followUps) ? data.followUps : [],
             sources: Array.isArray(data.sources) ? data.sources : [],
+            webSources: Array.isArray(data.webSources)
+              ? data.webSources.filter((item) => item && typeof item.uri === 'string' && item.uri.trim())
+              : [],
             factSplit: data.factSplit,
           },
         ]);

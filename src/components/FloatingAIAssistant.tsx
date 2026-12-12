@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Globe,
+  ExternalLink,
+
   AlertCircle,
   AlertTriangle,
   ArrowUpLeft,
@@ -383,6 +386,23 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                             <div className="pt-1.5 border-t border-line/70 flex items-start gap-1.5 text-[10px] text-ink-subtle">
                               <FileText className="w-3 h-3 text-ink-subtle shrink-0 mt-0.5" />
                               <p className="leading-relaxed">{msg.sources.join(' · ')}</p>
+                            </div>
+                          )}
+                          {msg.webSources && msg.webSources.length > 0 && (
+                            <div className="pt-1.5 flex flex-wrap items-center gap-1 text-[10px] text-ink-subtle">
+                              <Globe className="w-3 h-3 shrink-0" />
+                              {msg.webSources.map((ws, idx) => (
+                                <a
+                                  key={`${ws.uri}-${idx}`}
+                                  href={ws.uri}
+                                  target="_blank"
+                                  rel="noreferrer noopener"
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-line bg-surface-2 hover:bg-surface-3 max-w-[200px] truncate"
+                                >
+                                  <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                                  <span className="truncate">{ws.title}</span>
+                                </a>
+                              ))}
                             </div>
                           )}
                         </div>
