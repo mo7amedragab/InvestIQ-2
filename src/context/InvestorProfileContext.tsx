@@ -1,10 +1,21 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { DEFAULT_INVESTOR_PROFILE, DEFAULT_PRIORITIES, PRIORITY_PRESETS } from '../engine/decisionEngine';
+import {
+  DEFAULT_INVESTOR_PROFILE,
+  DEFAULT_MICRO_PROFILE,
+  DEFAULT_PRIORITIES,
+  PRIORITY_PRESETS,
+} from '../engine/decisionEngine';
 import type { SavedAssessmentRecord } from '../firebase';
-import type { InvestorPriorityKey, InvestorProjectInput } from '../types';
+import type {
+  InvestorPriorityKey,
+  InvestorProjectInput,
+  InvestorTier,
+  MicroInvestorInput,
+} from '../types';
 
-const ACTIVE_PROFILE_KEY = 'zerronm_invest_active_profile';
-const LEGACY_PROFILE_KEY = 'investiq_active_profile';
+const ACTIVE_PROFILE_KEY = 'zerronm_invest_active_profile_v2';
+const MICRO_PROFILE_KEY = 'zerronm_invest_micro_profile_v1';
+const INVESTOR_TIER_KEY = 'zerronm_investor_tier_v1';
 const EXT_PROFILE_PREFIX = 'zerronm_invest_ext_profile_';
 const LEGACY_EXT_PREFIX = 'investiq_ext_profile_';
 
@@ -23,9 +34,7 @@ interface ExtendedProfileFields {
 function readStoredActiveProfile(): InvestorProjectInput {
   if (typeof window === 'undefined') return DEFAULT_INVESTOR_PROFILE;
   try {
-    const raw =
-      window.localStorage.getItem(ACTIVE_PROFILE_KEY) ??
-      window.localStorage.getItem(LEGACY_PROFILE_KEY);
+    const raw = window.localStorage.getItem(ACTIVE_PROFILE_KEY);
     if (!raw) return DEFAULT_INVESTOR_PROFILE;
     const parsed = JSON.parse(raw) as Partial<InvestorProjectInput>;
     // One-time migration: earlier builds shipped a default profile with
@@ -52,6 +61,28 @@ function readStoredActiveProfile(): InvestorProjectInput {
     };
   } catch {
     return DEFAULT_INVESTOR_PROFILE;
+  }
+}
+
+function readStoredMicroProfile(): MicroInvestorInput {
+  if (typeof window === 'undefined') return DEFAULT_MICRO_PROFILE;
+  try {
+    const raw = window.localStorage.getItem(MICRO_PROFILE_KEY);
+    if (!raw) return DEFAULT_MICRO_PROFILE;
+    const parsed = JSON.parse(raw) as Partial<MicroInvestorInput>;
+    return { ...DEFAULT_MICRO_PROFILE, ...parsed };
+  } catch {
+    return DEFAULT_MICRO_PROFILE;
+  }
+}
+
+function readStoredTier(): InvestorTier {
+  if (typeof window === 'undefined') return 'micro_retail';
+  try {
+    const saved = window.localStorage.getItem(INVESTOR_TIER_KEY);
+    return saved === 'enterprise_zone' ? 'enterprise_zone' : 'micro_retail';
+  } catch {
+    return 'micro_retail';
   }
 }
 
@@ -92,18 +123,33 @@ export function readExtendedFieldsForAssessment(assessmentId: string): ExtendedP
 }
 
 interface InvestorProfileContextValue {
+  investorTier: InvestorTier;
+  setInvestorTier: React.Dispatch<React.SetStateAction<InvestorTier>>;
   profile: InvestorProjectInput;
   setProfile: React.Dispatch<React.SetStateAction<InvestorProjectInput>>;
+  microProfile: MicroInvestorInput;
+  setMicroProfile: React.Dispatch<React.SetStateAction<MicroInvestorInput>>;
   updatePriority: (key: InvestorPriorityKey, weight: number) => void;
   applyPriorityPreset: (presetId: keyof typeof PRIORITY_PRESETS) => void;
   loadFromAssessment: (record: SavedAssessmentRecord) => InvestorProjectInput;
   resetProfile: () => void;
+  resetMicroProfile: () => void;
 }
 
 const InvestorProfileContext = createContext<InvestorProfileContextValue | null>(null);
 
 export function InvestorProfileProvider({ children }: { children: React.ReactNode }) {
+  const [investorTier, setInvestorTier] = useState<InvestorTier>(readStoredTier);
   const [profile, setProfile] = useState<InvestorProjectInput>(readStoredActiveProfile);
+  const [microProfile, setMicroProfile] = useState<MicroInvestorInput>(readStoredMicroProfile);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(INVESTOR_TIER_KEY, investorTier);
+    } catch {
+      // ignore
+    }
+  }, [investorTier]);
 
   useEffect(() => {
     try {
@@ -112,6 +158,14 @@ export function InvestorProfileProvider({ children }: { children: React.ReactNod
       // Ignore storage restrictions
     }
   }, [profile]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(MICRO_PROFILE_KEY, JSON.stringify(microProfile));
+    } catch {
+      // ignore
+    }
+  }, [microProfile]);
 
   const updatePriority = useCallback((key: InvestorPriorityKey, weight: number) => {
     const clamped = Math.min(5, Math.max(1, Math.round(weight)));
@@ -177,6 +231,7 @@ export function InvestorProfileProvider({ children }: { children: React.ReactNod
         ...(record.priorities ?? {}),
       },
     };
+    setInvestorTier('enterprise_zone');
     setProfile(merged);
     return merged;
   }, []);
@@ -185,15 +240,24 @@ export function InvestorProfileProvider({ children }: { children: React.ReactNod
     setProfile(DEFAULT_INVESTOR_PROFILE);
   }, []);
 
+  const resetMicroProfile = useCallback(() => {
+    setMicroProfile(DEFAULT_MICRO_PROFILE);
+  }, []);
+
   return (
     <InvestorProfileContext.Provider
       value={{
+        investorTier,
+        setInvestorTier,
         profile,
         setProfile,
+        microProfile,
+        setMicroProfile,
         updatePriority,
         applyPriorityPreset,
         loadFromAssessment,
         resetProfile,
+        resetMicroProfile,
       }}
     >
       {children}

@@ -4,8 +4,11 @@ import {
   ArrowLeftRight,
   Award,
   BarChart3,
+  BookOpen,
   BotMessageSquare,
+  Building2,
   Calculator,
+  Coins,
   Compass,
   FileText,
   FlaskConical,
@@ -14,16 +17,20 @@ import {
   LogIn,
   MapPinned,
   Menu,
+  Moon,
   Search,
   Settings,
   ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
+  Sun,
   UserCheck,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
+import { useInvestorProfile } from '../context/InvestorProfileContext';
+import { useTheme } from '../context/ThemeContext';
 import { UI_TEXT, t } from '../i18n/translations';
 import { Language, PageId } from '../types';
 import { CommandPalette } from './CommandPalette';
@@ -58,6 +65,7 @@ const ESSENTIAL_NAV_ITEMS: {
   { id: 'compare', icon: ArrowLeftRight },
   { id: 'calculator', icon: Calculator },
   { id: 'assistant', icon: BotMessageSquare },
+  { id: 'glossary', icon: BookOpen },
 ];
 
 const EXTRA_NAV_ITEMS: {
@@ -97,6 +105,7 @@ const MORE_SHEET_PAGES = new Set<PageId>([
   'incentives',
   'indicators',
   'assistant',
+  'glossary',
   'account',
   'settings',
   'admin',
@@ -163,6 +172,8 @@ export const Layout: React.FC<LayoutProps> = ({
   const [moreSheetOpen, setMoreSheetOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const { user, isAdmin } = useAuth();
+  const { theme, toggleTheme } = useTheme();
+  const { investorTier, setInvestorTier } = useInvestorProfile();
   const visibleNavItems = NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin);
   const visibleExtraItems = EXTRA_NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin);
   const isExtraActive = visibleExtraItems.some((item) => item.id === activePage);
@@ -353,19 +364,67 @@ export const Layout: React.FC<LayoutProps> = ({
                     })}
                   </div>
 
-                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2.5">
-                    <PWAInstallButton lang={lang} variant="compact" />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onToggleLang();
-                        setMoreSheetOpen(false);
-                      }}
-                      className="min-h-[40px] flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-[#0B192C] cursor-pointer"
-                    >
-                      <Languages className="w-4 h-4" />
-                      <span>{t(UI_TEXT.common.switchLang, lang)}</span>
-                    </button>
+                  <div className="pt-2 border-t border-slate-100 space-y-2.5">
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setInvestorTier('micro_retail')}
+                        className={`min-h-[38px] inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
+                          investorTier === 'micro_retail'
+                            ? 'bg-amber-500 text-[#0B192C] border-amber-500'
+                            : 'bg-slate-50 text-slate-700 border-slate-200'
+                        }`}
+                      >
+                        <Coins className="w-3.5 h-3.5 shrink-0" />
+                        <span>{lang === 'ar' ? 'مستثمر صغير 10K+' : 'Small 10K+'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setInvestorTier('enterprise_zone')}
+                        className={`min-h-[38px] inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
+                          investorTier === 'enterprise_zone'
+                            ? 'bg-[#0B192C] text-amber-300 border-[#0B192C]'
+                            : 'bg-slate-50 text-slate-700 border-slate-200'
+                        }`}
+                      >
+                        <Building2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>{lang === 'ar' ? 'شركات ومصانع' : 'Enterprise'}</span>
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <PWAInstallButton lang={lang} variant="compact" />
+                      <button
+                        type="button"
+                        onClick={toggleTheme}
+                        className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 text-[#0B192C] cursor-pointer"
+                        aria-label={
+                          theme === 'dark'
+                            ? lang === 'ar'
+                              ? 'التبديل إلى الوضع النهاري'
+                              : 'Switch to Light Mode'
+                            : lang === 'ar'
+                              ? 'التبديل إلى الوضع الليلي'
+                              : 'Switch to Dark Mode'
+                        }
+                      >
+                        {theme === 'dark' ? (
+                          <Sun className="w-4 h-4 text-amber-500" />
+                        ) : (
+                          <Moon className="w-4 h-4" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onToggleLang();
+                          setMoreSheetOpen(false);
+                        }}
+                        className="min-h-[40px] flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-[#0B192C] cursor-pointer"
+                      >
+                        <Languages className="w-4 h-4" />
+                        <span>{t(UI_TEXT.common.switchLang, lang)}</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               </motion.section>
@@ -431,6 +490,36 @@ export const Layout: React.FC<LayoutProps> = ({
 
               <MotionButton
                 type="button"
+                onClick={toggleTheme}
+                title={
+                  theme === 'dark'
+                    ? lang === 'ar'
+                      ? 'الوضع الفاتح'
+                      : 'Light Mode'
+                    : lang === 'ar'
+                      ? 'الوضع الداكن'
+                      : 'Dark Mode'
+                }
+                aria-label={
+                  theme === 'dark'
+                    ? lang === 'ar'
+                      ? 'التبديل إلى الوضع الفاتح'
+                      : 'Switch to Light Mode'
+                    : lang === 'ar'
+                      ? 'التبديل إلى الوضع الداكن'
+                      : 'Switch to Dark Mode'
+                }
+                className="min-h-[36px] min-w-[36px] sm:min-h-[38px] sm:min-w-[38px] inline-flex items-center justify-center text-slate-700 hover:text-[#0B192C] border border-slate-200 rounded-full transition-colors shrink-0 cursor-pointer"
+              >
+                {theme === 'dark' ? (
+                  <Sun className="w-4 h-4 text-amber-400" />
+                ) : (
+                  <Moon className="w-4 h-4" />
+                )}
+              </MotionButton>
+
+              <MotionButton
+                type="button"
                 onClick={onToggleLang}
                 className="min-h-[36px] sm:min-h-[38px] inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium text-slate-700 hover:text-[#0B192C] border border-slate-200 rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
@@ -481,6 +570,33 @@ export const Layout: React.FC<LayoutProps> = ({
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-4">
+          <div className="px-1">
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-900/90 border border-slate-800 text-[11px] font-bold">
+              <button
+                type="button"
+                onClick={() => setInvestorTier('micro_retail')}
+                className={`py-1.5 px-2 rounded-lg transition-colors cursor-pointer ${
+                  investorTier === 'micro_retail'
+                    ? 'bg-amber-400 text-[#0B192C]'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                {lang === 'ar' ? 'مبتدئ 10K+' : 'Small 10K+'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setInvestorTier('enterprise_zone')}
+                className={`py-1.5 px-2 rounded-lg transition-colors cursor-pointer ${
+                  investorTier === 'enterprise_zone'
+                    ? 'bg-emerald-400 text-[#0B192C]'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                {lang === 'ar' ? 'شركات كبرى' : 'Enterprise'}
+              </button>
+            </div>
+          </div>
+
           <div className="space-y-1">
             <p className="px-3.5 pb-1 text-[11px] font-semibold text-amber-300/90">
               {lang === 'ar' ? 'ابدأ من هنا (الأساسيات)' : 'Start Here (Core Steps)'}
@@ -637,15 +753,61 @@ export const Layout: React.FC<LayoutProps> = ({
                 })}
               </nav>
               <div className="p-4 border-t border-slate-800 space-y-2.5 pb-safe">
+                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-900 border border-slate-800 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setInvestorTier('micro_retail')}
+                    className={`py-1.5 px-2 rounded-lg cursor-pointer ${
+                      investorTier === 'micro_retail'
+                        ? 'bg-amber-400 text-[#0B192C]'
+                        : 'text-slate-300'
+                    }`}
+                  >
+                    {lang === 'ar' ? 'مبتدئ 10K+' : 'Small 10K+'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setInvestorTier('enterprise_zone')}
+                    className={`py-1.5 px-2 rounded-lg cursor-pointer ${
+                      investorTier === 'enterprise_zone'
+                        ? 'bg-emerald-400 text-[#0B192C]'
+                        : 'text-slate-300'
+                    }`}
+                  >
+                    {lang === 'ar' ? 'شركات كبرى' : 'Enterprise'}
+                  </button>
+                </div>
                 <PWAInstallButton lang={lang} variant="sidebar" />
-                <button
-                  type="button"
-                  onClick={onToggleLang}
-                  className="w-full min-h-[44px] flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700 cursor-pointer"
-                >
-                  <Languages className="w-3.5 h-3.5" />
-                  <span>{t(UI_TEXT.common.switchLang, lang)}</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={toggleTheme}
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-slate-800 text-slate-200 border border-slate-700 cursor-pointer"
+                    aria-label={
+                      theme === 'dark'
+                        ? lang === 'ar'
+                          ? 'الوضع الفاتح'
+                          : 'Light Mode'
+                        : lang === 'ar'
+                          ? 'الوضع الداكن'
+                          : 'Dark Mode'
+                    }
+                  >
+                    {theme === 'dark' ? (
+                      <Sun className="w-4 h-4 text-amber-400" />
+                    ) : (
+                      <Moon className="w-4 h-4" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onToggleLang}
+                    className="flex-1 min-h-[44px] flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700 cursor-pointer"
+                  >
+                    <Languages className="w-3.5 h-3.5" />
+                    <span>{t(UI_TEXT.common.switchLang, lang)}</span>
+                  </button>
+                </div>
               </div>
             </motion.aside>
           </div>
@@ -692,6 +854,36 @@ export const Layout: React.FC<LayoutProps> = ({
             <PWAInstallButton lang={lang} variant="compact" />
 
             {renderAccountBadge(true)}
+
+            <MotionButton
+              type="button"
+              onClick={toggleTheme}
+              title={
+                theme === 'dark'
+                  ? lang === 'ar'
+                    ? 'الوضع الفاتح'
+                    : 'Light Mode'
+                  : lang === 'ar'
+                    ? 'الوضع الداكن'
+                    : 'Dark Mode'
+              }
+              aria-label={
+                theme === 'dark'
+                  ? lang === 'ar'
+                    ? 'التبديل إلى الوضع الفاتح'
+                    : 'Switch to Light Mode'
+                  : lang === 'ar'
+                    ? 'التبديل إلى الوضع الداكن'
+                    : 'Switch to Dark Mode'
+              }
+              className="min-h-[36px] min-w-[36px] sm:min-h-[38px] sm:min-w-[38px] inline-flex items-center justify-center text-slate-700 hover:text-[#0B192C] border border-slate-200 rounded-full transition-colors shrink-0 cursor-pointer"
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-4 h-4 text-amber-400" />
+              ) : (
+                <Moon className="w-4 h-4" />
+              )}
+            </MotionButton>
 
             <MotionButton
               type="button"

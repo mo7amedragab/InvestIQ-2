@@ -2,11 +2,11 @@ import {
   COST_FACTORS_DATA,
   ELIGIBLE_ACTIVITIES_DATA,
   INCENTIVES_DATA,
+  MICRO_INVESTMENT_CHANNELS,
   OFFICIAL_DATA_GAPS_REGISTRY,
   RESEARCH_SOURCES,
   TARGET_MARKETS_DATA,
 } from '../data/researchData';
-import { formatMoney } from '../utils/money';
 import {
   BilingualText,
   CriterionScoreBreakdown,
@@ -17,8 +17,10 @@ import {
   IncentiveItem,
   InvestorPriorityKey,
   InvestorProjectInput,
+  MicroChannelEvaluation,
+  MicroInvestmentChannel,
+  MicroInvestorInput,
   PriorityDimensionScore,
-  ProjectScaleId,
   ScoringConfigValues,
   ShiftedIncentiveSummary,
   SourceRef,
@@ -79,43 +81,38 @@ export const PRIORITY_PRESETS: Record<
   },
 };
 
-/** Project size band derived from the capital the investor actually entered. */
-export function deriveProjectScale(capexUsd: number): ProjectScaleId {
-  if (!Number.isFinite(capexUsd) || capexUsd < 5000000) return 'small_medium';
-  if (capexUsd < 25000000) return 'large';
-  return 'mega_strategic';
-}
-
 export const DEFAULT_INVESTOR_PROFILE: InvestorProjectInput = {
   projectName: '',
   activityId: 'green_energy',
   primaryGoal: 'industrial_localization',
   targetMarkets: ['eu_africa_fta'],
-  capexUsd: 8000000,
+  capexUsd: 0,
   currency: 'USD',
+  projectScale: 'large',
   productsServices: '',
   infrastructureNeed: 'industrial_land_port',
   expectedJobs: 0,
-  productionWithinTwoYears: false,
+  productionWithinTwoYears: true,
   strategicGoldenLicense: false,
-  importsHeavyEquipment: false,
+  importsHeavyEquipment: true,
   needsSeaAirCorridor: false,
   costSensitivity: 'balanced',
   taxPriority: 'balanced',
-  freeZoneSubstanceReady: false,
+  freeZoneSubstanceReady: true,
   unrestrictedRepatriationPriority: false,
-  priorities: {
-    tax: 4,
-    customs: 4,
-    financial: 4,
-    legislative_admin: 3,
-    operating_costs: 4,
-    geography: 4,
-    infrastructure: 5,
-    logistics: 3,
-    market_access: 4,
-  },
+  priorities: { ...DEFAULT_PRIORITIES },
   customNotes: '',
+};
+
+export const DEFAULT_MICRO_PROFILE: MicroInvestorInput = {
+  investorName: '',
+  budgetAmount: 0,
+  currency: 'EGP',
+  goal: 'capital_preservation_income',
+  liquidityNeed: 'short_6_12m',
+  riskTolerance: 'low',
+  businessIdea: '',
+  wantsIslamicSharia: false,
 };
 
 const FX_MULTIPLIER_FROM_USD: Record<CurrencyCode, number> = {
@@ -514,9 +511,9 @@ export function computeWeightedComparisonScores(
   const capex = profile?.capexUsd ?? 0;
   const jobs = profile?.expectedJobs ?? 0;
   const activity = profile?.activityId ?? 'green_energy';
-  const markets = profile?.targetMarkets ?? [];
+  const markets = profile?.targetMarkets ?? ['eu_africa_fta'];
   const goal = profile?.primaryGoal ?? 'industrial_localization';
-  const scale = profile?.projectScale ?? deriveProjectScale(capex);
+  const scale = profile?.projectScale ?? 'large';
   const infraNeed = profile?.infrastructureNeed ?? 'industrial_land_port';
   const substanceReady = profile?.freeZoneSubstanceReady ?? true;
   const twoYears = profile?.productionWithinTwoYears ?? true;
@@ -657,8 +654,8 @@ export function analyzeProjectFit(
   const matchedMarkets = TARGET_MARKETS_DATA.filter((m) =>
     input.targetMarkets.includes(m.id)
   );
-  // No fallback market: an unselected market must not tilt the comparison.
-  const effectiveMarkets = matchedMarkets;
+  const effectiveMarkets =
+    matchedMarkets.length > 0 ? matchedMarkets : [TARGET_MARKETS_DATA[0]];
 
   const { dimensions: weightedDimensions, sczoneWeightedPct, jafzaWeightedPct } =
     computeWeightedComparisonScores(input.priorities, input, options?.scoringConfig);
@@ -806,7 +803,6 @@ export function analyzeProjectFit(
           en: `"${activityProfile.label.en}" aligns with SCZone core industrial priorities, supporting 50-year land usufruct and 0% customs on machinery and raw materials.`,
         },
         sourceIds: ['mped_2025', 'sczone_law_83_2002'],
-        weightKeys: ['infrastructure', 'operating_costs'],
       });
     }
     if (input.productionWithinTwoYears || input.capexUsd >= 5000000) {
@@ -817,7 +813,6 @@ export function analyzeProjectFit(
           en: 'Law 72/2017 enables a 50% investment cost tax deduction (up to 80% paid-up capital for 7 yrs) and a 50% industrial land refund if production begins within 2 years.',
         },
         sourceIds: ['egypt_investment_law_72_2017'],
-        weightKeys: ['tax', 'financial'],
       });
     }
     if (input.targetMarkets.includes('eu_africa_fta') || input.targetMarkets.includes('egypt_domestic')) {
@@ -828,7 +823,6 @@ export function analyzeProjectFit(
           en: 'SCZone unlocks FTA access to ~2B consumers (EU / COMESA / GAFTA / QIZ) while limiting Egyptian domestic-sale customs strictly to imported foreign components.',
         },
         sourceIds: ['mped_2025', 'sczone_law_83_2002'],
-        weightKeys: ['customs', 'market_access'],
       });
     }
   }
@@ -848,7 +842,6 @@ export function analyzeProjectFit(
           en: 'JAFZA hosts 11,000+ firms from 150+ countries (incl. 100+ Fortune Global 500) with turnkey DP World port-to-warehouse integration.',
         },
         sourceIds: ['jafza_official'],
-        weightKeys: ['logistics', 'market_access'],
       });
     }
     if (input.freeZoneSubstanceReady || input.taxPriority === 'ongoing_zero_qualifying') {
@@ -859,7 +852,6 @@ export function analyzeProjectFit(
           en: 'Under UAE Decree-Law 47/2022, Qualifying Free Zone Persons with economic substance retain 0% corporate tax on Qualifying Income beyond fixed 7-year windows.',
         },
         sourceIds: ['uae_corp_tax_47_2022'],
-        weightKeys: ['tax', 'legislative_admin'],
       });
     }
     if (input.needsSeaAirCorridor || input.targetMarkets.includes('mena_gcc') || input.unrestrictedRepatriationPriority) {
@@ -870,45 +862,8 @@ export function analyzeProjectFit(
           en: 'Direct adjacency between Jebel Ali Port and Al Maktoum Cargo Airport with Onsite Customs and unrestricted capital repatriation minimizes operational friction.',
         },
         sourceIds: ['jafza_official', 'uae_corp_tax_47_2022'],
-        weightKeys: ['logistics', 'geography', 'infrastructure'],
       });
     }
-  }
-
-  // Order the reasons by the priority weights that actually moved the score,
-  // then lead with a reason built from the investor's own top priorities.
-  const weightOfKeys = (keys?: InvestorPriorityKey[]) =>
-    (keys ?? []).reduce((sum, key) => sum + (dimByKey[key]?.weight ?? 0), 0);
-  primaryReasons.sort((a, b) => weightOfKeys(b.weightKeys) - weightOfKeys(a.weightKeys));
-
-  const rankedPriorityKeys = (Object.keys(dimByKey) as InvestorPriorityKey[])
-    .filter((key) => (dimByKey[key]?.weight ?? 0) >= 3)
-    .sort((a, b) => (dimByKey[b]?.weight ?? 0) - (dimByKey[a]?.weight ?? 0))
-    .slice(0, 2);
-
-  if (rankedPriorityKeys.length > 0) {
-    const arLines = rankedPriorityKeys.map((key) => {
-      const d = dimByKey[key];
-      const leader = d.sczoneRawScore >= d.jafzaRawScore ? 'SCZone' : 'JAFZA';
-      return `${d.label.ar} (وزن ${d.weight} من 5): SCZone ${d.sczoneRawScore.toFixed(1)} مقابل JAFZA ${d.jafzaRawScore.toFixed(1)}، والأفضل هنا ${leader}.`;
-    });
-    const enLines = rankedPriorityKeys.map((key) => {
-      const d = dimByKey[key];
-      const leader = d.sczoneRawScore >= d.jafzaRawScore ? 'SCZone' : 'JAFZA';
-      return `${d.label.en} (weight ${d.weight}/5): SCZone ${d.sczoneRawScore.toFixed(1)} vs JAFZA ${d.jafzaRawScore.toFixed(1)}, ${leader} leads here.`;
-    });
-    primaryReasons.unshift({
-      title: {
-        ar: 'الأسباب اللي حرّكت النتيجة حسب أولوياتك',
-        en: 'What moved your score, given your priorities',
-      },
-      detail: {
-        ar: `أعلى أولويتين عندك: ${arLines.join(' ')} لو غيّرت الأوزان، الترتيب ده بيتغيّر معاه.`,
-        en: `Your two heaviest priorities: ${enLines.join(' ')} Change the weights and this ordering changes with them.`,
-      },
-      sourceIds: [],
-      weightKeys: rankedPriorityKeys,
-    });
   }
 
   if (primaryReasons.length < 2) {
@@ -962,10 +917,20 @@ export function analyzeProjectFit(
     });
   }
 
-  // Profile completeness & inconclusive handling
+  // Profile completeness & inconclusive handling (strict zero-default check)
   const profileGaps: BilingualText[] = [];
-  let filledChecks = 4; // activityId, primaryGoal, capexUsd, expectedJobs are pre-populated
+  let filledChecks = 2; // activityId & primaryGoal are selected
   const totalChecks = 10;
+
+  if (input.capexUsd > 0) filledChecks += 1;
+  else {
+    profileGaps.push({
+      ar: 'لم يتم إدخال رأس المال الفعلي للمشروع بعد — أدخل ميزانيتك بدقة للحصول على تقييم مالي موثق.',
+      en: 'Actual project budget/CAPEX has not been entered yet — enter your real capital for accurate evaluation.',
+    });
+  }
+
+  if (input.expectedJobs > 0) filledChecks += 1;
 
   if (input.projectName.trim().length > 0) filledChecks += 1;
   else {
@@ -1049,9 +1014,7 @@ export function analyzeProjectFit(
         : 9
       : 22.5;
 
-  const baseCapex = Math.max(10000, input.capexUsd);
-  const suggestedDurationYears = input.activityId === 'trade_reexport' ? 5 : 7;
-
+  const baseCapex = Math.max(0, input.capexUsd);
   const outCurrency: CurrencyCode = input.currency ?? 'USD';
   const fx = FX_MULTIPLIER_FROM_USD[outCurrency] ?? 1;
 
@@ -1071,16 +1034,25 @@ export function analyzeProjectFit(
             en: 'Dual-Hub Fit: Close Trade-Off Between SCZone & JAFZA',
           };
 
+  const budgetNoteAr =
+    input.capexUsd > 0
+      ? `بحجم استثمار $${input.capexUsd.toLocaleString('en-US')}`
+      : 'بحسب نوع النشاط المختار (لم يُدخل رأس المال بعد)';
+  const budgetNoteEn =
+    input.capexUsd > 0
+      ? `($${input.capexUsd.toLocaleString('en-US')} CAPEX)`
+      : '(budget not yet entered)';
+
   const executiveSummary =
     recommendedZone === 'sczone'
       ? {
-          ar: `بناءً على بيانات مشروع «${input.projectName || activityProfile.label.ar}» وأوزان الأولويات التسع بحجم استثمار ${formatMoney(input.capexUsd, input.currency, 'ar')}، تتفوق SCZone (${sczoneTotalScore}/100 مقابل ${jafzaTotalScore}/100) بفضل مواءمة النشاط الصناعي، وخصم 50% من التكلفة الاستثمارية، وحزمة النفاذ لاتفاقيات التجارة الحرة أو السوق المصري.`,
-          en: `Based on "${input.projectName || activityProfile.label.en}" (${formatMoney(input.capexUsd, input.currency, 'en')} CAPEX) and your 9 weighted priorities, SCZone leads (${sczoneTotalScore}/100 vs. ${jafzaTotalScore}/100) driven by industrial priority fit, 50% CAPEX tax deduction, and FTA/domestic access.`,
+          ar: `بناءً على بيانات مشروع «${input.projectName || activityProfile.label.ar}» وأوزان الأولويات التسع ${budgetNoteAr}، تتفوق SCZone (${sczoneTotalScore}/100 مقابل ${jafzaTotalScore}/100) بفضل مواءمة النشاط الصناعي، وخصم 50% من التكلفة الاستثمارية، وحزمة النفاذ لاتفاقيات التجارة الحرة أو السوق المصري.`,
+          en: `Based on "${input.projectName || activityProfile.label.en}" ${budgetNoteEn} and your 9 weighted priorities, SCZone leads (${sczoneTotalScore}/100 vs. ${jafzaTotalScore}/100) driven by industrial priority fit, 50% CAPEX tax deduction, and FTA/domestic access.`,
         }
       : recommendedZone === 'jafza'
         ? {
-            ar: `بناءً على بيانات مشروع «${input.projectName || activityProfile.label.ar}» وأوزان الأولويات التسع، تتفوق جافزا (${jafzaTotalScore}/100 مقابل ${sczoneTotalScore}/100) بفضل نظام ضريبة 0% على الدخل المؤهل، ومنظومة الربط البحري-الجوي وخدمات Onsite Customs، وحرية تحويل الأرباح.`,
-            en: `Based on "${input.projectName || activityProfile.label.en}" and your 9 weighted priorities, JAFZA leads (${jafzaTotalScore}/100 vs. ${sczoneTotalScore}/100) via 0% Qualifying Income tax, turnkey Sea-Air Onsite Customs integration, and unrestricted profit repatriation.`,
+            ar: `بناءً على بيانات مشروع «${input.projectName || activityProfile.label.ar}» وأوزان الأولويات التسع ${budgetNoteAr}، تتفوق جافزا (${jafzaTotalScore}/100 مقابل ${sczoneTotalScore}/100) بفضل نظام ضريبة 0% على الدخل المؤهل، ومنظومة الربط البحري-الجوي وخدمات Onsite Customs، وحرية تحويل الأرباح.`,
+            en: `Based on "${input.projectName || activityProfile.label.en}" ${budgetNoteEn} and your 9 weighted priorities, JAFZA leads (${jafzaTotalScore}/100 vs. ${sczoneTotalScore}/100) via 0% Qualifying Income tax, turnkey Sea-Air Onsite Customs integration, and unrestricted profit repatriation.`,
           }
         : {
             ar: `تتقارب ملاءمة المنطقتين لمشروعك (SCZone: ${sczoneTotalScore}/100 مقابل JAFZA: ${jafzaTotalScore}/100). إذا كانت أولويتك خفض التكلفة الرأسمالية والتصنيع للسوق الأوروبي/الأفريقي والمصري فاختر SCZone، وإذا كانت الأولوية لسرعة إعادة التصدير الخليجي والضريبة الصفرية الدائمة فاختر JAFZA.`,
@@ -1131,9 +1103,8 @@ export function analyzeProjectFit(
       zoneId: targetZoneForCalc,
       sector: activityProfile.label.en,
       currency: outCurrency,
-      initialInvestment: Math.round(baseCapex * fx),
+      initialInvestment: baseCapex > 0 ? Math.round(baseCapex * fx) : 0,
       taxRatePct: suggestedTaxRate,
-      suggestedDurationYears,
       useSectorAShield,
     },
   };
@@ -1191,8 +1162,8 @@ export function compareDecisionScenarios(
 
   if (baselineInput.capexUsd !== simulatedInput.capexUsd) {
     causalSummary.push({
-      ar: `تعديل رأس المال الاستثماري من ${formatMoney(baselineInput.capexUsd, baselineInput.currency, 'ar')} إلى ${formatMoney(simulatedInput.capexUsd, simulatedInput.currency, 'ar')} غيّر جدوى خصم 50% CAPEX وأهلية الرخصة الذهبية.`,
-      en: `Adjusting CAPEX from ${formatMoney(baselineInput.capexUsd, baselineInput.currency, 'en')} to ${formatMoney(simulatedInput.capexUsd, simulatedInput.currency, 'en')} impacted 50% CAPEX deduction impact and Golden License eligibility.`,
+      ar: `تعديل رأس المال الاستثماري من $${baselineInput.capexUsd.toLocaleString('en-US')} إلى $${simulatedInput.capexUsd.toLocaleString('en-US')} غيّر جدوى خصم 50% CAPEX وأهلية الرخصة الذهبية.`,
+      en: `Adjusting CAPEX from $${baselineInput.capexUsd.toLocaleString('en-US')} to $${simulatedInput.capexUsd.toLocaleString('en-US')} impacted 50% CAPEX deduction impact and Golden License eligibility.`,
     });
   }
 
@@ -1241,3 +1212,117 @@ export function compareDecisionScenarios(
     causalSummary,
   };
 }
+
+export function evaluateMicroInvestorOptions(input: MicroInvestorInput): MicroChannelEvaluation[] {
+  const budgetEgpEquivalent =
+    input.currency === 'EGP'
+      ? input.budgetAmount
+      : input.currency === 'AED'
+        ? input.budgetAmount * (50 / 3.6725)
+        : input.budgetAmount * 50;
+
+  return (MICRO_INVESTMENT_CHANNELS as unknown as MicroInvestmentChannel[])
+    .map((channel) => {
+      const currencySupported =
+        channel.supportedCurrencies.includes(input.currency) || input.currency === 'USD';
+      const meetsMin = budgetEgpEquivalent >= channel.minAmountEgp;
+      let score = 55;
+
+      if (!meetsMin && input.budgetAmount > 0) {
+        score -= 38;
+      } else if (meetsMin) {
+        score += 15;
+      }
+
+      if (input.currency === 'AED' && channel.id === 'uae_retail_regulated') {
+        score += 25;
+      } else if (input.currency === 'EGP' && channel.id === 'uae_retail_regulated') {
+        score -= 22;
+      }
+
+      if (input.goal === 'capital_preservation_income') {
+        if (channel.id === 'egypt_bank_cds' || channel.id === 'uae_retail_regulated') score += 20;
+        if (channel.id === 'egypt_tbills') score += 16;
+        if (channel.id === 'fra_mutual_funds') score += 12;
+        if (channel.id === 'msmeda_micro_enterprise') score -= 18;
+      } else if (input.goal === 'balanced_growth') {
+        if (channel.id === 'fra_mutual_funds') score += 22;
+        if (channel.id === 'egypt_bank_cds' || channel.id === 'uae_retail_regulated') score += 10;
+        if (channel.id === 'regulated_gold') score += 8;
+      } else if (input.goal === 'inflation_hedge') {
+        if (channel.id === 'regulated_gold') score += 26;
+        if (channel.id === 'fra_mutual_funds') score += 16;
+      } else if (input.goal === 'micro_business_launch') {
+        if (channel.id === 'msmeda_micro_enterprise') score += 28;
+        if (channel.id === 'fra_mutual_funds') score += 6;
+      }
+
+      if (input.liquidityNeed === 'anytime') {
+        if (channel.id === 'fra_mutual_funds' || channel.id === 'regulated_gold') score += 12;
+        if (channel.id === 'egypt_bank_cds') score -= 10;
+      } else if (input.liquidityNeed === 'long_3y_plus') {
+        if (channel.id === 'egypt_bank_cds' || channel.id === 'regulated_gold') score += 10;
+      }
+
+      if (input.riskTolerance === 'low') {
+        if (channel.riskLevel === 'low') score += 12;
+        if (channel.riskLevel === 'high') score -= 22;
+      } else if (input.riskTolerance === 'high') {
+        if (channel.riskLevel === 'high' || channel.riskLevel === 'moderate') score += 10;
+      }
+
+      if (input.wantsIslamicSharia && !channel.shariaOptionAvailable) {
+        score -= 35;
+      }
+
+      if (!currencySupported) score -= 15;
+
+      const clampedScore = Math.min(98, Math.max(12, Math.round(score)));
+
+      const eligibleForBudget = input.budgetAmount <= 0 ? true : meetsMin;
+
+      const eligibilityReason: BilingualText = !eligibleForBudget
+        ? {
+            ar: `المبلغ المدخل (${input.budgetAmount.toLocaleString('en-US')} ${input.currency}) أقل من الحد الأدنى الرسمي لهذه الأداة (${channel.minAmountEgp.toLocaleString('en-US')} ج.م). البديل المناسب لميزانيتك هو الصناديق النقدية أو الشهادات المرخصة.`,
+            en: `Entered budget (${input.budgetAmount.toLocaleString('en-US')} ${input.currency}) is below the official ${channel.minAmountEgp.toLocaleString('en-US')} EGP minimum for this vehicle.`,
+          }
+        : {
+            ar: `ميزانيتك متوافقة مع الحد الأدنى الرسمي (${channel.minAmountEgp.toLocaleString('en-US')} ج.م فأكثر) وتخضع لإشراف ${channel.regulator.ar}.`,
+            en: `Your budget meets the official entry threshold (${channel.minAmountEgp.toLocaleString('en-US')} EGP+) under ${channel.regulator.en}.`,
+          };
+
+      const keyCaution: BilingualText =
+        channel.id === 'egypt_tbills'
+          ? {
+              ar: 'يخضع العائد لضريبة 20% من المنبع ولا يُقبل في العطاء الأولي بأقل من 25,000 ج.م.',
+              en: 'Subject to 20% withholding tax and 25,000 EGP primary auction minimum.',
+            }
+          : channel.id === 'msmeda_micro_enterprise'
+            ? {
+                ar: 'العائد غير مضمون ويتطلب دراسة تكاليف التشغيل والمبيعات الواقعية عبر الحاسبة.',
+                en: 'Returns are not guaranteed and require realistic sales/OpEx validation in the Calculator.',
+              }
+            : channel.id === 'regulated_gold'
+              ? {
+                  ar: 'لا يدر عائدًا دوريًا ويتحمل مصنعية الشراء، لذا يُفضل للاحتفاظ المتوسط/الطويل.',
+                  en: 'Generates no coupon income and carries making spreads; suited to medium/long holding.',
+                }
+              : {
+                  ar: 'النسب والعوائد متغيرة وتُصدر دوريًا من الجهة الرسمية — تحقق من السعر المنشور اليوم قبل التنفيذ.',
+                  en: 'Rates change periodically — verify today’s official published terms before committing.',
+                };
+
+      return {
+        channel,
+        eligibleForBudget,
+        fitScore: clampedScore,
+        eligibilityReason,
+        keyCaution,
+      };
+    })
+    .sort((a, b) => {
+      if (a.eligibleForBudget !== b.eligibleForBudget) return a.eligibleForBudget ? -1 : 1;
+      return b.fitScore - a.fitScore;
+    });
+}
+

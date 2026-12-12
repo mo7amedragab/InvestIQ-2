@@ -1,18 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Building2,
   CheckCircle2,
   Coins,
   Download,
   Globe,
+  Moon,
   RotateCcw,
   Save,
   Settings,
   ShieldCheck,
+  Sun,
   UserCheck,
 } from 'lucide-react';
 import { AnimatedIconBadge, MotionButton } from '../components/MotionPrimitives';
 import { useAuth } from '../context/AuthContext';
 import { useInvestorProfile } from '../context/InvestorProfileContext';
+import { useTheme } from '../context/ThemeContext';
 import { UI_TEXT, t } from '../i18n/translations';
 import { CurrencyCode, Language, PageId } from '../types';
 
@@ -40,7 +44,15 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     updateProfileMetadata,
     resendVerification,
   } = useAuth();
-  const { profile: activeProject, setProfile: setActiveProject, resetProfile } = useInvestorProfile();
+  const {
+    investorTier,
+    setInvestorTier,
+    profile: activeProject,
+    setProfile: setActiveProject,
+    resetProfile,
+    resetMicroProfile,
+  } = useInvestorProfile();
+  const { theme, setTheme } = useTheme();
 
   const [displayName, setDisplayName] = useState(profile?.displayName || user?.displayName || '');
   const [companyName, setCompanyName] = useState(profile?.companyName || '');
@@ -199,6 +211,74 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             >
               {t(UI_TEXT.common.switchLang, lang)}
             </MotionButton>
+          </div>
+
+          <div className="space-y-2.5 pt-2 border-t border-slate-100">
+            <div className="flex items-center gap-2 text-sm font-bold text-[#0B192C]">
+              {theme === 'dark' ? (
+                <Moon className="w-4 h-4 text-amber-500" />
+              ) : (
+                <Sun className="w-4 h-4 text-amber-600" />
+              )}
+              <span>{lang === 'ar' ? 'مظهر المنصة (الوضع الليلي / النهاري)' : 'Display Theme (Light / Dark)'}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setTheme('light')}
+                className={`min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+                  theme === 'light'
+                    ? 'bg-[#0B192C] text-amber-300 border-[#0B192C]'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                <Sun className="w-4 h-4" />
+                <span>{lang === 'ar' ? 'الوضع النهاري (أبيض)' : 'Light Mode'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTheme('dark')}
+                className={`min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+                  theme === 'dark'
+                    ? 'bg-[#0B192C] text-amber-300 border-[#0B192C]'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                <Moon className="w-4 h-4" />
+                <span>{lang === 'ar' ? 'الوضع الليلي (داكن)' : 'Dark Mode'}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-2.5 pt-2 border-t border-slate-100">
+            <div className="flex items-center gap-2 text-sm font-bold text-[#0B192C]">
+              <Building2 className="w-4 h-4 text-emerald-700" />
+              <span>{lang === 'ar' ? 'مسار المستثمر الافتراضي' : 'Active Investor Track'}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setInvestorTier('micro_retail')}
+                className={`min-h-[42px] rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+                  investorTier === 'micro_retail'
+                    ? 'bg-amber-500 text-[#0B192C] border-amber-500'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                {lang === 'ar' ? 'مستثمر مبتدئ / صغير (10,000+)' : 'Small / Beginner (10K+)'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setInvestorTier('enterprise_zone')}
+                className={`min-h-[42px] rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+                  investorTier === 'enterprise_zone'
+                    ? 'bg-[#0B192C] text-amber-300 border-[#0B192C]'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                {lang === 'ar' ? 'شركات ومصانع بالملايين' : 'Enterprise / Industrial'}
+              </button>
+            </div>
           </div>
 
           <div className="space-y-2.5 pt-2 border-t border-slate-100">
@@ -366,6 +446,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   type="button"
                   onClick={() => {
                     resetProfile();
+                    resetMicroProfile();
                     setConfirmReset(false);
                     setNotice(lang === 'ar' ? 'تمت إعادة ضبط مسودة المشروع.' : 'Active project draft reset.');
                   }}

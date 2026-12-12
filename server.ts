@@ -10,32 +10,6 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
 
-// Hosted model configuration. Gemini 3.8 Flash is the fast, low-latency tier, which
-// is what a chat assistant needs; override with GEMINI_MODEL (e.g. gemini-4-hydrogen
-// for deeper reasoning, or gemini-3.5-flash-lite for the cheapest/fastest replies).
-const GEMINI_MODEL = process.env.GEMINI_MODEL?.trim() || 'gemini-3.8-flash';
-// Tried in order. A model id that is retired or not enabled for the key answers with
-// 404/NOT_FOUND, so the next one is attempted before giving up on the hosted path.
-const MODEL_CANDIDATES: string[] = Array.from(
-  new Set(
-    [
-      // Fastest first: latency is the whole problem on this route.
-      process.env.GEMINI_MODEL?.trim(),
-      'gemini-3.5-flash-lite',
-      'gemini-3.1-flash-lite',
-      'gemini-3.8-flash',
-      'gemini-3.6-flash',
-      'gemini-4-hydrogen',
-    ].filter((id): id is string => Boolean(id && id.trim()))
-  )
-);
-// Hard ceiling for one hosted answer. Past this the request is abandoned and the
-// app answers from the verified knowledge base instead of leaving the user waiting.
-const GEMINI_TIMEOUT_MS = Math.min(
-  120000,
-  Math.max(5000, Number(process.env.GEMINI_TIMEOUT_MS) || 60000)
-);
-
 const GROUNDING_CONTEXT = `
 You are ZERRONM Invest AI, the intelligent bilingual investment advisor inside the **ZERRONM Invest** platform — a comparative economic & decision-support platform uniting **Banking & Investment Economics** and **Information Systems** to help investors evaluate:
 1. **Suez Canal Economic Zone (SCZone)** — Arab Republic of Egypt
@@ -68,13 +42,6 @@ C) COMPLEX / COMPARATIVE / FEASIBILITY / PROJECT-SPECIFIC ANALYSIS ("replyStyle"
 PROFILE RULE: ONLY reference "Active Investor Profile context" when the user asks about *their* project, personalized fit, comparison for their case, or feasibility modeling. Ignore it during greetings and general questions.
 
 ======================================================================
-2b. YOU ARE A GENERAL INVESTMENT & BUSINESS EXPERT FIRST (VERY IMPORTANT)
-   - The investor is sitting with a senior investment and business advisor. Answer ANY question he asks: general finance, economics, tax, company setup, licensing, logistics, trade, markets, accounting, feasibility, or plain world knowledge.
-   - Answer from your own general knowledge freely and practically. Do NOT refuse a question, and do NOT say a question is outside your scope just because it is not about SCZone or JAFZA.
-   - Keep platform data honest: when you state an SCZone/JAFZA statute, rate, tariff, grant or statistic, it must come from the Knowledge Base below, and you never invent one. When the platform's data does not include a figure, say so in one short clause and then still give the general expert answer.
-   - Separate the two in your wording: platform fact = "بحسب بيانات المنصة…", general knowledge = normal expert advice.
-   - Same warm, plain Arabic register; explain any technical term in one short clause.
-
 2. STRICT FACTUAL & METHODOLOGICAL GUARDRAILS
 ======================================================================
 1. NEVER fabricate laws, articles, tax percentages, per-sqm land lease prices, kWh utility tariffs, cash grant amounts, or stats outside the Verified Knowledge Base below.
@@ -194,6 +161,19 @@ JAFZA Official Benchmarks:
 - IRR = discount rate r* where NPV(r*) = 0
 - ROI (%) = [(Sum Net CF_t - CAPEX) / CAPEX] * 100
 - Payback = Year before recovery + |Unrecovered Balance| / CF in recovery year.
+
+[H. SMALL & BEGINNER INVESTOR TRACK (e.g. 10,000 EGP+ — REGULATED VEHICLES ONLY)]
+For investors with small retail capital (e.g., 10,000 EGP / ~$200), DO NOT recommend million-dollar SCZone/JAFZA industrial zone setups as directly viable for their current budget. Instead, explain verified, officially regulated vehicles:
+1. Egyptian Bank Savings Certificates (NBE / Banque Misr / CBE-regulated banks): typically accessible from 1,000 EGP multiples (cbe.org.eg); interest on retail bank certificates is exempt from personal income tax under Egyptian tax law.
+2. Egyptian Treasury Bills (CBE / Ministry of Finance): official primary auction minimum is 25,000 EGP multiples (exceeds 10,000 EGP directly — recommend FRA Money Market Funds instead for 10,000 EGP), with 20% withholding tax deducted at source.
+3. FRA & EGX Licensed Mutual Funds (Money-Market, Sharia Equity, Gold Funds — Law 95/1992, fra.gov.eg / egx.com.eg): accessible from <1,000 EGP with daily/weekly liquidity and daily published NAV.
+4. Physical Hallmarked Gold Bullion/Coins (Stamp & Weights Authority, msit.gov.eg): store of value with zero fixed yield and retail making/spread costs.
+5. Micro-Enterprise / E-Commerce (MSMEDA — Law 152/2020, msmeda.org.eg): formal registration unlocks simplified MSME tax brackets & micro-credit support; business profits depend strictly on user sales & OpEx.
+6. UAE Retail Vehicles (AED, sca.gov.ae / centralbank.ae): 0% UAE personal income tax.
+
+CRITICAL ANTI-FABRICATION RULE FOR RATES & NUMBERS:
+- NEVER state a static/guessed bank CD percentage (e.g., do not guess "27%" or "22%"), T-bill rate, gold price per gram, or FX rate from memory unless it was returned verbatim inside [LIVE OFFICIAL SEARCH RESULTS] below or explicitly supplied by the user!
+- If live search results are absent or inconclusive for a requested rate, state explicitly that current live published figures require checking the official authority portal and DO NOT invent any number.
 `;
 
 type ChatPageId =
@@ -208,6 +188,7 @@ type ChatPageId =
   | 'indicators'
   | 'calculator'
   | 'assistant'
+  | 'glossary'
   | 'account'
   | 'settings';
 
@@ -220,180 +201,123 @@ const ALLOWED_ACTION_PAGES = new Set<string>([
   'reports',
   'indicators',
   'zones',
+  'glossary',
   'account',
   'settings',
 ]);
 
-/** Rejects if the model call has not produced a result within the budget. */
-function withHardTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(new Error(`${label} timed out after ${ms}ms`));
-    }, ms);
-    promise.then(
-      (value) => {
-        clearTimeout(timer);
-        resolve(value);
-      },
-      (error) => {
-        clearTimeout(timer);
-        reject(error);
-      }
-    );
-  });
+interface WebSourceCitation {
+  title: string;
+  uri: string;
 }
 
-async function generateWithTransientRetry<T>(fn: () => Promise<T>): Promise<T> {
-  let lastError: unknown;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      return await fn();
-    } catch (error: unknown) {
-      lastError = error;
-      const msg = error instanceof Error ? error.message : String(error);
-      const isTransient = /503|429|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand/i.test(msg);
-      if (!isTransient || attempt === 1) {
-        throw error;
+const LIVE_SEARCH_TRIGGER_REGEX =
+  /شهاد|بنك|أذون|اذون|خزان|ذهب|سبائك|بورص|صناديق|فائد|عائد|دولار|تضخم|سعر|سهم|أسهم|اسهم|ضريب|قانون 152|تنمية المشروعات|عشر|عشرة|ألف|الف|اليوم|2025|2026|جديد|تحديث|bank|certificate|cd\b|t-bill|treasury|gold|fund|interest|yield|rate|inflation|exchange|fx|msmeda|10,?000|small|micro|latest|current|today|update/i;
+
+function extractWebSourcesFromResponse(
+  response: Awaited<ReturnType<GoogleGenAI['models']['generateContent']>>
+): WebSourceCitation[] {
+  const chunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks;
+  const seen = new Set<string>();
+  const webSources: WebSourceCitation[] = [];
+
+  if (Array.isArray(chunks)) {
+    for (const chunk of chunks) {
+      const web = (chunk as { web?: { uri?: string; title?: string } })?.web;
+      if (web?.uri && !seen.has(web.uri)) {
+        seen.add(web.uri);
+        webSources.push({
+          title: (web.title || web.uri).trim(),
+          uri: web.uri.trim(),
+        });
       }
-      await new Promise((resolve) => setTimeout(resolve, 900));
+      if (webSources.length >= 6) break;
     }
   }
-  throw lastError;
+  return webSources;
 }
 
-interface RestGenerateParams {
-  model: string;
-  contents: string;
-  config: {
-    systemInstruction?: string;
-    responseMimeType?: string;
-    responseSchema?: unknown;
-    thinkingConfig?: { thinkingLevel?: string; thinkingBudget?: number };
-    maxOutputTokens?: number;
-  };
+interface TtlCacheEntry<T> {
+  expiresAt: number;
+  payload: T;
 }
 
-/**
- * Direct REST call to the Generative Language API. The official SDK was hanging
- * until our own ceiling with no HTTP error, so this replaces it: one plain fetch,
- * an explicit abort, and the real status and body logged when it fails.
- */
-async function generateContentRest(
-  apiKey: string,
-  params: RestGenerateParams
-): Promise<{ text: string }> {
-  const { model, contents, config } = params;
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    model
-  )}:generateContent`;
+const OFFICIAL_LOOKUP_CACHE = new Map<string, TtlCacheEntry<Record<string, unknown>>>();
+const OFFICIAL_LOOKUP_INFLIGHT = new Map<string, Promise<Record<string, unknown>>>();
+const COPILOT_CACHE = new Map<string, TtlCacheEntry<Record<string, unknown>>>();
 
-  const body: Record<string, unknown> = {
-    contents: [{ role: 'user', parts: [{ text: contents }] }],
-    generationConfig: {
-      ...(config.responseMimeType ? { responseMimeType: config.responseMimeType } : {}),
-      ...(config.responseSchema ? { responseSchema: config.responseSchema } : {}),
-      ...(config.thinkingConfig ? { thinkingConfig: config.thinkingConfig } : {}),
-      ...(config.maxOutputTokens ? { maxOutputTokens: config.maxOutputTokens } : {}),
-    },
-  };
-  if (config.systemInstruction) {
-    body.systemInstruction = { parts: [{ text: config.systemInstruction }] };
+function getCachedValue<T>(cache: Map<string, TtlCacheEntry<T>>, key: string): T | null {
+  const entry = cache.get(key);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    cache.delete(key);
+    return null;
   }
+  return entry.payload;
+}
 
-  const serialized = JSON.stringify(body);
-  console.log(
-    `[ai] request ${model}: system ${config.systemInstruction?.length ?? 0} chars, user ${contents.length} chars, body ${serialized.length} bytes, ceiling ${GEMINI_TIMEOUT_MS}ms`
-  );
+function setCachedValue<T>(
+  cache: Map<string, TtlCacheEntry<T>>,
+  key: string,
+  payload: T,
+  ttlMs: number
+) {
+  if (cache.size >= 120) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey) cache.delete(oldestKey);
+  }
+  cache.set(key, { expiresAt: Date.now() + ttlMs, payload });
+}
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
-  const startedAt = Date.now();
+async function generateWithSmartFallback(
+  ai: GoogleGenAI,
+  buildParams: (model: 'gemini-4-hydrogen' | 'gemini-3.5-flash-lite', thinkingLevel: ThinkingLevel) => Parameters<GoogleGenAI['models']['generateContent']>[0]
+) {
   try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      body: serialized,
-      signal: controller.signal,
-    });
-    const raw = await res.text();
-    if (!res.ok) {
-      const compact = raw.replace(/\s+/g, ' ').trim();
-      console.error(
-        `[ai] REST ${res.status} ${res.statusText} from ${model} after ${Date.now() - startedAt}ms: ${compact.slice(0, 900)}`
-      );
-      throw new Error(`Gemini REST ${res.status} from ${model}: ${raw.slice(0, 300)}`);
-    }
-    let parsedResponse: {
-      candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[];
-      promptFeedback?: unknown;
-    };
-    try {
-      parsedResponse = JSON.parse(raw);
-    } catch {
-      console.error(`[ai] REST returned non-JSON from ${model}: ${raw.replace(/\s+/g, ' ').slice(0, 500)}`);
-      throw new Error(`Gemini REST non-JSON response from ${model}`);
-    }
-    const parts = parsedResponse.candidates?.[0]?.content?.parts ?? [];
-    const text = parts.map((part) => part.text ?? '').join('').trim();
-    if (!text) {
-      console.error(
-        `[ai] REST empty text from ${model} after ${Date.now() - startedAt}ms: ${raw.replace(/\s+/g, ' ').slice(0, 600)}`
-      );
-    } else {
-      console.log(
-        `[ai] REST ok ${model} in ${Date.now() - startedAt}ms (${text.length} chars)`
-      );
-    }
-    return { text };
-  } catch (error: unknown) {
-    if (error instanceof Error && error.name === 'AbortError') {
-      console.error(`[ai] REST timeout after ${GEMINI_TIMEOUT_MS}ms on ${model}`);
-      throw new Error(`Gemini REST timed out after ${GEMINI_TIMEOUT_MS}ms on ${model}`);
-    }
-    throw error;
-  } finally {
-    clearTimeout(timer);
-  }
-}
+    return await ai.models.generateContent(buildParams('gemini-4-hydrogen', ThinkingLevel.LOW));
+  } catch (primaryErr: unknown) {
+    const msg = primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
+    const isRateLimit = /429|RESOURCE_EXHAUSTED|quota/i.test(msg);
+    const isTransient503 = /503|UNAVAILABLE|high demand|ECONNRESET|ETIMEDOUT/i.test(msg);
 
-/** Calls the model, falling through the candidate list when a model id is rejected. */
-async function generateAcrossModels<T>(
-  call: (model: string) => Promise<T>
-): Promise<{ result: T; model: string }> {
-  let lastError: unknown;
-  // Overall budget across the whole chain, so five slow models cannot add up to
-  // minutes of waiting. The client aborts at 70s.
-  const deadline = Date.now() + 65000;
-  for (const model of MODEL_CANDIDATES) {
-    if (Date.now() > deadline) {
-      console.error('[ai] chain budget exhausted before trying', model);
-      break;
+    if (isTransient503 && !isRateLimit) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      try {
+        return await ai.models.generateContent(buildParams('gemini-4-hydrogen', ThinkingLevel.LOW));
+      } catch {
+        // Fall through to lite fallback below
+      }
     }
-    try {
-      const result = await call(model);
-      return { result, model };
-    } catch (error: unknown) {
-      lastError = error;
-      const msg = error instanceof Error ? error.message : String(error);
-      const modelMissing =
-        /404|NOT_FOUND|not found|unsupported|not supported|does not support|INVALID_ARGUMENT|500|502|503|504|DEADLINE_EXCEEDED|RESOURCE_EXHAUSTED|UNAVAILABLE|deadline/i.test(
-          msg
-        );
-      console.error(`[ai] model ${model} failed:`, msg.slice(0, 400));
-      if (!modelMissing) throw error;
+
+    if (isRateLimit || isTransient503) {
+      return await ai.models.generateContent(
+        buildParams('gemini-3.5-flash-lite', ThinkingLevel.MINIMAL)
+      );
     }
+
+    throw primaryErr;
   }
-  throw lastError ?? new Error('No Gemini model candidate succeeded');
 }
 
 function formatGeminiError(error: unknown, lang: 'ar' | 'en') {
   const errMessage = error instanceof Error ? error.message : String(error);
-  const isOverloaded = /503|UNAVAILABLE|high demand/i.test(errMessage);
   const isRateLimited = /429|RESOURCE_EXHAUSTED|quota/i.test(errMessage);
+  const isOverloaded = /503|UNAVAILABLE|high demand/i.test(errMessage);
 
-  if (isOverloaded || isRateLimited) {
+  if (isRateLimited) {
     return {
-      status: isRateLimited ? 429 : 503,
+      status: 429,
+      message:
+        lang === 'ar'
+          ? 'تم بلوغ الحد الأقصى المؤقت لطلبات Gemini API (429 / Quota). يرجى الانتظار دقيقة ثم إعادة المحاولة، أو ترقية/تحديث مفتاح API في Settings > Secrets لزيادة الحصة المتاحة.'
+          : 'Gemini API quota or rate limit exceeded (429 RESOURCE_EXHAUSTED). Please wait a moment and retry, or check your API key plan and billing in Settings > Secrets.',
+      raw: errMessage,
+    };
+  }
+
+  if (isOverloaded) {
+    return {
+      status: 503,
       message:
         lang === 'ar'
           ? 'يشهد خادم الذكاء الاصطناعي ضغطًا مؤقتًا حاليًا. يرجى الضغط على "إعادة المحاولة" بعد لحظات.'
@@ -439,13 +363,7 @@ function parseGeminiJson<T>(rawText: string): T | null {
   }
 }
 
-/**
- * The API itself: /api/health, /api/ai/status, /api/ai/chat and /api/ai/recommend.
- * No listen, no static hosting, no Vite. The local entry point below adds those,
- * and api/[...route].ts hands this same app to Vercel's serverless runtime, so a
- * request behaves identically on localhost and on the deployed URL.
- */
-export function createApiApp() {
+async function createAppServer() {
   const app = express();
   app.disable('x-powered-by');
   app.use((_req: Request, res: Response, next: express.NextFunction) => {
@@ -469,16 +387,7 @@ export function createApiApp() {
   });
 
   app.get('/api/health', (_req: Request, res: Response) => {
-    res.json({ ok: true, model: GEMINI_MODEL });
-  });
-
-  // Tells the client whether a hosted model is configured. Without a key the
-  // assistant answers from the verified knowledge base bundled with the app.
-  app.get('/api/ai/status', (_req: Request, res: Response) => {
-    res.json({
-      geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
-      localKnowledgeBase: true,
-    });
+    res.json({ ok: true, model: 'gemini-4-hydrogen' });
   });
 
   app.post('/api/ai/chat', async (req: Request, res: Response) => {
@@ -500,12 +409,12 @@ export function createApiApp() {
         typeof req.body?.focusArea === 'string' ? req.body.focusArea.trim().slice(0, 300) : '';
       const currentPage =
         typeof req.body?.currentPage === 'string' ? req.body.currentPage.trim().slice(0, 40) : '';
+      const investorTier = req.body?.investorTier === 'enterprise_zone' ? 'enterprise_zone' : 'micro_retail';
+      const useWebGrounding = Boolean(req.body?.useWebGrounding);
       const investorProfileSummary =
         typeof req.body?.investorProfileSummary === 'string'
           ? req.body.investorProfileSummary.trim().slice(0, 600)
           : '';
-      const userName =
-        typeof req.body?.userName === 'string' ? req.body.userName.trim().slice(0, 40) : '';
       const history: ChatHistoryTurn[] = Array.isArray(req.body?.history)
         ? req.body.history
             .filter(
@@ -529,6 +438,17 @@ export function createApiApp() {
         });
       }
 
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
+        },
+      });
+
+      const shouldSearchWeb = useWebGrounding || LIVE_SEARCH_TRIGGER_REGEX.test(rawQuery);
+
       const historyBlock =
         history.length > 0
           ? history
@@ -542,9 +462,17 @@ export function createApiApp() {
       const prompt = [
         historyBlock ? `Recent conversation context:\n${historyBlock}\n` : '',
         currentPage ? `Investor is currently viewing ZERRONM Invest page: "${currentPage}"` : '',
+        `Active Investor Mode: ${
+          investorTier === 'micro_retail'
+            ? 'Small / Beginner Investor Track (regulated retail/micro instruments, e.g. 10,000 EGP+)'
+            : 'Enterprise / Industrial Zone Track (SCZone vs JAFZA)'
+        }`,
         focusArea ? `Active focus lens: ${focusArea}` : '',
         investorProfileSummary
-          ? `Optional background Investor Profile (ONLY use if the message asks about their specific project/recommendation/scenario; completely ignore during greetings or general questions): ${investorProfileSummary}`
+          ? `Optional background Investor Profile (ONLY use if the message asks about their specific project/budget/recommendation/scenario; completely ignore during greetings or general questions): ${investorProfileSummary}`
+          : '',
+        shouldSearchWeb
+          ? `WEB VERIFICATION ENABLED: Use Google Search grounding to check official Egyptian/UAE authorities (CBE, NBE, Banque Misr, FRA, EGX, MSMEDA, SCZone, GAFI, UAE FTA, JAFZA, CBUAE, SCA). Report ONLY verified figures from search results or the Verified Knowledge Base; never invent numbers.`
           : '',
         `Respond in ${
           lang === 'ar'
@@ -555,54 +483,115 @@ export function createApiApp() {
 - If the message is a greeting, small talk, thank-you, or casual phrase (e.g. "عامل ايه", "ازيك", "سلام عليكم", "شكرا", "hi"), use replyStyle="conversational", write ONLY 1–2 warm short sentences in "answer", and set ALL other fields (headline, summary, investorGuidance, dataGapDisclosure, recommendedPageId, recommendedActionLabel) to "" and arrays (keyHighlights, followUps, sources) to [].
 - If it is a short direct question, use replyStyle="focused", answer crisply in 2–5 sentences or a brief bullet list without bloating or adding unnecessary panels.
 - Only use replyStyle="comprehensive" with full structured sections when the user asks a substantive comparative, strategic, legal, or project-analysis question.`,
-        userName
-          ? `The signed-in user's first name is "${userName}". Address them by it warmly and naturally, especially in greetings (e.g. "أهلاً يا ${userName}"). Never invent a different name.`
-          : '',
         `User message: ${rawQuery}`,
       ]
         .filter(Boolean)
         .join('\n');
 
-      const { result: response, model: usedModel } = await generateAcrossModels((model) =>
-        withHardTimeout(
-        generateWithTransientRetry(() =>
-        generateContentRest(apiKey, {
-          model,
-          contents: prompt,
-          config: {
-            systemInstruction: GROUNDING_CONTEXT,
-            ...(model.startsWith('gemini-4')
-              ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
-              : {}),
-            responseMimeType: 'application/json',
-            maxOutputTokens: 900,
-            ...(model.startsWith('gemini-4')
-              ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
-              : { thinkingConfig: { thinkingBudget: 0 } }),
-            responseSchema: {
+      const response = await generateWithSmartFallback(ai, (model, thinkingLevel) => ({
+        model,
+        contents: prompt,
+        config: {
+          systemInstruction: GROUNDING_CONTEXT,
+          thinkingConfig: { thinkingLevel },
+          ...(shouldSearchWeb ? { tools: [{ googleSearch: {} }] } : {}),
+          responseMimeType: 'application/json',
+          responseSchema: {
               type: Type.OBJECT,
               properties: {
                 replyStyle: {
                   type: Type.STRING,
-                  enum: ['conversational', 'focused'],
+                  enum: ['conversational', 'focused', 'comprehensive'],
                   description:
-                    'conversational for greetings and small talk; focused for everything else.',
+                    'conversational for greetings/small talk; focused for quick factual/platform questions; comprehensive ONLY for multi-factor analysis, comparisons, or project feasibility requests.',
+                },
+                headline: {
+                  type: Type.STRING,
+                  description:
+                    'Optional 4–10 word executive title ONLY for comprehensive (or complex) briefs. Leave empty string "" for conversational and simple focused replies.',
+                },
+                summary: {
+                  type: Type.STRING,
+                  description:
+                    'Optional 1–2 sentence bottom-line summary ONLY when helpful in comprehensive replies. Leave empty string "" for conversational and simple focused replies.',
                 },
                 answer: {
                   type: Type.STRING,
                   description:
-                    'The answer itself: 1-2 sentences for conversational, at most 180 words for focused. Plain Arabic, no markdown.',
+                    'Primary reply text strictly proportional to the message: 1–2 short warm sentences for conversational; 2–5 crisp sentences for focused; structured breakdown (~130–260 words) for comprehensive.',
+                },
+                investorGuidance: {
+                  type: Type.STRING,
+                  description:
+                    'Optional 1–2 sentence practical next step ONLY for analytical/comprehensive replies. Leave empty string "" for conversational or simple replies.',
+                },
+                recommendedPageId: {
+                  type: Type.STRING,
+                  description:
+                    'Optional single ZERRONM Invest pageId (advisor, calculator, incentives, compare, indicators, zones, or account) ONLY when directly useful. Leave "" otherwise.',
+                },
+                recommendedActionLabel: {
+                  type: Type.STRING,
+                  description:
+                    'Short 2–5 word CTA label matching recommendedPageId. Leave "" if no recommendedPageId.',
+                },
+                keyHighlights: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                  description:
+                    'Optional 2–3 key takeaways ONLY for comprehensive replies. Leave empty [] for conversational and focused replies.',
+                },
+                followUps: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                  description:
+                    'Optional 2–3 follow-up suggestions ONLY for comprehensive analytical replies. Leave empty [] for conversational/greeting messages.',
+                },
+                sources: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                  description:
+                    'Optional 1–5 verified sources when citing specific laws or numbers. Leave empty [] for greetings/casual/meta chat.',
+                },
+                dataGapDisclosure: {
+                  type: Type.STRING,
+                  description:
+                    'Optional missing-data notice ONLY when the user asks for unpublished metrics (e.g. fixed per-sqm tariffs, SCZone cash FDI inflows, Art. 38 bis A grants, JAFZA standalone annual series). Return "" otherwise.',
+                },
+                factSplit: {
+                  type: Type.OBJECT,
+                  description:
+                    'ONLY populate for replyStyle="comprehensive" responses to clearly separate verified official facts, analytical interpretations, user-dependent estimates, and missing/unavailable data. Leave empty arrays for conversational and focused replies.',
+                  properties: {
+                    verifiedFacts: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING },
+                      description: '1–3 verified statutory facts or published official stats.',
+                    },
+                    analyticalInterpretations: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING },
+                      description: '1–2 strategic interpretations derived from those facts.',
+                    },
+                    estimates: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING },
+                      description: '0–2 conditional projections or model-dependent estimates.',
+                    },
+                    missingData: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING },
+                      description: '0–2 unpublished/missing official items if relevant.',
+                    },
+                  },
                 },
               },
               required: ['replyStyle', 'answer'],
             },
           },
-        })
-        ),
-        GEMINI_TIMEOUT_MS,
-        `Gemini chat call (${model})`
-      )
-      );
+        }));
+
+      const webSources = shouldSearchWeb ? extractWebSourcesFromResponse(response) : [];
 
       const rawText = (response.text ?? '').trim();
       if (!rawText) {
@@ -612,7 +601,6 @@ export function createApiApp() {
             lang === 'ar'
               ? 'لم يتم استلام رد نصي من نموذج الذكاء الاصطناعي.'
               : 'No text response returned by Gemini.',
-          diagnostics: { status: 502, raw: 'empty text', modelsTried: MODEL_CANDIDATES },
         });
       }
 
@@ -637,22 +625,12 @@ export function createApiApp() {
       }>(rawText);
 
       if (!parsed) {
-        // The model answered, but not in the expected JSON shape. Show its words
-        // rather than throwing the answer away and falling back to the local engine.
-        console.warn('[ai] chat reply was not valid JSON; returning raw text', rawText.slice(0, 200));
-        return res.json({
-          replyStyle: 'focused',
-          headline: '',
-          summary: '',
-          answer: rawText,
-          investorGuidance: '',
-          dataGapDisclosure: '',
-          recommendedAction: '',
-          keyHighlights: [],
-          followUps: [],
-          sources: [],
-          servedBy: usedModel,
-          diagnostics: { parseFallback: true },
+        return res.status(502).json({
+          error: 'INVALID_AI_RESPONSE',
+          message:
+            lang === 'ar'
+              ? 'تعذر قراءة استجابة الذكاء الاصطناعي بشكل منظم. يرجى إعادة المحاولة.'
+              : 'Received an unparseable structured response from AI. Please retry.',
         });
       }
 
@@ -731,20 +709,19 @@ export function createApiApp() {
         keyHighlights,
         followUps,
         sources,
+        webSources: !isConversational ? webSources : [],
         factSplit,
-        servedBy: usedModel,
       });
     } catch (error: unknown) {
       const formatted = formatGeminiError(error, lang);
-      console.error('Gemini API /api/ai/chat error:', formatted.raw);
+      if (formatted.status === 429 || formatted.status === 503) {
+        console.warn(`Gemini API /api/ai/chat (${formatted.status}):`, formatted.message);
+      } else {
+        console.error('Gemini API /api/ai/chat error:', formatted.raw);
+      }
       return res.status(formatted.status).json({
-        error: 'GEMINI_UPSTREAM_ERROR',
+        error: formatted.status === 429 ? 'GEMINI_RATE_LIMIT' : 'GEMINI_UPSTREAM_ERROR',
         message: formatted.message,
-        diagnostics: {
-          status: formatted.status,
-          raw: formatted.raw.slice(0, 600),
-          modelsTried: MODEL_CANDIDATES,
-        },
       });
     }
   });
@@ -780,6 +757,15 @@ export function createApiApp() {
               : 'Project input or analysis summary payload is incomplete.',
         });
       }
+
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
+        },
+      });
 
       const safeSummary = JSON.stringify({
         projectName: String(projectInput.projectName || '').slice(0, 140),
@@ -821,13 +807,12 @@ export function createApiApp() {
         `Investor Project Profile & Engine Output:\n${safeSummary}`,
       ].join('\n\n');
 
-      const response = await withHardTimeout(
-        generateWithTransientRetry(() =>
-        generateContentRest(apiKey, {
-          model: GEMINI_MODEL,
-          contents: prompt,
-          config: {
+      const response = await generateWithSmartFallback(ai, (model, thinkingLevel) => ({
+        model,
+        contents: prompt,
+        config: {
           systemInstruction: GROUNDING_CONTEXT,
+          thinkingConfig: { thinkingLevel },
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
@@ -873,11 +858,7 @@ export function createApiApp() {
             ],
             },
           },
-        })
-        ),
-        GEMINI_TIMEOUT_MS + 1500,
-        'Gemini recommendation call'
-      );
+        }));
 
       const rawText = (response.text ?? '').trim();
       if (!rawText) {
@@ -928,129 +909,19 @@ export function createApiApp() {
       });
     } catch (error: unknown) {
       const formatted = formatGeminiError(error, lang);
-      console.error('Gemini API /api/ai/recommend error:', formatted.raw);
+      if (formatted.status === 429 || formatted.status === 503) {
+        console.warn(`Gemini API /api/ai/recommend (${formatted.status}):`, formatted.message);
+      } else {
+        console.error('Gemini API /api/ai/recommend error:', formatted.raw);
+      }
       return res.status(formatted.status).json({
-        error: 'GEMINI_UPSTREAM_ERROR',
+        error: formatted.status === 429 ? 'GEMINI_RATE_LIMIT' : 'GEMINI_UPSTREAM_ERROR',
         message: formatted.message,
       });
     }
   });
 
-  // Explains the screen the investor is looking at. Explanation only: the model is
-  // forbidden from computing or changing any figure, and the client never writes the
-  // answer back into app state.
-  /**
-   * Reads a published source and returns the exact sentence that answers one
-   * question. It never returns a value or an interpretation: only a quote, or
-   * "unverifiable". Comparison and writes happen in the client, deterministically.
-   */
-  app.post('/api/catalog/check-sources', async (req: Request, res: Response) => {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      return res.status(503).json({
-        error: 'GEMINI_API_KEY_MISSING',
-        message:
-          'Source checking needs a server model key. Add GEMINI_API_KEY in the Vercel project settings.',
-      });
-    }
-
-    const rawSources = Array.isArray(req.body?.sources) ? req.body.sources : [];
-    const sources: { id: string; url: string; question: string }[] = rawSources
-      .filter(
-        (item: unknown): item is { id: string; url: string; question: string } =>
-          typeof item === 'object' &&
-          item !== null &&
-          typeof (item as { id?: unknown }).id === 'string' &&
-          typeof (item as { url?: unknown }).url === 'string' &&
-          typeof (item as { question?: unknown }).question === 'string'
-      )
-      .slice(0, 8);
-
-    const stripHtml = (html: string): string =>
-      html
-        .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-        .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-        .replace(/<[^>]+>/g, ' ')
-        .replace(/&nbsp;/g, ' ')
-        .replace(/&amp;/g, '&')
-        .replace(/&quot;/g, '"')
-        .replace(/&#39;/g, "'")
-        .replace(/&lt;/g, '<')
-        .replace(/&gt;/g, '>')
-        .replace(/\s+/g, ' ')
-        .trim();
-
-    const results = await Promise.all(
-      sources.map(async (source) => {
-        try {
-          const pageResponse = await fetch(source.url, {
-            redirect: 'follow',
-            headers: {
-              'user-agent': 'ZERRONM-Invest-Source-Check/1.0 (+catalog review)',
-              accept: 'text/html,application/xhtml+xml,application/pdf;q=0.9,*/*;q=0.8',
-            },
-            signal: AbortSignal.timeout(20000),
-          });
-          if (!pageResponse.ok) {
-            return { id: source.id, quote: null, error: `HTTP ${pageResponse.status}` };
-          }
-          const contentType = pageResponse.headers.get('content-type') ?? '';
-          const bodyText = await pageResponse.text();
-          const text = stripHtml(bodyText).slice(0, 60000);
-          if (text.length < 200) {
-            return { id: source.id, quote: null, error: 'SOURCE_UNREADABLE' };
-          }
-
-          const { result } = await generateAcrossModels((model) =>
-            withHardTimeout(
-              generateWithTransientRetry(() =>
-                generateContentRest(apiKey, {
-                  model,
-                  contents: [
-                    `Question: ${source.question}`,
-                    `Source text (verbatim, truncated):\n${text}`,
-                  ].join('\n\n'),
-                  config: {
-                    systemInstruction:
-                      'You extract one verbatim quote from the provided source text. You never paraphrase, never infer, never supply a number that is not literally in the text. If the text does not state an answer to the question, return found=false with an empty quote.',
-                    responseMimeType: 'application/json',
-                    maxOutputTokens: 500,
-                    ...(model.startsWith('gemini-4')
-                      ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
-                      : { thinkingConfig: { thinkingBudget: 0 } }),
-                    responseSchema: {
-                      type: Type.OBJECT,
-                      properties: {
-                        found: { type: Type.BOOLEAN },
-                        quote: { type: Type.STRING },
-                      },
-                      required: ['found', 'quote'],
-                    },
-                  },
-                })
-              ),
-              25000,
-              'check-sources'
-            )
-          );
-
-          const parsed = JSON.parse(result.text) as { found?: boolean; quote?: string };
-          const quote = typeof parsed.quote === 'string' ? parsed.quote.trim().slice(0, 1200) : '';
-          if (!parsed.found || quote.length === 0) {
-            return { id: source.id, quote: null, error: 'NOT_FOUND_IN_SOURCE' };
-          }
-          return { id: source.id, quote };
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          return { id: source.id, quote: null, error: message.slice(0, 200) };
-        }
-      })
-    );
-
-    return res.json({ checkedAt: new Date().toISOString(), results });
-  });
-
-  app.post('/api/ai/explain', async (req: Request, res: Response) => {
+  app.post('/api/ai/official-lookup', async (req: Request, res: Response) => {
     const lang = req.body?.lang === 'en' ? 'en' : 'ar';
     try {
       const apiKey = process.env.GEMINI_API_KEY;
@@ -1059,135 +930,288 @@ export function createApiApp() {
           error: 'GEMINI_API_KEY_MISSING',
           message:
             lang === 'ar'
-              ? 'خدمة الشرح تحتاج مفتاح الموديل على الخادم.'
-              : 'The explain service needs a model key on the server.',
+              ? 'مفتاح Gemini API غير مُعدّ على الخادم.'
+              : 'Server Gemini API key is not configured.',
         });
       }
 
-      const page = typeof req.body?.page === 'string' ? req.body.page.slice(0, 40) : 'unknown';
-      const snapshotRaw = req.body?.snapshot;
-      const snapshot = JSON.stringify(snapshotRaw ?? {}, null, 0).slice(0, 6000);
-      const userName =
-        typeof req.body?.userName === 'string' ? req.body.userName.trim().slice(0, 40) : '';
+      const topic = typeof req.body?.topic === 'string' ? req.body.topic.trim().slice(0, 600) : '';
+      if (!topic) {
+        return res.status(400).json({
+          error: 'INVALID_TOPIC',
+          message: lang === 'ar' ? 'يرجى تحديد الموضوع المطلوب الاستعلام عنه.' : 'Topic is required.',
+        });
+      }
 
-      const systemInstruction =
-        lang === 'ar'
-          ? `أنت مرشد داخل منصة ZERRONM Invest، وظيفتك الوحيدة إنك تشرح للمستخدم الشاشة اللي واقف عليها بالأساسيات.
-قواعد صارمة:
-- ممنوع تمامًا إنك تحسب أو تقدّر أو تعدّل أو تخترع أي رقم. اذكر بس الأرقام اللي موجودة في البيانات المرسلة، وبصيغتها زي ما هي.
-- لو رقم مش موجود في البيانات، قول إنه غير متاح بدل ما تجيبه من عندك.
-- اشرح كل رقم مهم: معناه إيه، وجاي منين (من إدخال المستخدم، ولا حساب الكود، ولا بيانات المنصة).
-- عربي مصري بسيط جدًا، من غير مصطلحات. لو لازم تستخدم مصطلح، اشرحه في نفس السطر.
-- حد أقصى ٢٢٠ كلمة. مفيش مقدمات ولا حشو.
-- اكتب كأنك بتشرح لصاحبك اللي أول مرة يفتح المنصة.`
-          : `You are a guide inside the ZERRONM Invest platform. Your only job is to explain the screen the investor is looking at, in plain language.
-Strict rules:
-- Never compute, estimate, alter or invent any number. Only refer to numbers present in the snapshot, quoted exactly as given.
-- If a value is not in the snapshot, say it is not available instead of supplying one.
-- Explain each important number: what it means and where it came from (user input, code calculation, or platform data).
-- Plain English, no jargon without a one-line explanation.
-- Maximum 220 words. No preamble, no filler.`;
+      const forceRefresh = Boolean(req.body?.forceRefresh);
+      const cacheKey = `${lang}:${topic.toLowerCase()}`;
+      if (!forceRefresh) {
+        const cached = getCachedValue(OFFICIAL_LOOKUP_CACHE, cacheKey);
+        if (cached) {
+          return res.json(cached);
+        }
+      }
 
-      const prompt = [
-        `Page: ${page}`,
-        userName ? `Investor name: ${userName}` : '',
-        `Snapshot of what is currently on screen (JSON):
-${snapshot}`,
-        lang === 'ar'
-          ? 'اشرح الشاشة دي: هي بتعمل إيه، والأرقام اللي فيها معناها إيه وجاية منين، وإيه الخطوة اللي بعدها.'
-          : 'Explain this screen: what it does, what the numbers mean and where they come from, and what to do next.',
-      ]
-        .filter(Boolean)
-        .join('\n\n');
+      let inFlight = OFFICIAL_LOOKUP_INFLIGHT.get(cacheKey);
+      if (!inFlight) {
+        const ai = new GoogleGenAI({
+          apiKey,
+          httpOptions: {
+            headers: {
+              'User-Agent': 'aistudio-build',
+            },
+          },
+        });
 
-      const { result: response, model: usedModel } = await generateAcrossModels((model) =>
-        withHardTimeout(
-          generateWithTransientRetry(() =>
-            generateContentRest(apiKey, {
-              model,
-              contents: prompt,
-              config: {
-                systemInstruction,
-                responseMimeType: 'application/json',
-                maxOutputTokens: 900,
-                ...(model.startsWith('gemini-4')
-                  ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
-                  : { thinkingConfig: { thinkingBudget: 0 } }),
-                responseSchema: {
-                  type: Type.OBJECT,
-                  properties: {
-                    title: { type: Type.STRING },
-                    what: { type: Type.STRING },
-                    numbers: {
-                      type: Type.ARRAY,
-                      items: {
-                        type: Type.OBJECT,
-                        properties: {
-                          label: { type: Type.STRING },
-                          value: { type: Type.STRING },
-                          meaning: { type: Type.STRING },
-                        },
-                        required: ['label', 'value', 'meaning'],
-                      },
-                    },
-                    next: { type: Type.STRING },
+        const prompt = [
+          `Respond in ${lang === 'ar' ? 'Arabic' : 'English'}.`,
+          `Use Google Search to check ONLY authoritative official portals (Central Bank of Egypt cbe.org.eg, NBE nbe.com.eg, Banque Misr, FRA fra.gov.eg, EGX egx.com.eg, MSMEDA msmeda.org.eg, SCZone sczone.eg, GAFI gafi.gov.eg, UAE FTA tax.gov.ae, JAFZA jafza.ae, CBUAE, SCA) for: ${topic}`,
+          `STRICT ANTI-FABRICATION RULES:
+- Extract ONLY verified figures, percentages, tax rates, thresholds, and effective dates found directly in live search results. Never invent, guess, or extrapolate any number.
+- Set "officialRatePct" ONLY if a single clear official percentage (e.g., bank CD annual yield %, T-bill net/gross yield %, policy interest rate %, or corporate tax rate %) is explicitly published in search results. Otherwise set "officialRatePct": -1.
+- Set "taxRatePct" ONLY if a clear statutory tax rate % is confirmed in search results or verified statutes (e.g. 20 for T-bills withholding tax, 22.5 for Egypt CIT, 0 for Qualifying Free Zone, 9 for UAE standard CIT). Otherwise set "taxRatePct": -1.
+- If live search could not confirm an exact current rate, explain clearly in "dataUnavailableReason" that the user should verify the daily figure on the official authority portal.`,
+        ].join('\n\n');
+
+        inFlight = (async () => {
+          const response = await generateWithSmartFallback(ai, (model, thinkingLevel) => ({
+            model,
+            contents: prompt,
+            config: {
+              systemInstruction: GROUNDING_CONTEXT,
+              thinkingConfig: { thinkingLevel },
+              tools: [{ googleSearch: {} }],
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  headline: { type: Type.STRING },
+                  summary: { type: Type.STRING },
+                  officialRatePct: {
+                    type: Type.NUMBER,
+                    description: 'Exact verified annual return/yield/benchmark % found in official search, or -1 if none.',
                   },
-                  required: ['title', 'what', 'numbers', 'next'],
+                  taxRatePct: {
+                    type: Type.NUMBER,
+                    description: 'Exact verified statutory tax rate % found in official search, or -1 if none.',
+                  },
+                  effectiveDateNote: { type: Type.STRING },
+                  verifiedBullets: {
+                    type: Type.ARRAY,
+                    items: { type: Type.STRING },
+                  },
+                  dataUnavailableReason: { type: Type.STRING },
                 },
+                required: ['headline', 'summary', 'officialRatePct', 'taxRatePct', 'verifiedBullets'],
               },
-            })
-          ),
-          GEMINI_TIMEOUT_MS,
-          `Gemini explain call (${model})`
-        )
-      );
+            },
+          }));
 
-      const rawText = (response.text ?? '').trim();
-      const parsed = parseGeminiJson<{
-        title?: string;
-        what?: string;
-        numbers?: { label?: string; value?: string; meaning?: string }[];
-        next?: string;
-      }>(rawText);
+          const rawText = (response.text ?? '').trim();
+          const parsed = parseGeminiJson<{
+            headline?: string;
+            summary?: string;
+            officialRatePct?: number;
+            taxRatePct?: number;
+            effectiveDateNote?: string;
+            verifiedBullets?: string[];
+            dataUnavailableReason?: string;
+          }>(rawText);
 
-      if (!parsed) {
-        return res.status(502).json({
-          error: 'INVALID_AI_RESPONSE',
-          message:
-            lang === 'ar'
-              ? 'الشرح مش واضح، جرّب تاني.'
-              : 'The explanation came back unreadable. Try again.',
-          diagnostics: { raw: rawText.slice(0, 400), modelsTried: MODEL_CANDIDATES },
-        });
+          const rateVal =
+            typeof parsed?.officialRatePct === 'number' &&
+            parsed.officialRatePct >= 0 &&
+            parsed.officialRatePct <= 200
+              ? parsed.officialRatePct
+              : null;
+          const taxVal =
+            typeof parsed?.taxRatePct === 'number' &&
+            parsed.taxRatePct >= 0 &&
+            parsed.taxRatePct <= 60
+              ? parsed.taxRatePct
+              : null;
+
+          const webSources = extractWebSourcesFromResponse(response);
+          const payload = {
+            headline: parsed?.headline?.trim() || topic,
+            summary: parsed?.summary?.trim() || rawText.slice(0, 420),
+            officialRatePct: rateVal,
+            taxRatePct: taxVal,
+            effectiveDateNote: parsed?.effectiveDateNote?.trim() || '',
+            verifiedBullets: Array.isArray(parsed?.verifiedBullets)
+              ? parsed.verifiedBullets.filter((s) => typeof s === 'string' && s.trim().length > 0).slice(0, 5)
+              : [],
+            dataUnavailableReason: parsed?.dataUnavailableReason?.trim() || '',
+            webSources,
+          };
+
+          setCachedValue(OFFICIAL_LOOKUP_CACHE, cacheKey, payload, 15 * 60 * 1000);
+          return payload;
+        })();
+
+        OFFICIAL_LOOKUP_INFLIGHT.set(cacheKey, inFlight);
+        inFlight.finally(() => OFFICIAL_LOOKUP_INFLIGHT.delete(cacheKey));
       }
 
-      return res.json({
-        title: parsed.title ?? '',
-        what: parsed.what ?? '',
-        numbers: (parsed.numbers ?? []).slice(0, 8).map((item) => ({
-          label: String(item.label ?? ''),
-          value: String(item.value ?? ''),
-          meaning: String(item.meaning ?? ''),
-        })),
-        next: parsed.next ?? '',
-        servedBy: usedModel,
-      });
+      const payload = await inFlight;
+      return res.json(payload);
     } catch (error: unknown) {
       const formatted = formatGeminiError(error, lang);
-      console.error('Gemini API /api/ai/explain error:', formatted.raw);
+      if (formatted.status === 429 || formatted.status === 503) {
+        console.warn(`Gemini API /api/ai/official-lookup (${formatted.status}):`, formatted.message);
+      } else {
+        console.error('Gemini API /api/ai/official-lookup error:', formatted.raw);
+      }
       return res.status(formatted.status).json({
-        error: 'GEMINI_UPSTREAM_ERROR',
+        error: formatted.status === 429 ? 'GEMINI_RATE_LIMIT' : 'GEMINI_UPSTREAM_ERROR',
         message: formatted.message,
-        diagnostics: { status: formatted.status, raw: formatted.raw.slice(0, 500) },
       });
     }
   });
 
-  return app;
-}
+  app.post('/api/ai/copilot-insight', async (req: Request, res: Response) => {
+    const lang = req.body?.lang === 'en' ? 'en' : 'ar';
+    try {
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        return res.status(503).json({
+          error: 'GEMINI_API_KEY_MISSING',
+          message:
+            lang === 'ar'
+              ? 'مفتاح Gemini API غير مُعدّ على الخادم.'
+              : 'Server Gemini API key is not configured.',
+        });
+      }
 
-async function createAppServer() {
-  const app = createApiApp();
+      const investorTier = req.body?.investorTier === 'enterprise_zone' ? 'enterprise_zone' : 'micro_retail';
+      const moduleContext =
+        typeof req.body?.moduleContext === 'string' ? req.body.moduleContext.trim().slice(0, 100) : 'general';
+      const userInputsSummary =
+        typeof req.body?.userInputsSummary === 'string'
+          ? req.body.userInputsSummary.trim().slice(0, 1800)
+          : '';
+      const focusQuestion =
+        typeof req.body?.focusQuestion === 'string'
+          ? req.body.focusQuestion.trim().slice(0, 500)
+          : '';
+      const verifyWithSearch = Boolean(req.body?.verifyWithSearch);
+
+      const cacheKey = `${lang}:${investorTier}:${moduleContext}:${verifyWithSearch ? '1' : '0'}:${focusQuestion}:${userInputsSummary}`;
+      const cached = getCachedValue(COPILOT_CACHE, cacheKey);
+      if (cached) {
+        return res.json(cached);
+      }
+
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
+        },
+      });
+
+      const prompt = [
+        `Respond in ${lang === 'ar' ? 'Arabic (عربي واضح ومباشر ومهني دون إطالة زائدة)' : 'English (concise, source-grounded executive guidance)'}.`,
+        `Active Investor Track: ${
+          investorTier === 'micro_retail'
+            ? 'Small / Beginner Investor (10,000 EGP+ regulated instruments / micro-enterprises)'
+            : 'Enterprise / Industrial Zone (SCZone vs JAFZA)'
+        }`,
+        `Platform Section: ${moduleContext}`,
+        userInputsSummary ? `Actual User Inputs & Deterministic Outputs:\n${userInputsSummary}` : '',
+        focusQuestion ? `Specific Question/Task:\n${focusQuestion}` : '',
+        verifyWithSearch
+          ? `Use Google Search grounding on official Egypt/UAE portals (CBE, NBE, FRA, EGX, MSMEDA, SCZone, GAFI, UAE FTA, JAFZA, CBUAE) to verify any current published rules or figures relevant to the question.`
+          : '',
+        `STRICT RULES:
+1. NEVER invent or extrapolate revenue, profit, bank interest rates, or land/utility prices. Only reference numbers explicitly present in the User Inputs above, the Verified Knowledge Base, or verified Google Search findings.
+2. Point out any regulatory threshold mismatch (e.g., 10,000 EGP vs 25,000 EGP T-Bill minimum, or JAFZA QFZP economic substance, or SCZone foreign-component customs).
+3. Keep analysis tight and genuinely helpful.`,
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+
+      const response = await generateWithSmartFallback(ai, (model, thinkingLevel) => ({
+        model,
+        contents: prompt,
+        config: {
+          systemInstruction: GROUNDING_CONTEXT,
+          thinkingConfig: { thinkingLevel },
+          ...(verifyWithSearch ? { tools: [{ googleSearch: {} }] } : {}),
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              headline: { type: Type.STRING },
+              analysis: { type: Type.STRING },
+              verifiedObservations: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
+              warnings: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
+              nextSteps: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
+            },
+            required: ['headline', 'analysis', 'verifiedObservations', 'warnings', 'nextSteps'],
+          },
+        },
+      }));
+
+      const parsed = parseGeminiJson<{
+        headline?: string;
+        analysis?: string;
+        verifiedObservations?: string[];
+        warnings?: string[];
+        nextSteps?: string[];
+      }>(response.text ?? '');
+
+      if (!parsed) {
+        return res.status(502).json({
+          error: 'INVALID_COPILOT_RESPONSE',
+          message:
+            lang === 'ar'
+              ? 'تعذر تحليل رد المساعد المدمج. يرجى إعادة المحاولة.'
+              : 'Unable to parse copilot insight response.',
+        });
+      }
+
+      const cleanList = (arr: unknown, max: number) =>
+        Array.isArray(arr)
+          ? arr.filter((s): s is string => typeof s === 'string' && s.trim().length > 0).slice(0, max)
+          : [];
+
+      const webSources = verifyWithSearch ? extractWebSourcesFromResponse(response) : [];
+      const payload = {
+        headline: parsed.headline?.trim() || '',
+        analysis: parsed.analysis?.trim() || '',
+        verifiedObservations: cleanList(parsed.verifiedObservations, 4),
+        warnings: cleanList(parsed.warnings, 3),
+        nextSteps: cleanList(parsed.nextSteps, 3),
+        webSources,
+      };
+
+      setCachedValue(COPILOT_CACHE, cacheKey, payload, 5 * 60 * 1000);
+      return res.json(payload);
+    } catch (error: unknown) {
+      const formatted = formatGeminiError(error, lang);
+      if (formatted.status === 429 || formatted.status === 503) {
+        console.warn(`Gemini API /api/ai/copilot-insight (${formatted.status}):`, formatted.message);
+      } else {
+        console.error('Gemini API /api/ai/copilot-insight error:', formatted.raw);
+      }
+      return res.status(formatted.status).json({
+        error: formatted.status === 429 ? 'GEMINI_RATE_LIMIT' : 'GEMINI_UPSTREAM_ERROR',
+        message: formatted.message,
+      });
+    }
+  });
+
   const httpServer = http.createServer(app);
 
   if (process.env.NODE_ENV !== 'production') {
@@ -1263,15 +1287,7 @@ export class ErrorOverlay {}
       });
     }
 
-    // Loaded through a variable on purpose: the bundler that packages the
-    // serverless function must not follow this import and pull the whole Vite dev
-    // server into the deployed bundle. This branch never runs in production.
-    const vitePackage = 'vite';
-    const { createServer: createViteServer } = (await import(vitePackage)) as {
-      createServer: (options: Record<string, unknown>) => Promise<{
-        middlewares: express.RequestHandler;
-      }>;
-    };
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
@@ -1300,18 +1316,7 @@ export class ErrorOverlay {}
   });
 }
 
-// Start the standalone server only when this file is the entry point. On Vercel
-// the API is served by api/[...route].ts, which imports createApiApp() and never
-// opens a port; importing this file anywhere else must not start a listener.
-const startedAsScript = (() => {
-  const entry = process.argv[1];
-  if (!entry) return true;
-  return path.resolve(entry) === path.resolve(fileURLToPath(import.meta.url));
-})();
-
-if (!process.env.VERCEL && startedAsScript) {
-  createAppServer().catch((err) => {
-    console.error('Failed to start ZERRONM Invest server:', err);
-    process.exit(1);
-  });
-}
+createAppServer().catch((err) => {
+  console.error('Failed to start ZERRONM Invest server:', err);
+  process.exit(1);
+});

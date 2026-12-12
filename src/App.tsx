@@ -13,6 +13,7 @@ import { AuthProvider } from './context/AuthContext';
 import { ExplainProvider } from './context/ExplainContext';
 import { CatalogProvider } from './context/CatalogContext';
 import { InvestorProfileProvider } from './context/InvestorProfileContext';
+import { ThemeProvider } from './context/ThemeContext';
 import {
   type SavedAssessmentRecord,
   type SavedComparisonRecord,
@@ -22,6 +23,7 @@ import { AccountPage } from './pages/AccountPage';
 import { AdminPage } from './pages/AdminPage';
 import { AdvisorPage } from './pages/AdvisorPage';
 import { AssistantPage } from './pages/AssistantPage';
+import { BeginnerGuidePage } from './pages/BeginnerGuidePage';
 import { CalculatorPage } from './pages/CalculatorPage';
 import { ComparePage } from './pages/ComparePage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -46,6 +48,7 @@ const VALID_PAGES = new Set<PageId>([
   'indicators',
   'calculator',
   'assistant',
+  'glossary',
   'account',
   'settings',
   'admin',
@@ -262,6 +265,14 @@ function AppShell() {
             onNavigate={handleNavigate}
           />
         );
+      case 'glossary':
+        return (
+          <BeginnerGuidePage
+            lang={lang}
+            onNavigate={handleNavigate}
+            onAskAssistant={handleOpenPromptInAssistant}
+          />
+        );
       case 'account':
         return (
           <AccountPage
@@ -311,7 +322,9 @@ export default function App() {
   return (
     <ErrorBoundary>
       <MotionConfig reducedMotion="user">
-        <AppShell />
+        <ThemeProvider>
+          <AppShell />
+        </ThemeProvider>
       </MotionConfig>
     </ErrorBoundary>
   );

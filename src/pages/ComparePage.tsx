@@ -3,10 +3,14 @@ import { useExplainSnapshot } from '../context/ExplainContext';
 import {
   AlertTriangle,
   BookmarkPlus,
+  Building2,
+  Calculator,
   CheckCircle2,
   CheckSquare,
   Compass,
   Download,
+  ExternalLink,
+  FileText,
   Globe2,
   Info,
   LogIn,
@@ -15,6 +19,7 @@ import {
   Scale,
   SlidersHorizontal,
   Square,
+  Wallet,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import {
@@ -40,17 +45,21 @@ import {
   StaggerCard,
   StaggerSection,
 } from '../components/MotionPrimitives';
+import { SmartAICopilotCard } from '../components/SmartAICopilotCard';
 import { useAuth } from '../context/AuthContext';
 import { useCatalog } from '../context/CatalogContext';
 import { useInvestorProfile } from '../context/InvestorProfileContext';
 import {
   COMPARISON_ROWS,
   COST_FACTORS_DATA,
+  MICRO_INVESTMENT_CHANNELS,
+  RESEARCH_SOURCES,
   TARGET_MARKETS_DATA,
 } from '../data/researchData';
 import {
   computeWeightedComparisonScores,
   DEFAULT_PRIORITIES,
+  evaluateMicroInvestorOptions,
 } from '../engine/decisionEngine';
 import {
   formatFirestoreUiError,
@@ -105,7 +114,13 @@ export const ComparePage: React.FC<ComparePageProps> = ({
 }) => {
   const { user, refreshWorkspaceData, recordActivity } = useAuth();
   const { scoringConfig, sources } = useCatalog();
-  const { profile, updatePriority } = useInvestorProfile();
+  const { investorTier, setInvestorTier, profile, microProfile, updatePriority } =
+    useInvestorProfile();
+
+  const microEvaluations = useMemo(
+    () => evaluateMicroInvestorOptions(microProfile),
+    [microProfile]
+  );
 
   const [selectedDimensions, setSelectedDimensions] =
     useState<Dimension[]>(ALL_DIMENSIONS);
@@ -288,8 +303,289 @@ export const ComparePage: React.FC<ComparePageProps> = ({
     URL.revokeObjectURL(url);
   };
 
+  const handleExportMicroCsv = () => {
+    const escape = (v: string) => `"${String(v).replace(/"/g, '""')}"`;
+    const headers = [
+      'Channel',
+      'Regulator',
+      'Min EGP Equivalent',
+      'Minimum Note',
+      'Budget Fit',
+      'Risk',
+      'Liquidity',
+      'Tax Rule',
+    ];
+    const rows = microEvaluations.map(({ channel, eligibleForBudget, fitScore }) => [
+      t(channel.name, lang),
+      t(channel.regulator, lang),
+      `${channel.minAmountEgp.toLocaleString('en-US')} EGP`,
+      t(channel.minAmountNote, lang),
+      microProfile.budgetAmount > 0 ? `${eligibleForBudget ? 'Eligible' : 'Above Threshold'} (${fitScore}/100)` : 'No budget entered',
+      channel.riskLevel,
+      t(channel.liquiditySummary, lang),
+      t(channel.taxTreatment, lang),
+    ]);
+    const csv = [headers.map(escape).join(','), ...rows.map((r) => r.map(escape).join(','))].join('\n');
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', 'zerronm_small_investor_channels_comparison.csv');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6">
+      {/* Dual-Tier Switcher Strip */}
+      <div className="no-print bg-white border border-slate-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-bold text-emerald-700">
+            {lang === 'ar' ? 'نوع المقارنة النشطة' : 'Active Comparison Track'}
+          </p>
+          <p className="text-xs text-slate-600 mt-0.5">
+            {investorTier === 'micro_retail'
+              ? lang === 'ar'
+                ? `مقارنة 6 أوعية استثمارية رسمية (الحدود الدنيا من البنك المركزي وهيئة الرقابة المالية — ${MICRO_INVESTMENT_CHANNELS.length} قنوات)`
+                : 'Comparing 6 regulated retail investment vehicles against official CBE, FRA & MSMEDA entry rules'
+              : lang === 'ar'
+                ? 'مقارنة مرجّحة بالأولويات بين المنطقة الاقتصادية لقناة السويس (SCZone) وجبل علي (JAFZA)'
+                : 'Priority-weighted comparison between SCZone Egypt and JAFZA Dubai'}
+          </p>
+        </div>
+        <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold shrink-0">
+          <button
+            type="button"
+            onClick={() => setInvestorTier('micro_retail')}
+            className={`min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+              investorTier === 'micro_retail'
+                ? 'bg-emerald-600 text-white'
+                : 'text-slate-700 hover:text-[#0B192C]'
+            }`}
+          >
+            <Wallet className="w-3.5 h-3.5" />
+            <span>{lang === 'ar' ? 'أوعية 10,000 ج.م+' : 'Small Capital (10K+)'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setInvestorTier('enterprise_zone')}
+            className={`min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+              investorTier === 'enterprise_zone'
+                ? 'bg-[#0B192C] text-amber-300'
+                : 'text-slate-700 hover:text-[#0B192C]'
+            }`}
+          >
+            <Building2 className="w-3.5 h-3.5" />
+            <span>{lang === 'ar' ? 'SCZone مقابل JAFZA' : 'SCZone vs JAFZA'}</span>
+          </button>
+        </div>
+      </div>
+
+      {investorTier === 'micro_retail' ? (
+        <div className="space-y-6">
+          <section className="bg-[#0B192C] text-white rounded-2xl p-5 sm:p-6 border border-slate-800 space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <p className="text-xs font-semibold text-amber-300">
+                  {lang === 'ar'
+                    ? 'مقارنة الأوعية الرسمية للمستثمر المبتدئ والصغير'
+                    : 'Regulated Channels Matrix for Small & Beginner Investors'}
+                </p>
+                <h2 className="text-lg sm:text-xl font-bold text-white">
+                  {microProfile.budgetAmount > 0
+                    ? lang === 'ar'
+                      ? `تقييم الأوعية لميزانيتك (${microProfile.budgetAmount.toLocaleString('en-US')} ${microProfile.currency})`
+                      : `Channel Eligibility for Your Budget (${microProfile.budgetAmount.toLocaleString('en-US')} ${microProfile.currency})`
+                    : lang === 'ar'
+                      ? 'الحدود الدنيا والضرائب والسيولة لكل وعاء استثماري رسمي'
+                      : 'Official Entry Thresholds, Taxes & Liquidity Across Regulated Channels'}
+                </h2>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 no-print">
+                <MotionButton
+                  type="button"
+                  onClick={() => window.print()}
+                  className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5 text-amber-300" />
+                  <span>{lang === 'ar' ? 'طباعة / PDF' : 'Print / PDF'}</span>
+                </MotionButton>
+                <MotionButton
+                  type="button"
+                  onClick={handleExportMicroCsv}
+                  className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5 text-emerald-300" />
+                  <span>{lang === 'ar' ? 'تصدير CSV' : 'Export CSV'}</span>
+                </MotionButton>
+                {onNavigate && (
+                  <MotionButton
+                    type="button"
+                    onClick={() => onNavigate('calculator')}
+                    className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
+                  >
+                    <Calculator className="w-3.5 h-3.5" />
+                    <span>{lang === 'ar' ? 'حاسبة العائد' : 'Yield Calculator'}</span>
+                  </MotionButton>
+                )}
+              </div>
+            </div>
+            <p className="text-xs text-slate-300">
+              {lang === 'ar'
+                ? 'لا توجد أسعار فائدة محفوظة أو مضمونة هنا — يتم التحقق من العوائد اليومية والشهادات لحظيًا عبر الذكاء الاصطناعي المرتبط بالمصادر الرسمية.'
+                : 'No static interest rates are pre-filled—verify live bank CDs, money market yields, and T-bill rates via grounded AI search.'}
+            </p>
+          </section>
+
+          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs sm:text-sm">
+                <thead>
+                  <tr className="bg-[#0B192C] text-white text-xs">
+                    <th className="py-3.5 px-4 text-start font-semibold">
+                      {lang === 'ar' ? 'الوعاء الاستثماري والجهة الرقابية' : 'Instrument & Regulator'}
+                    </th>
+                    <th className="py-3.5 px-4 text-start font-semibold">
+                      {lang === 'ar' ? 'الحد الأدنى الرسمي للدخول' : 'Official Entry Minimum'}
+                    </th>
+                    <th className="py-3.5 px-4 text-start font-semibold">
+                      {lang === 'ar' ? 'المخاطر والسيولة والشريعة' : 'Risk, Liquidity & Sharia'}
+                    </th>
+                    <th className="py-3.5 px-4 text-start font-semibold">
+                      {lang === 'ar' ? 'الضريبة القانونية والمصدر' : 'Statutory Tax & Source'}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {microEvaluations.map(({ channel, eligibleForBudget, fitScore, eligibilityReason }) => {
+                    const src = RESEARCH_SOURCES[channel.sourceId];
+                    return (
+                      <tr key={channel.id} className="align-top hover:bg-slate-50/70">
+                        <td className="py-4 px-4 space-y-1.5">
+                          <p className="font-bold text-[#0B192C]">{t(channel.name, lang)}</p>
+                          <p className="text-xs text-slate-600">{t(channel.regulator, lang)}</p>
+                          {microProfile.budgetAmount > 0 && (
+                            <p
+                              className={`text-[11px] font-bold ${
+                                eligibleForBudget ? 'text-emerald-700' : 'text-amber-700'
+                              }`}
+                            >
+                              {eligibleForBudget
+                                ? lang === 'ar'
+                                  ? `✓ مؤهل لميزانيتك (${fitScore}/100)`
+                                  : `✓ Eligible (${fitScore}/100)`
+                                : lang === 'ar'
+                                  ? '⚠ أعلى من ميزانيتك الحالية'
+                                  : '⚠ Above current budget'}
+                            </p>
+                          )}
+                        </td>
+                        <td className="py-4 px-4 space-y-1">
+                          <p className="font-bold font-mono-num text-[#0B192C]">
+                            {t(channel.minAmountNote, lang)}
+                          </p>
+                          <p className="text-xs text-slate-600 leading-relaxed">{t(eligibilityReason, lang)}</p>
+                        </td>
+                        <td className="py-4 px-4 space-y-1 text-xs text-slate-700">
+                          <p>
+                            <strong>{lang === 'ar' ? 'المخاطر:' : 'Risk:'}</strong>{' '}
+                            {channel.riskLevel === 'low'
+                              ? lang === 'ar'
+                                ? 'منخفضة'
+                                : 'Low'
+                              : channel.riskLevel === 'moderate'
+                                ? lang === 'ar'
+                                  ? 'متوسطة'
+                                  : 'Moderate'
+                                : lang === 'ar'
+                                  ? 'مرتفعة نسبيًا'
+                                  : 'Elevated'}
+                          </p>
+                          <p>
+                            <strong>{lang === 'ar' ? 'السيولة:' : 'Liquidity:'}</strong> {t(channel.liquiditySummary, lang)}
+                          </p>
+                          <p>
+                            <strong>{lang === 'ar' ? 'التوافق الشرعي:' : 'Sharia:'}</strong>{' '}
+                            {channel.shariaOptionAvailable
+                              ? lang === 'ar'
+                                ? 'متوفر خيار متوافق'
+                                : 'Available'
+                              : lang === 'ar'
+                                ? 'تقليدي'
+                                : 'Conventional'}
+                          </p>
+                        </td>
+                        <td className="py-4 px-4 space-y-2 text-xs text-slate-700">
+                          <p className="leading-relaxed">{t(channel.taxTreatment, lang)}</p>
+                          <div className="flex flex-wrap gap-2">
+                            {src && (
+                              <a
+                                href={src.url || channel.officialUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:underline"
+                              >
+                                <ExternalLink className="w-3 h-3 shrink-0" />
+                                <span>{src.name[lang]}</span>
+                              </a>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {onNavigate && (
+            <div className="no-print flex flex-wrap items-center justify-end gap-3">
+              <MotionButton
+                type="button"
+                onClick={() => onNavigate('reports')}
+                className="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0B192C] text-amber-300 text-xs font-bold cursor-pointer"
+              >
+                <FileText className="w-4 h-4" />
+                <span>{lang === 'ar' ? 'فتح تقرير المستثمر الصغير الكامل' : 'Open Small Investor Report'}</span>
+              </MotionButton>
+            </div>
+          )}
+
+          <SmartAICopilotCard
+            lang={lang}
+            moduleContext="compare_micro"
+            titleAr="مقارنة ذكية حية بين الأوعية الرسمية لمبلغك"
+            titleEn="Live AI Comparison for Your Small-Capital Budget"
+            subtitleAr="اسأل المحلل الذكي للمقارنة بين الشهادات البنكية وصناديق النقد والذهب أو التحقق من أحدث العوائد الرسمية."
+            subtitleEn="Ask the grounded AI to compare bank CDs, money market funds, and gold or fetch live central bank rates."
+            userInputsSummary={`Budget: ${microProfile.budgetAmount > 0 ? `${microProfile.budgetAmount} ${microProfile.currency}` : 'Not entered yet'}, Goal: ${microProfile.goal}, Liquidity: ${microProfile.liquidityNeed}, Sharia: ${microProfile.wantsIslamicSharia}`}
+            officialLookupTopics={[
+              {
+                labelAr: 'أحدث عوائد الشهادات البنكية المصرية',
+                labelEn: 'Latest Egyptian Bank CDs',
+                topic: 'أحدث أسعار شهادات الادخار البنك الأهلي المصري وبنك مصر 2025 2026',
+              },
+              {
+                labelAr: 'أسعار أذون الخزانة (ضريبة 20%)',
+                labelEn: 'T-Bills Rate & 20% Tax',
+                topic: 'متوسط عائد أذون الخزانة المصرية البنك المركزي المصري والحد الأدنى 25 ألف جنيه',
+              },
+            ]}
+            quickPrompts={[
+              {
+                ar: 'لو معايا 10,000 جنيه، إيه الأفضل بين شهادة الادخار وصندوق الاستثمار النقدي؟',
+                en: 'For 10,000 EGP, how do Bank CDs compare with Money Market Funds?',
+                verifyWithSearch: true,
+              },
+            ]}
+          />
+        </div>
+      ) : (
+        <div className="space-y-6">
       {saveNotice && (
         <motion.div
           initial={{ opacity: 0, y: -6 }}
@@ -1093,6 +1389,37 @@ export const ComparePage: React.FC<ComparePageProps> = ({
           ))}
         </div>
       </section>
+
+      <SmartAICopilotCard
+        lang={lang}
+        moduleContext="compare_enterprise"
+        titleAr="التحليل الذكي للفروق التشريعية والضريبية بين SCZone وJAFZA"
+        titleEn="AI Copilot: SCZone vs. JAFZA Legal & Tax Comparison"
+        subtitleAr="اسأل عن أي بند مقارنة أو تحقق مباشرة من اللوائح المحدثة لقانون 72/2017 وضريبة الشركات الإماراتية."
+        subtitleEn="Audit any comparison axis or run live official checks on Egypt Law 72/2017 and UAE 0% QFZP rules."
+        userInputsSummary={`SCZone Score: ${weightedComparison.sczoneWeightedPct}/100, JAFZA Score: ${weightedComparison.jafzaWeightedPct}/100, CAPEX: ${profile.capexUsd > 0 ? `$${profile.capexUsd} USD` : 'Not entered yet'}, Activity: ${profile.activityId}`}
+        officialLookupTopics={[
+          {
+            labelAr: 'تحديثات حوافز قناة السويس (SCZone)',
+            labelEn: 'SCZone Incentives & Tariffs',
+            topic: 'حوافز المنطقة الاقتصادية لقناة السويس قانون 72 لسنة 2017 SCZone',
+          },
+          {
+            labelAr: 'ضريبة 0% للشركات المؤهلة في JAFZA',
+            labelEn: 'JAFZA QFZP 0% Tax Rules',
+            topic: 'UAE Corporate Tax Qualifying Free Zone Person 0% JAFZA FTA',
+          },
+        ]}
+        quickPrompts={[
+          {
+            ar: 'ما هي الفروق الحاسمة بين نظام الضرائب في قناة السويس ونظام 0% في جبل علي؟',
+            en: 'What are the decisive differences between SCZone CAPEX tax deductions and JAFZA 0% QFZP tax?',
+            verifyWithSearch: true,
+          },
+        ]}
+      />
+        </div>
+      )}
     </div>
   );
 };

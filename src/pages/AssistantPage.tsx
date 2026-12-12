@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Compass,
   Copy,
+  ExternalLink,
   FileText,
   History,
   Lightbulb,
@@ -27,6 +28,7 @@ import {
   useAIChat,
 } from '../context/AIChatContext';
 import { useAuth } from '../context/AuthContext';
+import { useInvestorProfile } from '../context/InvestorProfileContext';
 import { deleteUserAIConversation, saveUserAIConversation } from '../firebase';
 import { Language, PageId } from '../types';
 import {
@@ -103,6 +105,7 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
   } = useAIChat();
 
   const { user, emailVerified, aiConversations, refreshWorkspaceData, recordActivity } = useAuth();
+  const { investorTier } = useInvestorProfile();
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [savingThread, setSavingThread] = useState(false);
   const [threadSavedMsg, setThreadSavedMsg] = useState<string | null>(null);
@@ -208,9 +211,13 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
                 </span>
               </div>
               <h2 className="text-base sm:text-xl font-bold text-white truncate">
-                {lang === 'ar'
-                  ? 'إرشاد شامل ومقارن بين SCZone وJAFZA في كافة الجوانب'
-                  : 'Comprehensive Comparative Advisory Across SCZone & JAFZA'}
+                {investorTier === 'micro_retail'
+                  ? lang === 'ar'
+                    ? 'مساعد المستثمر المبتدئ ورأس المال الصغير (بمصادر رسمية)'
+                    : 'Small & Beginner Investor Grounded Advisor'
+                  : lang === 'ar'
+                    ? 'إرشاد شامل ومقارن بين SCZone وJAFZA في كافة الجوانب'
+                    : 'Comprehensive Comparative Advisory Across SCZone & JAFZA'}
               </h2>
             </div>
           </div>
@@ -352,15 +359,55 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
         {/* Messages Stream */}
         <div className="flex-1 p-3.5 sm:p-6 space-y-5 min-h-[360px] lg:min-h-[480px] lg:max-h-[65vh] overflow-y-auto">
           {messages.length === 0 && !isLoading && (
-            <div className="h-full min-h-[280px] lg:min-h-[380px] flex flex-col items-center justify-center text-center px-4">
-              <div className="w-12 h-12 rounded-2xl bg-slate-100 text-[#0B192C] inline-flex items-center justify-center mb-3">
+            <div className="h-full min-h-[280px] lg:min-h-[380px] flex flex-col items-center justify-center text-center px-4 space-y-4">
+              <div className="w-12 h-12 rounded-2xl bg-slate-100 text-[#0B192C] inline-flex items-center justify-center">
                 <BotMessageSquare className="w-6 h-6 text-emerald-700" />
               </div>
-              <p className="text-sm font-semibold text-[#0B192C]">
-                {lang === 'ar'
-                  ? 'المحادثة جاهزة — اكتب سؤالك أو تفاصيل مشروعك للتحليل'
-                  : 'Chat is ready — type your question or project details for analysis'}
-              </p>
+              <div className="space-y-1 max-w-lg">
+                <p className="text-sm font-semibold text-[#0B192C]">
+                  {lang === 'ar'
+                    ? 'المحادثة جاهزة — اسأل وسنجيبك بمصادر رسمية حية دون أي افتراضات مختلقة'
+                    : 'Chat is ready — ask anything for verified, source-backed guidance'}
+                </p>
+                <p className="text-xs text-slate-500">
+                  {investorTier === 'micro_retail'
+                    ? lang === 'ar'
+                      ? 'الوضع النشط: المستثمر الصغير والمبتدئ (10,000 ج.م فأكثر — شهادات بنكية، صناديق، أذون خزانة، مشروعات صغيرة).'
+                      : 'Active Track: Small & Beginner Investor (regulated retail & micro-enterprise vehicles).'
+                    : lang === 'ar'
+                      ? 'الوضع النشط: الشركات والمصانع الكبرى (SCZone مقابل JAFZA).'
+                      : 'Active Track: Enterprise & Industrial Zones (SCZone vs JAFZA).'}
+                </p>
+              </div>
+              <div className="grid sm:grid-cols-2 gap-2.5 max-w-2xl w-full text-start">
+                {(investorTier === 'micro_retail'
+                  ? [
+                      lang === 'ar'
+                        ? 'معي 10,000 جنيه مصري، إيه الخيارات الرسمية المتاحة لي قانونًا اليوم؟'
+                        : 'I have 10,000 EGP—what official regulated vehicles fit me today?',
+                      lang === 'ar'
+                        ? 'ما أحدث عائد رسمي لشهادات البنوك الحكومية وأذون الخزانة وكم الضريبة؟'
+                        : 'What are the latest published Egyptian Bank CD & T-Bill rates and withholding tax?',
+                    ]
+                  : [
+                      lang === 'ar'
+                        ? 'اشرح لي شروط الاستفادة من حافز الـ 50% في قانون 72/2017 داخل SCZone'
+                        : 'Explain eligibility for SCZone Law 72 50% CAPEX tax deduction',
+                      lang === 'ar'
+                        ? 'قارن بين ضريبة 0% في JAFZA و22.5% في مصر لمشروع تصدير دولي'
+                        : 'Compare JAFZA 0% QFZP tax vs Egypt 22.5% CIT for an export hub',
+                    ]
+                ).map((promptText, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => void submitQuery(promptText)}
+                    className="p-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-[#0B192C] hover:text-white text-xs font-medium text-slate-700 transition-colors text-start cursor-pointer"
+                  >
+                    {promptText}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
           <AnimatePresence initial={false}>
@@ -481,15 +528,36 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
                             </div>
                           )}
 
-                          {msg.sources && msg.sources.length > 0 && (
-                            <div className="pt-2 border-t border-slate-200/70 flex items-start gap-1.5 text-[11px] text-slate-500">
-                              <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
-                              <p className="leading-relaxed">
-                                <span className="font-semibold text-slate-700">
-                                  {lang === 'ar' ? 'المصدر: ' : 'Source: '}
-                                </span>
-                                {msg.sources.join(' · ')}
-                              </p>
+                          {((msg.sources && msg.sources.length > 0) ||
+                            (msg.webSources && msg.webSources.length > 0)) && (
+                            <div className="pt-2 border-t border-slate-200/70 space-y-2 text-[11px] text-slate-500">
+                              {msg.sources && msg.sources.length > 0 && (
+                                <div className="flex items-start gap-1.5">
+                                  <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                                  <p className="leading-relaxed">
+                                    <span className="font-semibold text-slate-700">
+                                      {lang === 'ar' ? 'المصدر: ' : 'Source: '}
+                                    </span>
+                                    {msg.sources.join(' · ')}
+                                  </p>
+                                </div>
+                              )}
+                              {msg.webSources && msg.webSources.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5">
+                                  {msg.webSources.map((ws, idx) => (
+                                    <a
+                                      key={idx}
+                                      href={ws.uri}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-emerald-700 hover:underline font-medium"
+                                    >
+                                      <ExternalLink className="w-3 h-3 shrink-0" />
+                                      <span className="truncate max-w-[230px]">{ws.title}</span>
+                                    </a>
+                                  ))}
+                                </div>
+                              )}
                             </div>
                           )}
                         </div>
@@ -709,15 +777,36 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
                           )}
 
                         {/* Sources Footer */}
-                        {msg.sources && msg.sources.length > 0 && (
-                          <div className="pt-3 border-t border-slate-200/80 flex items-start gap-2 text-[11px] text-slate-500">
-                            <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
-                            <p className="leading-relaxed">
-                              <span className="font-semibold text-slate-700">
-                                {lang === 'ar' ? 'المصادر المرجعية: ' : 'Sources: '}
-                              </span>
-                              {msg.sources.join(' · ')}
-                            </p>
+                        {((msg.sources && msg.sources.length > 0) ||
+                          (msg.webSources && msg.webSources.length > 0)) && (
+                          <div className="pt-3 border-t border-slate-200/80 space-y-2 text-[11px] text-slate-500">
+                            {msg.sources && msg.sources.length > 0 && (
+                              <div className="flex items-start gap-2">
+                                <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                                <p className="leading-relaxed">
+                                  <span className="font-semibold text-slate-700">
+                                    {lang === 'ar' ? 'المصادر المرجعية: ' : 'Sources: '}
+                                  </span>
+                                  {msg.sources.join(' · ')}
+                                </p>
+                              </div>
+                            )}
+                            {msg.webSources && msg.webSources.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5">
+                                {msg.webSources.map((ws, idx) => (
+                                  <a
+                                    key={idx}
+                                    href={ws.uri}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-emerald-700 hover:underline font-medium"
+                                  >
+                                    <ExternalLink className="w-3 h-3 shrink-0" />
+                                    <span className="truncate max-w-[260px]">{ws.title}</span>
+                                  </a>
+                                ))}
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>

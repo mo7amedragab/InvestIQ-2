@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Compass,
   Copy,
+  ExternalLink,
   FileText,
   Lightbulb,
   Maximize2,
@@ -23,6 +24,7 @@ import {
   type AIChatMessage,
   useAIChat,
 } from '../context/AIChatContext';
+import { useInvestorProfile } from '../context/InvestorProfileContext';
 import { UI_TEXT, t } from '../i18n/translations';
 import { Language, PageId } from '../types';
 import { EASE_EXPO, MotionButton, SPRING_MAGNETIC, SPRING_SILK } from './MotionPrimitives';
@@ -92,6 +94,7 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
     submitQuery,
     resetChat,
   } = useAIChat();
+  const { investorTier } = useInvestorProfile();
 
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
@@ -259,15 +262,44 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
             {/* Conversation Stream */}
             <div className="flex-1 overflow-y-auto p-3.5 space-y-4 bg-white">
               {messages.length === 0 && !isLoading && (
-                <div className="h-full min-h-[220px] flex flex-col items-center justify-center text-center px-4">
-                  <div className="w-11 h-11 rounded-2xl bg-slate-100 inline-flex items-center justify-center mb-2.5">
+                <div className="h-full min-h-[220px] flex flex-col items-center justify-center text-center px-3 space-y-3">
+                  <div className="w-11 h-11 rounded-2xl bg-slate-100 inline-flex items-center justify-center">
                     <BotMessageSquare className="w-5 h-5 text-emerald-700" />
                   </div>
                   <p className="text-xs sm:text-sm font-medium text-slate-600">
                     {lang === 'ar'
-                      ? 'اكتب سؤالك لبدء المحادثة والتحليل...'
-                      : 'Type your question to start chatting and analyzing...'}
+                      ? 'اسأل أي سؤال وسأجيبك بمصادر رسمية وبدون أرقام مختلقة:'
+                      : 'Ask any question for verified, source-grounded guidance:'}
                   </p>
+                  <div className="w-full space-y-1.5 text-start">
+                    {(investorTier === 'micro_retail'
+                      ? [
+                          lang === 'ar'
+                            ? 'معي 10,000 جنيه مصري، ما الخيارات الرسمية المتاحة قانونًا الآن؟'
+                            : 'I have 10,000 EGP; what official regulated options exist?',
+                          lang === 'ar'
+                            ? 'ما أحدث عائد رسمي معلن لشهادات البنوك المصرية وأذون الخزانة وضريبتها؟'
+                            : 'What are latest published Egyptian bank CD & T-bill yields and tax rules?',
+                        ]
+                      : [
+                          lang === 'ar'
+                            ? 'ما شروط خصم الـ50% في قانون 72/2017 داخل SCZone مقارنة بـ 0% في JAFZA؟'
+                            : 'Compare SCZone Law 72 50% CAPEX shield vs JAFZA 0% Qualifying Tax',
+                          lang === 'ar'
+                            ? 'أيهما أنسب لمصنع تصدير لأوروبا وأفريقيا: قناة السويس أم جبل علي؟'
+                            : 'Which zone fits an EU & Africa export manufacturing plant better?',
+                        ]
+                    ).map((q, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => void submitQuery(q)}
+                        className="w-full text-start px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-[#0B192C] hover:text-white text-[11px] font-medium text-slate-700 transition-colors cursor-pointer"
+                      >
+                        {q}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
               {messages.map((msg) => (
@@ -379,10 +411,31 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                             </div>
                           )}
 
-                          {msg.sources && msg.sources.length > 0 && (
-                            <div className="pt-1.5 border-t border-slate-200/70 flex items-start gap-1.5 text-[10px] text-slate-500">
-                              <FileText className="w-3 h-3 text-slate-400 shrink-0 mt-0.5" />
-                              <p className="leading-relaxed">{msg.sources.join(' · ')}</p>
+                          {((msg.sources && msg.sources.length > 0) ||
+                            (msg.webSources && msg.webSources.length > 0)) && (
+                            <div className="pt-1.5 border-t border-slate-200/70 space-y-1.5 text-[10px] text-slate-500">
+                              {msg.sources && msg.sources.length > 0 && (
+                                <div className="flex items-start gap-1.5">
+                                  <FileText className="w-3 h-3 text-slate-400 shrink-0 mt-0.5" />
+                                  <p className="leading-relaxed">{msg.sources.join(' · ')}</p>
+                                </div>
+                              )}
+                              {msg.webSources && msg.webSources.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5">
+                                  {msg.webSources.map((ws, idx) => (
+                                    <a
+                                      key={idx}
+                                      href={ws.uri}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-slate-200 text-emerald-700 hover:underline max-w-full"
+                                    >
+                                      <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                                      <span className="truncate max-w-[190px]">{ws.title}</span>
+                                    </a>
+                                  ))}
+                                </div>
+                              )}
                             </div>
                           )}
                         </div>
@@ -536,10 +589,31 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                             </div>
                           )}
 
-                        {msg.sources && msg.sources.length > 0 && (
-                          <div className="pt-2 border-t border-slate-200/80 flex items-start gap-1.5 text-[10px] text-slate-500">
-                            <FileText className="w-3 h-3 text-slate-400 shrink-0 mt-0.5" />
-                            <p className="leading-relaxed">{msg.sources.join(' · ')}</p>
+                        {((msg.sources && msg.sources.length > 0) ||
+                          (msg.webSources && msg.webSources.length > 0)) && (
+                          <div className="pt-2 border-t border-slate-200/80 space-y-1.5 text-[10px] text-slate-500">
+                            {msg.sources && msg.sources.length > 0 && (
+                              <div className="flex items-start gap-1.5">
+                                <FileText className="w-3 h-3 text-slate-400 shrink-0 mt-0.5" />
+                                <p className="leading-relaxed">{msg.sources.join(' · ')}</p>
+                              </div>
+                            )}
+                            {msg.webSources && msg.webSources.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5">
+                                {msg.webSources.map((ws, idx) => (
+                                  <a
+                                    key={idx}
+                                    href={ws.uri}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-slate-200 text-emerald-700 hover:underline"
+                                  >
+                                    <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                                    <span className="truncate max-w-[200px]">{ws.title}</span>
+                                  </a>
+                                ))}
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>

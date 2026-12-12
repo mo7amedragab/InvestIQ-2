@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   :root {
@@ -15,6 +16,12 @@
   body {
     overflow-x: clip;
     overscroll-behavior-y: contain;
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+
+  html.dark body {
+    background-color: #07111e;
+    color: #e2e8f0;
   }
 
   html[lang="ar"] body {
@@ -56,6 +63,150 @@
   }
 }
 
+/* Global high-contrast Dark Mode adaptation preserving Navy, Gold & Emerald hierarchy */
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/70,
+html.dark .bg-slate-50\/60,
+html.dark .bg-slate-50\/50 {
+  background-color: #0b182a;
+}
+
+html.dark .bg-white,
+html.dark .bg-white\/95,
+html.dark .bg-white\/90 {
+  background-color: #0f2036;
+}
+
+html.dark .bg-slate-100,
+html.dark .bg-slate-100\/80 {
+  background-color: #162944;
+}
+
+html.dark .border-slate-200,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-100 {
+  border-color: rgba(148, 163, 184, 0.2);
+}
+
+html.dark .border-slate-300 {
+  border-color: rgba(148, 163, 184, 0.3);
+}
+
+html.dark .text-\[\#0B192C\],
+html.dark .text-slate-900 {
+  color: #f1f5f9;
+}
+
+html.dark .text-slate-800 {
+  color: #e2e8f0;
+}
+
+html.dark .text-slate-700 {
+  color: #cbd5e1;
+}
+
+html.dark .text-slate-600 {
+  color: #94a3b8;
+}
+
+html.dark .text-slate-500 {
+  color: #94a3b8;
+}
+
+html.dark .text-emerald-700,
+html.dark .text-emerald-800,
+html.dark .text-emerald-900,
+html.dark .text-emerald-950 {
+  color: #6ee7b7;
+}
+
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/70,
+html.dark .bg-emerald-50\/60 {
+  background-color: rgba(6, 78, 59, 0.32);
+}
+
+html.dark .border-emerald-200,
+html.dark .border-emerald-200\/80 {
+  border-color: rgba(52, 211, 153, 0.28);
+}
+
+html.dark .bg-amber-50,
+html.dark .bg-amber-50\/80,
+html.dark .bg-amber-50\/70,
+html.dark .bg-amber-50\/50 {
+  background-color: rgba(120, 53, 15, 0.28);
+}
+
+html.dark .border-amber-200,
+html.dark .border-amber-200\/80 {
+  border-color: rgba(251, 191, 36, 0.28);
+}
+
+html.dark .text-amber-700,
+html.dark .text-amber-800,
+html.dark .text-amber-900,
+html.dark .text-amber-950 {
+  color: #fcd34d;
+}
+
+html.dark .bg-blue-50 {
+  background-color: rgba(30, 58, 138, 0.28);
+}
+
+html.dark .text-blue-950,
+html.dark .text-blue-900 {
+  color: #bfdbfe;
+}
+
+html.dark .border-blue-200 {
+  border-color: rgba(96, 165, 250, 0.3);
+}
+
+html.dark .bg-red-50 {
+  background-color: rgba(127, 29, 29, 0.28);
+}
+
+html.dark .text-red-900,
+html.dark .text-red-800,
+html.dark .text-red-700 {
+  color: #fca5a5;
+}
+
+html.dark .border-red-200 {
+  border-color: rgba(248, 113, 113, 0.3);
+}
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #0b182a;
+  color: #f8fafc;
+  border-color: rgba(148, 163, 184, 0.28);
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #64748b;
+}
+
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-50\/70:hover,
+html.dark .hover\:bg-slate-100:hover {
+  background-color: rgba(30, 41, 59, 0.85);
+}
+
+html.dark .divide-slate-100 > :not(:last-child),
+html.dark .divide-slate-200 > :not(:last-child) {
+  border-color: rgba(148, 163, 184, 0.16);
+}
+
+/* Keep explicit gold action pills & buttons readable in dark mode */
+html.dark .bg-amber-400,
+html.dark .bg-amber-500 {
+  color: #0B192C;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -70,6 +221,7 @@
     margin: 12mm;
   }
 
+  html.dark body,
   body {
     background: #ffffff !important;
     color: #0f172a !important;

@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Award,
   BookmarkPlus,
+  Building2,
   Calculator,
   CheckCircle2,
   Compass,
@@ -17,6 +18,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   UserCheck,
+  Wallet,
   XCircle,
 } from 'lucide-react';
 import {
@@ -31,14 +33,15 @@ import {
 } from 'recharts';
 import { useAuth } from '../context/AuthContext';
 import { useCatalog } from '../context/CatalogContext';
+import { useInvestorProfile } from '../context/InvestorProfileContext';
 import {
   OFFICIAL_DATA_GAPS_REGISTRY,
   RESEARCH_SOURCES,
 } from '../data/researchData';
-import { DEFAULT_PRIORITIES, deriveProjectScale } from '../engine/decisionEngine';
-import { evaluateCapitalGate } from '../data/capitalRequirements';
-import { formatMoney } from '../utils/money';
-import { ResultGateCard } from './ResultGateCard';
+import {
+  DEFAULT_PRIORITIES,
+  evaluateMicroInvestorOptions,
+} from '../engine/decisionEngine';
 import { formatFirestoreUiError, saveUserReport } from '../firebase';
 import { UI_TEXT, t } from '../i18n/translations';
 import {
@@ -51,6 +54,7 @@ import {
   ZoneRecommendationResult,
 } from '../types';
 import { MotionButton } from './MotionPrimitives';
+import { SmartAICopilotCard } from './SmartAICopilotCard';
 
 interface DecisionReportViewProps {
   lang: Language;
@@ -94,9 +98,16 @@ export const DecisionReportView: React.FC<DecisionReportViewProps> = ({
 }) => {
   const { user, profile, emailVerified, recordActivity, refreshWorkspaceData } = useAuth();
   const { sources, getIncentiveBadge } = useCatalog();
+  const { investorTier, setInvestorTier, microProfile } = useInvestorProfile();
   const [saving, setSaving] = useState(false);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+
+  const microEvaluations = useMemo(
+    () => evaluateMicroInvestorOptions(microProfile),
+    [microProfile]
+  );
+  const eligibleMicro = microEvaluations.filter((e) => e.eligibleForBudget);
 
   const priorities = { ...DEFAULT_PRIORITIES, ...(input.priorities ?? {}) };
   const generatedDate = new Date().toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US', {
@@ -140,7 +151,7 @@ export const DecisionReportView: React.FC<DecisionReportViewProps> = ({
       projectDescription: input.projectDescription?.trim() || t(UI_TEXT.common.infoUnavailable, lang),
       activity: t(result.activityProfile.label, lang),
       productsServices: input.productsServices?.trim() || t(UI_TEXT.common.infoUnavailable, lang),
-      projectScale: effectiveScale,
+      projectScale: input.projectScale ?? 'large',
       capexUsd: input.capexUsd,
       currency: input.currency ?? 'USD',
       expectedJobs: input.expectedJobs,
@@ -334,11 +345,15 @@ export const DecisionReportView: React.FC<DecisionReportViewProps> = ({
       [
         '2. Project Details',
         input.projectName || t(result.activityProfile.label, lang),
-        `${formatMoney(input.capexUsd, input.currency, 'en')} · ${
-          input.expectedJobs > 0 ? `${input.expectedJobs} jobs` : 'jobs not specified'
-        }`,
+        `${
+          input.capexUsd > 0
+            ? `$${input.capexUsd.toLocaleString('en-US')} USD (${input.currency ?? 'USD'})`
+            : lang === 'ar'
+              ? 'رأس المال غير محدد بعد'
+              : 'CAPEX Not specified yet'
+        } · ${input.expectedJobs} jobs`,
         `${t(result.activityProfile.label, lang)} | ${input.productsServices || '-'} | ${input.projectDescription || '-'}`,
-        effectiveScale,
+        input.projectScale ?? 'large',
       ],
       [
         '3. Project Requirements',
@@ -427,34 +442,497 @@ export const DecisionReportView: React.FC<DecisionReportViewProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  const derivedScale = deriveProjectScale(input.capexUsd);
-  // The size band always comes from the capital the investor entered.
-  const effectiveScale = derivedScale;
-  const scaleLabel = UI_TEXT.projectScales[effectiveScale];
-  const capitalGate = evaluateCapitalGate(input, lang);
+  const scaleLabel = UI_TEXT.projectScales[input.projectScale ?? 'large'];
   const infraLabel = UI_TEXT.infrastructureNeeds[input.infrastructureNeed ?? 'industrial_land_port'];
 
-  if (!capitalGate.ok) {
-    return (
-      <div className="space-y-4">
-        <ResultGateCard
-          lang={lang}
-          variant="capital"
-          gate={capitalGate}
-          activityId={input.activityId}
-          currency={input.currency}
-        />
-        <p className="text-xs text-slate-500 px-1">
-          {lang === 'ar'
-            ? 'التقرير مش بيطلع تحت الحد المنشور الوحيد المتاح، لأن الأرقام اللي فيه هتكون مضللة.'
-            : 'The report is not produced below the only published requirement available, because its figures would be misleading.'}
-        </p>
-      </div>
-    );
-  }
+  const buildMicroReportPayload = () => ({
+    platform: UI_TEXT.brand.name,
+    reportType: 'small_beginner_investor_decision_report',
+    generatedAt: new Date().toISOString(),
+    section1_profile: {
+      investorName:
+        microProfile.investorName.trim() ||
+        profile?.displayName ||
+        user?.displayName ||
+        (lang === 'ar' ? 'مستثمر مبتدئ' : 'Beginner Investor'),
+      budgetAmount: microProfile.budgetAmount,
+      currency: microProfile.currency,
+      goal: microProfile.goal,
+      liquidityNeed: microProfile.liquidityNeed,
+      riskTolerance: microProfile.riskTolerance,
+      wantsIslamicSharia: microProfile.wantsIslamicSharia,
+      businessIdea: microProfile.businessIdea?.trim() || null,
+    },
+    section2_statutoryThresholds: {
+      egyptTBillsMinEgp: 25000,
+      eligibleChannelsCount: eligibleMicro.length,
+      totalEvaluatedCount: microEvaluations.length,
+    },
+    section3_rankedVehicles: microEvaluations.map((ev) => ({
+      id: ev.channel.id,
+      name: t(ev.channel.name, lang),
+      regulator: t(ev.channel.regulator, lang),
+      eligibleForBudget: ev.eligibleForBudget,
+      fitScore: ev.fitScore,
+      eligibilityReason: t(ev.eligibilityReason, lang),
+      statutoryTaxNote: t(ev.channel.taxTreatment, lang),
+      keyCaution: t(ev.keyCaution, lang),
+    })),
+    section4_nonFabricationNotice:
+      lang === 'ar'
+        ? 'لا يتم تخزين أي عوائد مستقبلية أو أسعار فائدة ثابتة داخل المنصة؛ يجب مطابقة العائد مع أحدث نشرة رسمية للبنك المركزي أو البنك المصدر قبل التنفيذ.'
+        : 'No static future yields or rates are assumed; verify live rates from the Central Bank / issuing institution prior to execution.',
+  });
+
+  const handleSaveMicroReport = async () => {
+    setSaveNotice(null);
+    setSaveError(null);
+    if (!user) {
+      onNavigate?.('account');
+      return;
+    }
+    if (!emailVerified) {
+      setSaveError(
+        lang === 'ar'
+          ? 'يرجى تأكيد بريدك الإلكتروني في صفحة الحساب أولًا لحفظ التقرير.'
+          : 'Please verify your email address in Account settings before saving reports.'
+      );
+      return;
+    }
+    setSaving(true);
+    try {
+      const budgetLabel =
+        microProfile.budgetAmount > 0
+          ? `${microProfile.budgetAmount.toLocaleString('en-US')} ${microProfile.currency}`
+          : lang === 'ar'
+            ? 'ميزانية غير محددة'
+            : 'Unspecified Budget';
+      const title =
+        lang === 'ar'
+          ? `تقرير المستثمر المبتدئ (${budgetLabel})`
+          : `Small Investor Decision Report (${budgetLabel})`;
+      const topScore = microEvaluations[0]?.fitScore ?? 0;
+      await saveUserReport(user.uid, {
+        title,
+        projectName: microProfile.investorName.trim() || title,
+        activityId: 'trade_reexport',
+        recommendedZone: 'sczone',
+        sczoneScore: topScore,
+        jafzaScore: 0,
+        lang,
+        summaryHeadline:
+          lang === 'ar'
+            ? `${eligibleMicro.length} أوعية رسمية مؤهلة لمبلغ ${budgetLabel}`
+            : `${eligibleMicro.length} regulated channels match ${budgetLabel}`,
+        reportData: buildMicroReportPayload(),
+      });
+      await recordActivity({
+        actionType: 'report_saved',
+        title,
+        detail: `${eligibleMicro.length}/${microEvaluations.length} regulated channels`,
+        targetPage: 'reports',
+      });
+      await refreshWorkspaceData();
+      setSaveNotice(
+        lang === 'ar'
+          ? 'تم حفظ تقرير المستثمر الصغير في حسابك بنجاح.'
+          : 'Small Investor Decision Report saved to your account.'
+      );
+    } catch (err) {
+      setSaveError(formatFirestoreUiError(err, lang));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleExportMicroJson = () => {
+    const blob = new Blob([JSON.stringify(buildMicroReportPayload(), null, 2)], {
+      type: 'application/json;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', 'zerronm_small_investor_decision_report.json');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportMicroCsv = () => {
+    const escape = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+    const headers = ['Section', 'Item', 'Value / Status', 'Tax & Caution', 'Regulator'];
+    const rows: (string | number)[][] = [
+      [
+        '1. Investor Budget',
+        microProfile.investorName.trim() || (lang === 'ar' ? 'مستثمر مبتدئ' : 'Beginner Investor'),
+        microProfile.budgetAmount > 0
+          ? `${microProfile.budgetAmount.toLocaleString('en-US')} ${microProfile.currency}`
+          : 'Not entered',
+        `Goal: ${microProfile.goal} | Liquidity: ${microProfile.liquidityNeed} | Sharia: ${microProfile.wantsIslamicSharia}`,
+        '-',
+      ],
+      ...microEvaluations.map((ev) => [
+        '2. Regulated Vehicle Evaluation',
+        t(ev.channel.name, lang),
+        ev.eligibleForBudget ? `Eligible (${ev.fitScore}/100)` : 'Above Budget Threshold',
+        `${t(ev.channel.taxTreatment, lang)} | ${t(ev.keyCaution, lang)}`,
+        t(ev.channel.regulator, lang),
+      ]),
+    ];
+    const csv = [headers.map(escape).join(','), ...rows.map((r) => r.map(escape).join(','))].join('\n');
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', 'zerronm_small_investor_decision_report.csv');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <div className="space-y-6">
+      {/* Dual-Tier Report Selector */}
+      <div className="no-print bg-white border border-slate-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-bold text-emerald-700">
+            {lang === 'ar' ? 'تحديد نوع التقرير التنفيذي' : 'Select Decision Report Track'}
+          </p>
+          <p className="text-xs text-slate-600 mt-0.5">
+            {investorTier === 'micro_retail'
+              ? lang === 'ar'
+                ? 'تقرير المستثمر المبتدئ ورأس المال الصغير (من 10,000 ج.م+) — شامل فحص الحدود القانونية والضرائب والمصادر الرسمية.'
+                : 'Beginner & Small-Capital Report (10,000 EGP+) — threshold audit, taxes & official portals.'
+              : lang === 'ar'
+                ? 'التقرير المؤسسي المكون من 11 قسمًا لمقارنة SCZone مقابل JAFZA للشركات والمصانع.'
+                : 'Institutional 11-Section Decision Report comparing SCZone vs JAFZA.'}
+          </p>
+        </div>
+        <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold shrink-0">
+          <button
+            type="button"
+            onClick={() => setInvestorTier('micro_retail')}
+            className={`min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+              investorTier === 'micro_retail'
+                ? 'bg-emerald-600 text-white'
+                : 'text-slate-700 hover:text-[#0B192C]'
+            }`}
+          >
+            <Wallet className="w-3.5 h-3.5" />
+            <span>{lang === 'ar' ? 'تقرير 10,000 ج.م+' : 'Small Capital Report'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setInvestorTier('enterprise_zone')}
+            className={`min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+              investorTier === 'enterprise_zone'
+                ? 'bg-[#0B192C] text-amber-300'
+                : 'text-slate-700 hover:text-[#0B192C]'
+            }`}
+          >
+            <Building2 className="w-3.5 h-3.5" />
+            <span>{lang === 'ar' ? 'تقرير الشركات (11 قسمًا)' : 'Enterprise (11 Sections)'}</span>
+          </button>
+        </div>
+      </div>
+
+      {investorTier === 'micro_retail' ? (
+        <div className="space-y-6">
+          <section className="bg-[#0B192C] text-white rounded-2xl p-6 sm:p-7 border border-slate-800 space-y-5">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2.5 text-xs font-semibold text-amber-300">
+                  <FileText className="w-4 h-4 shrink-0" />
+                  <span>{UI_TEXT.brand.name}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-emerald-300">
+                    {lang === 'ar'
+                      ? 'تقرير قرار المستثمر المبتدئ والصغير'
+                      : 'Beginner & Small-Capital Decision Report'}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono-num text-slate-300">{generatedDate}</span>
+                </div>
+                <h2 className="text-xl sm:text-2xl font-bold text-white">
+                  {microProfile.budgetAmount > 0
+                    ? lang === 'ar'
+                      ? `خطة توظيف رأس مال: ${microProfile.budgetAmount.toLocaleString('en-US')} ${microProfile.currency}`
+                      : `Allocation Brief: ${microProfile.budgetAmount.toLocaleString('en-US')} ${microProfile.currency}`
+                    : lang === 'ar'
+                      ? 'تقرير الأوعية الاستثمارية الرسمية للمبتدئين'
+                      : 'Official Retail Investment Channels Brief'}
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-2xl">
+                  {lang === 'ar'
+                    ? 'تقرير موثق يطابق ميزانيتك مع الحدود الدنيا القانونية في البنك المركزي وهيئة الرقابة المالية وجهاز تنمية المشروعات، مع شفافية الضرائب وعدم اختراع أي عوائد.'
+                    : 'Audited decision brief matching your capital against official CBE, FRA & MSMEDA thresholds, statutory taxes, and live AI source checks.'}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0 no-print">
+                <MotionButton
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void handleSaveMicroReport()}
+                  className="min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0B192C] text-xs font-bold whitespace-nowrap cursor-pointer disabled:opacity-50"
+                >
+                  <BookmarkPlus className="w-3.5 h-3.5" />
+                  <span>
+                    {saving
+                      ? lang === 'ar'
+                        ? 'جاري الحفظ...'
+                        : 'Saving...'
+                      : user
+                        ? lang === 'ar'
+                          ? 'حفظ التقرير في الحساب'
+                          : 'Save Report'
+                        : lang === 'ar'
+                          ? 'دخول للحفظ'
+                          : 'Sign In to Save'}
+                  </span>
+                </MotionButton>
+                <MotionButton
+                  type="button"
+                  onClick={() => window.print()}
+                  className="min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold whitespace-nowrap cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>{lang === 'ar' ? 'طباعة / PDF' : 'Print / PDF'}</span>
+                </MotionButton>
+                <MotionButton
+                  type="button"
+                  onClick={handleExportMicroCsv}
+                  className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white text-[#0B192C] hover:bg-slate-100 text-xs font-semibold whitespace-nowrap cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>CSV</span>
+                </MotionButton>
+                <MotionButton
+                  type="button"
+                  onClick={handleExportMicroJson}
+                  className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold whitespace-nowrap cursor-pointer"
+                >
+                  <FileJson className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>JSON</span>
+                </MotionButton>
+              </div>
+            </div>
+          </section>
+
+          {saveNotice && (
+            <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 flex items-center gap-2 text-xs sm:text-sm text-emerald-900 no-print">
+              <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+              <span>{saveNotice}</span>
+            </div>
+          )}
+          {saveError && (
+            <div className="bg-red-50 border border-red-200 rounded-xl p-3.5 text-xs sm:text-sm text-red-900 no-print">
+              {saveError}
+            </div>
+          )}
+
+          {/* Micro Section 1: Investor & Budget Profile */}
+          <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2.5">
+                <span className="w-7 h-7 rounded-lg bg-[#0B192C] text-amber-300 text-xs font-bold font-mono-num flex items-center justify-center">
+                  1
+                </span>
+                <h3 className="text-base font-bold text-[#0B192C]">
+                  {lang === 'ar' ? 'ملف المستثمر والميزانية المُدخلة' : 'Investor Budget & Preferences'}
+                </h3>
+              </div>
+              {onNavigate && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('advisor')}
+                  className="no-print text-xs font-semibold text-emerald-700 hover:underline cursor-pointer"
+                >
+                  {lang === 'ar' ? 'تعديل الميزانية' : 'Edit Budget'}
+                </button>
+              )}
+            </div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1">
+                <p className="text-slate-500">{lang === 'ar' ? 'رأس المال المتاح' : 'Available Capital'}</p>
+                <p className="font-bold font-mono-num text-[#0B192C]">
+                  {microProfile.budgetAmount > 0
+                    ? `${microProfile.budgetAmount.toLocaleString('en-US')} ${microProfile.currency}`
+                    : lang === 'ar'
+                      ? 'لم يُدخل بعد'
+                      : 'Not entered yet'}
+                </p>
+              </div>
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1">
+                <p className="text-slate-500">{lang === 'ar' ? 'الهدف الاستثماري' : 'Goal'}</p>
+                <p className="font-bold text-[#0B192C]">{microProfile.goal.replace(/_/g, ' ')}</p>
+              </div>
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1">
+                <p className="text-slate-500">{lang === 'ar' ? 'السيولة المطلوبة' : 'Liquidity Need'}</p>
+                <p className="font-bold text-[#0B192C]">{microProfile.liquidityNeed.replace(/_/g, ' ')}</p>
+              </div>
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1">
+                <p className="text-slate-500">{lang === 'ar' ? 'تفضيل الشريعة والمخاطر' : 'Sharia & Risk'}</p>
+                <p className="font-bold text-[#0B192C]">
+                  {microProfile.wantsIslamicSharia
+                    ? lang === 'ar'
+                      ? 'متوافق مع الشريعة'
+                      : 'Sharia-Compliant'
+                    : lang === 'ar'
+                      ? 'الكل'
+                      : 'All'}{' '}
+                  · {microProfile.riskTolerance}
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* Micro Section 2: Statutory Threshold Audit */}
+          <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-3">
+            <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+              <span className="w-7 h-7 rounded-lg bg-[#0B192C] text-amber-300 text-xs font-bold font-mono-num flex items-center justify-center">
+                2
+              </span>
+              <h3 className="text-base font-bold text-[#0B192C]">
+                {lang === 'ar' ? 'فحص الحدود الدنيا القانونية لميزانيتك' : 'Statutory Threshold & Eligibility Audit'}
+              </h3>
+            </div>
+            <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-950 leading-relaxed space-y-1.5">
+              <p className="font-bold">
+                {microProfile.budgetAmount > 0
+                  ? lang === 'ar'
+                    ? `بميزانية ${microProfile.budgetAmount.toLocaleString('en-US')} ${microProfile.currency}: يتوافق معك ${eligibleMicro.length} أوعية رسمية من أصل ${microEvaluations.length}.`
+                    : `With ${microProfile.budgetAmount.toLocaleString('en-US')} ${microProfile.currency}: ${eligibleMicro.length} of ${microEvaluations.length} regulated vehicles accept your entry amount.`
+                  : lang === 'ar'
+                    ? 'تنبيه: لم يتم إدخال رأس المال الفعلي بعد؛ أدخل مبلغك (مثلاً 10,000 ج.م) في مستشار الاستثمار الصغير لتحديد الأهلية الدقيقة.'
+                    : 'Note: Enter your exact budget (e.g., 10,000 EGP) in the Small Investor Advisor to run exact threshold checks.'}
+              </p>
+              <p>
+                {lang === 'ar'
+                  ? 'قاعدة مرجعية: شهادات الادخار تبدأ من 1,000 ج.م ومضاعفاتها، وصناديق الاستثمار تبدأ غالبًا من أقل من 1,000 ج.م، بينما أذون الخزانة المصرية تتطلب 25,000 ج.م كحد أدنى مع ضريبة 20% على العائد.'
+                  : 'Statutory Rule: Bank CDs start from 1,000 EGP, FRA funds accept <1,000 EGP tickets, whereas Egypt T-Bills require 25,000 EGP minimum and carry 20% withholding tax on yield.'}
+              </p>
+            </div>
+          </section>
+
+          {/* Micro Section 3: Ranked Vehicles & Taxes */}
+          <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2.5">
+                <span className="w-7 h-7 rounded-lg bg-[#0B192C] text-amber-300 text-xs font-bold font-mono-num flex items-center justify-center">
+                  3
+                </span>
+                <h3 className="text-base font-bold text-[#0B192C]">
+                  {lang === 'ar' ? 'ترتيب الأوعية الاستثمارية الرسمية وضرائبها' : 'Ranked Regulated Instruments & Statutory Taxes'}
+                </h3>
+              </div>
+              {onNavigate && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('calculator')}
+                  className="no-print inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:underline cursor-pointer"
+                >
+                  <Calculator className="w-3.5 h-3.5" />
+                  <span>{lang === 'ar' ? 'احسب العائد والتضخم' : 'Calculate Net Yield'}</span>
+                </button>
+              )}
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-3.5 text-xs">
+              {microEvaluations.map((ev) => (
+                <div
+                  key={ev.channel.id}
+                  className={`border rounded-xl p-4 space-y-2 ${
+                    ev.eligibleForBudget
+                      ? 'border-emerald-200 bg-emerald-50/35'
+                      : 'border-amber-200 bg-amber-50/35'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-bold text-sm text-[#0B192C]">{t(ev.channel.name, lang)}</p>
+                      <p className="text-[11px] text-slate-600">{t(ev.channel.regulator, lang)}</p>
+                    </div>
+                    <span className="font-mono-num font-bold text-[#0B192C]">
+                      {ev.fitScore}/100
+                    </span>
+                  </div>
+                  <p className="text-slate-700 leading-relaxed">{t(ev.eligibilityReason, lang)}</p>
+                  <p className="text-[11px] text-slate-600">
+                    <strong>{lang === 'ar' ? 'الضريبة:' : 'Tax:'}</strong> {t(ev.channel.taxTreatment, lang)}
+                  </p>
+                  <p className="text-[11px] text-amber-900">
+                    <strong>{lang === 'ar' ? 'تنبيه:' : 'Caution:'}</strong> {t(ev.keyCaution, lang)}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Micro Section 4: Official Regulatory Sources */}
+          <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-3">
+            <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+              <span className="w-7 h-7 rounded-lg bg-[#0B192C] text-amber-300 text-xs font-bold font-mono-num flex items-center justify-center">
+                4
+              </span>
+              <h3 className="text-base font-bold text-[#0B192C]">
+                {lang === 'ar' ? 'المصادر التنظيمية الرسمية الموثقة' : 'Verified Official Regulatory Sources'}
+              </h3>
+            </div>
+            <div className="divide-y divide-slate-100 text-xs">
+              {['cbe_official', 'fra_egx_official', 'msmeda_official', 'stamp_weights_egypt', 'cbuae_sca_official']
+                .map((id) => RESEARCH_SOURCES[id])
+                .filter(Boolean)
+                .map((src) => (
+                  <div key={src.id} className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <p className="font-semibold text-[#0B192C]">{t(src.name, lang)}</p>
+                      <p className="text-slate-600">{t(src.supports, lang)}</p>
+                    </div>
+                    {src.url && (
+                      <a
+                        href={src.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-emerald-700 hover:underline font-semibold shrink-0"
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                        <span>{lang === 'ar' ? 'المصدر الرسمي' : 'Official Portal'}</span>
+                      </a>
+                    )}
+                  </div>
+                ))}
+            </div>
+          </section>
+
+          <SmartAICopilotCard
+            lang={lang}
+            moduleContext="report_micro"
+            titleAr="مراجعة ذكية لتقرير المستثمر المبتدئ واستعلام حي عن العوائد"
+            titleEn="AI Copilot Review for Your Small Investor Report"
+            subtitleAr="اطلب من الذكاء الاصطناعي تدقيق خطة توزيع مبلغك أو التحقق لحظيًا من أحدث شهادات الادخار وأسعار الذهب الرسمية."
+            subtitleEn="Have the grounded AI audit your allocation plan or pull today's official central-bank yields."
+            userInputsSummary={`Budget: ${microProfile.budgetAmount} ${microProfile.currency}, Eligible count: ${eligibleMicro.length}/${microEvaluations.length}, Goal: ${microProfile.goal}, Sharia: ${microProfile.wantsIslamicSharia}`}
+            officialLookupTopics={[
+              {
+                labelAr: 'تحديث عائد الشهادات وأذون الخزانة اليوم',
+                labelEn: 'Verify Live Bank CD & T-Bill Rates',
+                topic: 'أحدث أسعار فائدة شهادات البنوك المصرية وأذون الخزانة اليوم البنك المركزي المصري',
+              },
+            ]}
+            quickPrompts={[
+              {
+                ar: 'راجع التقرير واقترح خطة تنفيذ عملية في 3 خطوات لمبلغي بدون اختراع أرقام.',
+                en: 'Review this report and suggest a 3-step execution checklist for my budget without guessing rates.',
+                verifyWithSearch: true,
+              },
+            ]}
+          />
+        </div>
+      ) : (
+        <div className="space-y-6">
       {/* ZERRONM Invest Report Branding & Toolbar Header */}
       <section className="bg-[#0B192C] text-white rounded-2xl p-6 sm:p-7 border border-slate-800 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -547,79 +1025,6 @@ export const DecisionReportView: React.FC<DecisionReportViewProps> = ({
         </div>
       )}
 
-      {/* One-page summary */}
-      <section className="bg-white border-2 border-[#0B192C]/15 rounded-2xl p-5 sm:p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-          <h3 className="text-base font-bold text-[#0B192C]">
-            {lang === 'ar' ? 'الخلاصة في صفحة واحدة' : 'One-page summary'}
-          </h3>
-          <span className="text-[11px] text-slate-500">
-            {lang === 'ar' ? 'التفاصيل الكاملة في الأقسام تحت' : 'Full detail in the sections below'}
-          </span>
-        </div>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
-            <p className="text-slate-500">{lang === 'ar' ? 'التوصية' : 'Recommendation'}</p>
-            <p className="font-bold text-[#0B192C]">
-              {result.recommendedZone === 'dual_fit'
-                ? lang === 'ar'
-                  ? 'المنطقتان متقاربتان'
-                  : 'Both zones close'
-                : result.recommendedZone === 'sczone'
-                  ? lang === 'ar'
-                    ? 'SCZone — قناة السويس'
-                    : 'SCZone'
-                  : 'JAFZA'}
-            </p>
-          </div>
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
-            <p className="text-slate-500">{lang === 'ar' ? 'الدرجات' : 'Scores'}</p>
-            <p className="font-bold font-mono-num text-[#0B192C]">
-              SCZone {result.sczoneTotalScore} · JAFZA {result.jafzaTotalScore}
-            </p>
-          </div>
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
-            <p className="text-slate-500">{lang === 'ar' ? 'رأس المال' : 'Capital'}</p>
-            <p className="font-bold font-mono-num text-[#0B192C]">
-              {formatMoney(input.capexUsd, input.currency, lang)}
-            </p>
-          </div>
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
-            <p className="text-slate-500">{lang === 'ar' ? 'العمالة' : 'Jobs'}</p>
-            <p className="font-bold font-mono-num text-[#0B192C]">
-              {input.expectedJobs > 0
-                ? input.expectedJobs
-                : lang === 'ar'
-                  ? 'غير محددة'
-                  : 'Not specified'}
-            </p>
-          </div>
-        </div>
-        <div className="grid md:grid-cols-2 gap-3 text-xs">
-          <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 space-y-1">
-            <p className="font-bold text-emerald-900">
-              {lang === 'ar' ? 'أقوى سبب للترجيح' : 'Strongest reason'}
-            </p>
-            <p className="text-emerald-900 leading-relaxed">
-              {result.primaryReasons[0] ? t(result.primaryReasons[0].title, lang) : '—'}
-            </p>
-          </div>
-          <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-1">
-            <p className="font-bold text-amber-900">
-              {lang === 'ar' ? 'أهم تحفّظ قبل القرار' : 'Main caveat'}
-            </p>
-            <p className="text-amber-900 leading-relaxed">
-              {result.caveatsAndRisks[0] ? t(result.caveatsAndRisks[0].title, lang) : '—'}
-            </p>
-          </div>
-        </div>
-        <p className="text-[11px] text-slate-500 leading-relaxed">
-          {lang === 'ar'
-            ? 'الخطوة العملية بعد التقرير: تحقق من الشروط القانونية في المنطقة المختارة، ثم احفظ التقرير أو شاركه مع مستشارك قبل أي التزام.'
-            : 'Practical next step: verify the legal conditions in the chosen zone, then save or share this report with your adviser before committing.'}
-        </p>
-      </section>
-
       {/* Section 1: Investor Information */}
       <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
@@ -694,18 +1099,16 @@ export const DecisionReportView: React.FC<DecisionReportViewProps> = ({
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1">
             <p className="text-slate-500">{lang === 'ar' ? 'رأس المال والعملة' : 'Capital & Currency'}</p>
             <p className="font-bold font-mono-num text-[#0B192C]">
-              {formatMoney(input.capexUsd, input.currency, lang)}
+              {input.capexUsd > 0
+                ? `$${input.capexUsd.toLocaleString('en-US')} USD · ${input.currency ?? 'USD'}`
+                : lang === 'ar'
+                  ? `غير محدد بعد · ${input.currency ?? 'USD'}`
+                  : `Not specified yet · ${input.currency ?? 'USD'}`}
             </p>
           </div>
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1">
             <p className="text-slate-500">{lang === 'ar' ? 'العمالة المباشرة المتوقعة' : 'Expected Direct Jobs'}</p>
-            <p className="font-bold font-mono-num text-[#0B192C]">
-              {input.expectedJobs > 0
-                ? input.expectedJobs
-                : lang === 'ar'
-                  ? 'غير محددة'
-                  : 'Not specified'}
-            </p>
+            <p className="font-bold font-mono-num text-[#0B192C]">{input.expectedJobs}</p>
           </div>
         </div>
         <div className="grid md:grid-cols-3 gap-3.5 text-xs">
@@ -724,111 +1127,9 @@ export const DecisionReportView: React.FC<DecisionReportViewProps> = ({
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1">
             <p className="text-slate-500">{lang === 'ar' ? 'الأسواق المستهدفة' : 'Target Markets'}</p>
             <p className="font-medium text-slate-800 leading-relaxed">
-              {result.matchedMarkets.length > 0
-                ? result.matchedMarkets.map((m) => t(m.label, lang)).join(' · ')
-                : lang === 'ar'
-                  ? 'غير محددة'
-                  : 'Not specified'}
+              {result.matchedMarkets.map((m) => t(m.label, lang)).join(' · ')}
             </p>
           </div>
-        </div>
-
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 space-y-2 text-xs">
-          <p className="font-bold text-amber-950">
-            {lang === 'ar'
-              ? 'الافتراضات اللي التقييم استخدمها — وكل واحد مكتوب جنبه: من إجاباتك ولا افتراضي من المنصة'
-              : 'Assumptions this assessment used — each one labelled as your answer or a platform default'}
-          </p>
-          <div className="grid sm:grid-cols-2 gap-x-4 gap-y-1 text-amber-900">
-            {[
-              {
-                key: 'productionWithinTwoYears',
-                ar: 'الإنتاج خلال سنتين',
-                en: 'Production within 2 years',
-                value: input.productionWithinTwoYears,
-              },
-              {
-                key: 'strategicGoldenLicense',
-                ar: 'الرخصة الذهبية الاستراتيجية',
-                en: 'Strategic golden licence',
-                value: input.strategicGoldenLicense,
-              },
-              {
-                key: 'importsHeavyEquipment',
-                ar: 'استيراد معدات ثقيلة',
-                en: 'Heavy equipment imports',
-                value: input.importsHeavyEquipment,
-              },
-              {
-                key: 'freeZoneSubstanceReady',
-                ar: 'استيفاء الجوهر الاقتصادي في المنطقة الحرة',
-                en: 'Free-zone economic substance met',
-                value: input.freeZoneSubstanceReady,
-              },
-              {
-                key: 'needsSeaAirCorridor',
-                ar: 'الربط البحري-الجوي مطلوب',
-                en: 'Sea-air corridor required',
-                value: input.needsSeaAirCorridor,
-              },
-              {
-                key: 'unrestrictedRepatriationPriority',
-                ar: 'أولوية تحويل الأرباح بدون قيود',
-                en: 'Unrestricted repatriation is a priority',
-                value: input.unrestrictedRepatriationPriority,
-              },
-              {
-                key: 'targetMarkets',
-                ar: 'الأسواق المستهدفة',
-                en: 'Target markets',
-                value: true,
-                text:
-                  result.matchedMarkets.length > 0
-                    ? result.matchedMarkets.map((m) => t(m.label, lang)).join(' · ')
-                    : lang === 'ar'
-                      ? 'غير محددة'
-                      : 'Not specified',
-              },
-            ].map((assumption) => {
-              const answered = (input.answeredFields ?? []).includes(assumption.key);
-              return (
-                <p key={assumption.en} className="flex items-start justify-between gap-2">
-                  <span>
-                    {assumption[lang]}
-                    <span
-                      className={`ms-1.5 text-[10px] px-1.5 py-0.5 rounded ${
-                        answered ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
-                      }`}
-                    >
-                      {answered
-                        ? lang === 'ar'
-                          ? 'من إجاباتك'
-                          : 'your answer'
-                        : lang === 'ar'
-                          ? 'افتراضي من المنصة'
-                          : 'platform default'}
-                    </span>
-                  </span>
-                  <span className="font-bold whitespace-nowrap">
-                    {assumption.text
-                      ? assumption.text
-                      : assumption.value
-                        ? lang === 'ar'
-                          ? 'نعم'
-                          : 'Yes'
-                        : lang === 'ar'
-                          ? 'لا'
-                          : 'No'}
-                  </span>
-                </p>
-              );
-            })}
-          </div>
-          <p className="text-[11px] text-amber-800 leading-relaxed">
-            {lang === 'ar'
-              ? 'الافتراضات اللي مكتوب عليها «افتراضي من المنصة» هي إعدادات جاهزة استخدمها المحرك لأنك ماجاوبتش عليها — مش إجاباتك. غيّرها من الملف الاستثماري والنتيجة هتتحسب من جديد، ومفيش رقم في التقرير جاي من غير إجاباتك أو حساب عليها.'
-              : 'Anything labelled "platform default" is a preset the engine used because you were not asked; it is not your answer. Change it in the investor profile and the score recalculates. No figure in this report comes from anywhere except your answers or a calculation on them.'}
-          </p>
         </div>
       </section>
 
@@ -1331,6 +1632,37 @@ export const DecisionReportView: React.FC<DecisionReportViewProps> = ({
           })}
         </div>
       </section>
+
+      <SmartAICopilotCard
+        lang={lang}
+        moduleContext="report_enterprise"
+        titleAr="التدقيق الذكي للتقرير التنفيذي المكون من 11 قسمًا"
+        titleEn="AI Executive Audit of Your 11-Section Decision Report"
+        subtitleAr="اسأل الذكاء الاصطناعي عن فجوات البيانات أو اطلب التحقق المباشر من آخر التحديثات التشريعية لقرارك."
+        subtitleEn="Audit missing data impacts or verify latest statutory amendments for SCZone & JAFZA before final sign-off."
+        userInputsSummary={`Recommended: ${result.recommendedZone}, SCZone ${result.sczoneTotalScore}/100, JAFZA ${result.jafzaTotalScore}/100, CAPEX: ${input.capexUsd > 0 ? `$${input.capexUsd} USD` : 'Not specified yet'}, Activity: ${input.activityId}`}
+        officialLookupTopics={[
+          {
+            labelAr: 'تحديثات قانون 72/2017 والمنطقة الاقتصادية',
+            labelEn: 'SCZone Law 72/2017 Amendments',
+            topic: 'تعديلات قانون الاستثمار 72 لسنة 2017 المنطقة الاقتصادية لقناة السويس SCZone',
+          },
+          {
+            labelAr: 'تحديثات ضريبة الشركات الإماراتية JAFZA',
+            labelEn: 'UAE JAFZA QFZP Tax Guidance',
+            topic: 'Federal Tax Authority UAE Free Zone Person 0% corporate tax JAFZA',
+          },
+        ]}
+        quickPrompts={[
+          {
+            ar: 'ما هي أهم الخطوات الإجرائية والأوراق الرسمية لتقليص فجوات البيانات قبل التأسيس؟',
+            en: 'What official steps and documents are needed to resolve the remaining data gaps before incorporation?',
+            verifyWithSearch: true,
+          },
+        ]}
+      />
+        </div>
+      )}
     </div>
   );
 };

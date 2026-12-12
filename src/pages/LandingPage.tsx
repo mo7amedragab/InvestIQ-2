@@ -6,6 +6,7 @@ import {
   BadgePercent,
   BarChart3,
   BotMessageSquare,
+  Building2,
   Calculator,
   CheckCircle2,
   CircleUserRound,
@@ -20,13 +21,16 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   UserCheck,
+  Wallet,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
+import { useInvestorProfile } from '../context/InvestorProfileContext';
 import { Language, PageId } from '../types';
 import { UI_TEXT, t } from '../i18n/translations';
 import { ZERRONMInvestLogo } from '../components/Layout';
 import { PWAInstallButton } from '../components/PWAInstallButton';
+import { SmartAICopilotCard } from '../components/SmartAICopilotCard';
 import {
   AnimatedIconBadge,
   AnimatedNumber,
@@ -60,6 +64,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onOpenAdvisorMode,
 }) => {
   const { user } = useAuth();
+  const { investorTier, setInvestorTier } = useInvestorProfile();
   const ArrowIcon = lang === 'ar' ? ArrowLeft : ArrowRight;
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [sczImgFailed, setSczImgFailed] = useState(false);
@@ -319,6 +324,188 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
             </div>
           </motion.div>
+        </div>
+      </section>
+
+      {/* Dual-Track Investor Selector + Live Official AI Verification */}
+      <section className="bg-white border-b border-slate-200">
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-8 py-8 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div className="space-y-1">
+              <p className="text-xs font-bold text-emerald-700">
+                {lang === 'ar'
+                  ? 'مساران متكاملان — بدون أرقام محفوظة أو افتراضات وهمية'
+                  : 'Two Dedicated Tracks — Zero Saved Assumptions'}
+              </p>
+              <h2 className="text-xl sm:text-2xl font-bold text-[#0B192C]">
+                {lang === 'ar'
+                  ? 'اختر المسار المناسب لحجم استثمارك الآن'
+                  : 'Choose the Track That Matches Your Capital Size'}
+              </h2>
+            </div>
+            <p className="text-xs text-slate-500 max-w-md">
+              {lang === 'ar'
+                ? 'سواء بدأت بمبلغ 10,000 جنيه مصري أو تخطط لإنشاء مصنع أو شركة بالملايين، تحصل على تحليل محسوب بدقة ومصادر رسمية حية.'
+                : 'Whether starting with 10,000 EGP or structuring a multi-million-dollar factory, calculations rely strictly on official rules and your exact inputs.'}
+            </p>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-5">
+            <div
+              className={`rounded-2xl border p-5 sm:p-6 flex flex-col justify-between space-y-4 transition-colors ${
+                investorTier === 'micro_retail'
+                  ? 'bg-emerald-50/55 border-emerald-300'
+                  : 'bg-slate-50/70 border-slate-200 hover:border-emerald-300'
+              }`}
+            >
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="w-10 h-10 rounded-xl bg-[#0B192C] text-amber-300 flex items-center justify-center">
+                    <Wallet className="w-5 h-5" />
+                  </div>
+                  <span className="text-[11px] font-bold text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-lg">
+                    {lang === 'ar' ? 'يبدأ من 10,000 ج.م+' : 'From 10,000 EGP+'}
+                  </span>
+                </div>
+                <h3 className="text-lg font-bold text-[#0B192C]">
+                  {lang === 'ar'
+                    ? 'مسار المستثمر المبتدئ ورأس المال الصغير'
+                    : 'Beginner & Small-Capital Track'}
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  {lang === 'ar'
+                    ? 'لديك 10,000 ج.م أو أكثر وتتساءل أين تستثمر؟ قارن بين شهادات البنك المركزي، صناديق الاستثمار، الذهب، وتمويل جهاز تنمية المشروعات، مع تنبيه فوري بحدود أذون الخزانة (25,000 ج.م) والضرائب القانونية.'
+                    : 'Have 10,000 EGP or more? Match your budget against official thresholds across CBE CDs, FRA funds, bullion/gold funds, MSMEDA Law 152/2020, and UAE retail bonds—with live tax & inflation impact.'}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2 pt-2">
+                <MotionButton
+                  type="button"
+                  onClick={() => {
+                    setInvestorTier('micro_retail');
+                    openAdvisorTab('analysis');
+                  }}
+                  className="min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold cursor-pointer"
+                >
+                  <span>{lang === 'ar' ? 'ابدأ مسار المبتدئين (10,000 ج.م+)' : 'Start Beginner Track'}</span>
+                  <ArrowIcon className="w-3.5 h-3.5" />
+                </MotionButton>
+                <MotionButton
+                  type="button"
+                  onClick={() => {
+                    setInvestorTier('micro_retail');
+                    onNavigate('calculator');
+                  }}
+                  className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-[#0B192C] text-xs font-semibold cursor-pointer"
+                >
+                  <Calculator className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>{lang === 'ar' ? 'حاسبة العائد والتضخم' : 'Yield & Inflation Calc'}</span>
+                </MotionButton>
+              </div>
+            </div>
+
+            <div
+              className={`rounded-2xl border p-5 sm:p-6 flex flex-col justify-between space-y-4 transition-colors ${
+                investorTier === 'enterprise_zone'
+                  ? 'bg-amber-50/55 border-amber-300'
+                  : 'bg-slate-50/70 border-slate-200 hover:border-amber-300'
+              }`}
+            >
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="w-10 h-10 rounded-xl bg-[#0B192C] text-amber-300 flex items-center justify-center">
+                    <Building2 className="w-5 h-5" />
+                  </div>
+                  <span className="text-[11px] font-bold text-[#0B192C] bg-amber-100 px-2.5 py-1 rounded-lg">
+                    {lang === 'ar' ? 'شركات ومصانع بالملايين' : 'Enterprise & Industrial'}
+                  </span>
+                </div>
+                <h3 className="text-lg font-bold text-[#0B192C]">
+                  {lang === 'ar'
+                    ? 'مسار الشركات والمصانع (SCZone مقابل JAFZA)'
+                    : 'Corporate & Industrial Zone Track'}
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  {lang === 'ar'
+                    ? 'تخطط لتأسيس مصنع أو مركز لوجستي أو شركة تجارية كبرى؟ قيّم ملاءمة قناة السويس وجبل علي بناءً على نصوص قانون 72/2017 وضريبة 0% QFZP مع حاسبة NPV/IRR من أرقامك الفعلية وتقرير قرار مكون من 11 قسمًا.'
+                    : 'Planning a factory, warehouse, or regional hub? Evaluate SCZone vs JAFZA using Egypt Law 72/2017 and UAE 0% QFZP tax rules, build NPV/IRR models from your own figures, and export an 11-section decision report.'}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2 pt-2">
+                <MotionButton
+                  type="button"
+                  onClick={() => {
+                    setInvestorTier('enterprise_zone');
+                    openAdvisorTab('analysis');
+                  }}
+                  className="min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B192C] hover:bg-[#13294B] text-amber-300 text-xs font-bold cursor-pointer"
+                >
+                  <span>{lang === 'ar' ? 'ابدأ تحليل الشركات والمصانع' : 'Start Enterprise Analysis'}</span>
+                  <ArrowIcon className="w-3.5 h-3.5" />
+                </MotionButton>
+                <MotionButton
+                  type="button"
+                  onClick={() => {
+                    setInvestorTier('enterprise_zone');
+                    onNavigate('compare');
+                  }}
+                  className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-[#0B192C] text-xs font-semibold cursor-pointer"
+                >
+                  <Scale className="w-3.5 h-3.5 text-amber-600" />
+                  <span>{lang === 'ar' ? 'قارن SCZone وJAFZA' : 'Compare SCZone & JAFZA'}</span>
+                </MotionButton>
+              </div>
+            </div>
+          </div>
+
+          <SmartAICopilotCard
+            lang={lang}
+            compact
+            moduleContext="landing_overview"
+            titleAr="تحقق حي بالذكاء الاصطناعي من أحدث القواعد والعوائد الرسمية"
+            titleEn="Live AI Verification Against Official Sources"
+            subtitleAr="استعلم مباشرة عن أحدث شهادات الادخار أو ضرائب المناطق الاقتصادية بدون أي أرقام افتراضية."
+            subtitleEn="Query latest official bank yields, T-bill minimums, or free-zone tax statutes with zero fabricated numbers."
+            userInputsSummary={
+              lang === 'ar'
+                ? `المستخدم يتصفح الصفحة الرئيسية — المسار المختار حاليًا: ${investorTier === 'micro_retail' ? 'مستثمر مبتدئ/صغير' : 'شركات ومصانع بالملايين'}.`
+                : `User on Landing Page — currently selected track: ${investorTier}.`
+            }
+            officialLookupTopics={[
+              {
+                labelAr: 'أحدث شهادات البنك المركزي والبنوك الحكومية',
+                labelEn: 'Latest CBE / Egyptian Bank CD Rates',
+                topic: 'أحدث أسعار فائدة شهادات الادخار في البنوك المصرية البنك الأهلي ومصر والبنك المركزي المصري 2025 2026',
+              },
+              {
+                labelAr: 'أذون الخزانة (الحد الأدنى 25 ألف وضريبة 20%)',
+                labelEn: 'Egypt T-Bills Min & 20% Tax',
+                topic: 'الحد الأدنى لشراء أذون الخزانة المصرية 25 ألف جنيه وضريبة الأرباح 20% البنك المركزي المصري',
+              },
+              {
+                labelAr: 'حافز قانون الاستثمار 72/2017 في SCZone',
+                labelEn: 'SCZone Law 72/2017 Sector A Incentive',
+                topic: 'حافز الاستثمار قطاع أ 50% قانون الاستثمار رقم 72 لسنة 2017 المنطقة الاقتصادية لقناة السويس SCZone',
+              },
+              {
+                labelAr: 'ضريبة 0% للشركات المؤهلة في جافزا JAFZA',
+                labelEn: 'JAFZA 0% Qualifying Tax Rules',
+                topic: 'UAE Corporate Tax 0% Qualifying Free Zone Person QFZP JAFZA Federal Tax Authority',
+              },
+            ]}
+            quickPrompts={[
+              {
+                ar: 'معايا 10,000 جنيه مصري، إيه القنوات الرسمية المتاحة ليا دلوقتي؟',
+                en: 'I have 10,000 EGP — which regulated channels accept my budget right now?',
+                verifyWithSearch: true,
+              },
+              {
+                ar: 'عايز أفتح مصنع تصدير بملايين الدولارات، أبدأ مقارنة SCZone وجافزا إزاي؟',
+                en: 'I want to open a multi-million-dollar export factory — how do I compare SCZone vs JAFZA?',
+                verifyWithSearch: false,
+              },
+            ]}
+          />
         </div>
       </section>
 
@@ -1185,7 +1372,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   { ar: 'توضيح شروط الاستفادة', en: 'Clear eligibility conditions, exclusions & legal basis' },
                   { ar: 'محاكاة سيناريوهات مختلفة', en: 'Interactive What-If scenario testing prior to commitment' },
                   { ar: 'مصادر وتواريخ مراجعة', en: 'Official source citations, review dates & gap transparency' },
-                  { ar: 'تقرير يساعد في دعم القرار', en: 'Structured 8-section report supporting your decision' },
+                  { ar: 'تقرير يساعد في دعم القرار', en: 'Structured 11-section report supporting your decision' },
                 ].map((item, idx) => (
                   <li key={idx} className="flex items-start gap-2">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 mt-2 shrink-0" />

@@ -184,6 +184,81 @@ export const RESEARCH_SOURCES: Record<string, SourceRef> = {
       en: 'Standard FDI & SEZ definitions and incentive effectiveness criteria',
     },
   },
+  cbe_official: {
+    id: 'cbe_official',
+    name: {
+      ar: 'البنك المركزي المصري (CBE) والبنوك الوطنية المعتمدة (الأهلي المصري · بنك مصر)',
+      en: 'Central Bank of Egypt (CBE) & Regulated Public Banks (NBE · Banque Misr)',
+    },
+    type: 'official_authority',
+    yearOrDate: 'جاري / Current',
+    url: 'https://www.cbe.org.eg',
+    lastVerified: '2026-12-01',
+    supports: {
+      ar: 'أسعار العائد الرسمية للشهادات الادخارية وأذون الخزانة (بحد أدنى 25,000 ج.م لأذون الخزانة الأولية)',
+      en: 'Official savings certificate yields & T-Bills (25,000 EGP multiples threshold for primary auctions)',
+    },
+  },
+  fra_egx_official: {
+    id: 'fra_egx_official',
+    name: {
+      ar: 'الهيئة العامة للرقابة المالية (FRA) والبورصة المصرية (EGX) — قانون سوق المال 95/1992',
+      en: 'Financial Regulatory Authority (FRA) & Egyptian Exchange (EGX) — Law 95/1992',
+    },
+    type: 'legislation',
+    yearOrDate: '1992 / جاري',
+    url: 'https://fra.gov.eg',
+    lastVerified: '2026-12-01',
+    supports: {
+      ar: 'صناديق الاستثمار النقدية والأسهم وصناديق الذهب المرخصة للأفراد بمبالغ تبدأ من أقل من 1,000 ج.م',
+      en: 'FRA-licensed money-market, Sharia equity, and gold investment funds accessible from low retail tickets',
+    },
+  },
+  msmeda_official: {
+    id: 'msmeda_official',
+    name: {
+      ar: 'جهاز تنمية المشروعات المتوسطة والصغيرة ومتناهية الصغر (MSMEDA) — قانون 152/2020',
+      en: 'MSMEDA Egypt — MSME Development Law No. 152/2020',
+    },
+    type: 'official_authority',
+    yearOrDate: '2020 / جاري',
+    url: 'https://www.msmeda.org.eg',
+    lastVerified: '2026-12-01',
+    supports: {
+      ar: 'تراخيص الشباك الواحد والمعاملة الضريبية المبسطة وحزم التمويل للمشروعات متناهية الصغر والصغيرة',
+      en: 'One-stop licensing, simplified tax regime, and regulated micro-enterprise financing facilities',
+    },
+  },
+  stamp_weights_egypt: {
+    id: 'stamp_weights_egypt',
+    name: {
+      ar: 'مصلحة دمغ المصوغات والموازين (وزارة التموين) وضوابط تداول السبائك',
+      en: 'Egypt Stamp & Weights Authority (Hallmarking & Regulated Gold Bullion)',
+    },
+    type: 'official_authority',
+    yearOrDate: 'جاري / Current',
+    url: 'https://www.msit.gov.eg',
+    lastVerified: '2026-12-01',
+    supports: {
+      ar: 'اعتماد عيارات الذهب الرسمية (999.9 / عيار 24 و21) للسبائك والعملات الذهبية دون عائد ثابت',
+      en: 'Official bullion purity hallmarking; pure hedge asset with zero fixed yield',
+    },
+  },
+  cbuae_sca_official: {
+    id: 'cbuae_sca_official',
+    name: {
+      ar: 'مصرف الإمارات المركزي (CBUAE) وهيئة الأوراق المالية والسلع (SCA) والصكوك الوطنية',
+      en: 'Central Bank of UAE (CBUAE), SCA & National Bonds Regulated Retail Vehicles',
+    },
+    type: 'official_authority',
+    yearOrDate: 'جاري / Current',
+    url: 'https://www.sca.gov.ae',
+    lastVerified: '2026-12-01',
+    supports: {
+      ar: 'الأدوات الادخارية والاستثمارية المنظمة للأفراد بالدرهم الإماراتي',
+      en: 'Regulated AED retail savings, sukuk, and listed fund vehicles',
+    },
+  },
 };
 
 export const ZONES_DATA: Record<'sczone' | 'jafza', ZoneProfile> = {
@@ -1311,32 +1386,7 @@ export const COMPARISON_ROWS: ComparisonRow[] = [
   },
 ];
 
-export const DEMO_USER_PROJECTS: DemoProjectSummary[] = [
-  {
-    id: 'demo-proj-1',
-    name: {
-      ar: 'مشروع تجميع مكونات الطاقة الشمسية (نموذج تجريبي)',
-      en: 'Solar Module Assembly Plant (Demo Model)',
-    },
-    zoneId: 'sczone',
-    sector: { ar: 'الطاقة المتجددة والتصنيع', en: 'Renewable Energy & Manufacturing' },
-    capitalUSD: 12000000,
-    durationYears: 8,
-    isDemo: true,
-  },
-  {
-    id: 'demo-proj-2',
-    name: {
-      ar: 'مركز توزيع وإعادة تصدير إقليمي (نموذج تجريبي)',
-      en: 'Regional Distribution & Re-Export Hub (Demo Model)',
-    },
-    zoneId: 'jafza',
-    sector: { ar: 'الخدمات اللوجستية والتجارة', en: 'Logistics & Re-Export' },
-    capitalUSD: 4500000,
-    durationYears: 5,
-    isDemo: true,
-  },
-];
+export const DEMO_USER_PROJECTS: DemoProjectSummary[] = [];
 
 export const SECTOR_COVERAGE_FOR_UI = [
   { ar: 'اللوجستيات وسلاسل الإمداد', en: 'Logistics & Supply Chain' },
@@ -1761,5 +1811,219 @@ export const OFFICIAL_DATA_GAPS_REGISTRY: DataGapItem[] = [
     sourceIds: ['jafza_official'],
   },
 ];
+
+export const MICRO_INVESTMENT_CHANNELS = [
+  {
+    id: 'egypt_bank_cds',
+    name: {
+      ar: 'شهادات الادخار البنكية المعتمدة (البنك الأهلي / بنك مصر / البنوك المرخصة)',
+      en: 'Regulated Bank Savings Certificates (NBE / Banque Misr / CBE Banks)',
+    },
+    regulator: {
+      ar: 'البنك المركزي المصري (CBE)',
+      en: 'Central Bank of Egypt (CBE)',
+    },
+    officialUrl: 'https://www.cbe.org.eg',
+    supportedCurrencies: ['EGP', 'USD'],
+    minAmountEgp: 1000,
+    minAmountNote: {
+      ar: 'تبدأ من 1,000 ج.م ومضاعفاتها في معظم الشهادات الرسمية — مناسبة تمامًا لـ 10,000 ج.م.',
+      en: 'Starts from 1,000 EGP multiples in major public banks — fully accessible with 10,000 EGP.',
+    },
+    liquiditySummary: {
+      ar: 'ربط لمدة 1 إلى 3 سنوات؛ يمكن الاسترداد بعد 6 أشهر وفق جدول استرداد البنك.',
+      en: 'Typically 1–3 year tenor; early redemption allowed after 6 months per bank penalty schedule.',
+    },
+    riskLevel: 'low',
+    shariaOptionAvailable: true,
+    taxTreatment: {
+      ar: 'تُعفى عوائد شهادات الادخار للأفراد من ضريبة الدخل وفق قانون الضريبة على الدخل المصري (تأكد من شروط كل شهادة عند الإصدار).',
+      en: 'Individual bank deposit/CD interest is exempt under Egyptian Income Tax Law (confirm per product terms).',
+    },
+    whyRealAndVerified: {
+      ar: 'لا نثبت نسبة فائدة محفوظة لأن البنوك تحدّث الشهادات تبعًا لقرارات لجنة السياسة النقدية بالبنك المركزي — استخدم الاستعلام الرسمي المباشر لجلب النسبة المعلنة اليوم.',
+      en: 'No hardcoded yield is assumed because banks update certificate rates following CBE MPC decisions — use live official lookup for today’s published rate.',
+    },
+    officialLookupQuery:
+      'أحدث أسعار الفائدة على شهادات الادخار في البنك الأهلي المصري وبنك مصر والبنك المركزي المصري الآن بالمصادر الرسمية',
+    sourceId: 'cbe_official',
+  },
+  {
+    id: 'fra_mutual_funds',
+    name: {
+      ar: 'صناديق الاستثمار المرخصة (النقدية · الذهب · الأسهم/الشريعة — FRA/EGX)',
+      en: 'FRA-Licensed Mutual Funds (Money Market · Gold · Sharia Equity)',
+    },
+    regulator: {
+      ar: 'الهيئة العامة للرقابة المالية (FRA) والبورصة المصرية (EGX)',
+      en: 'Financial Regulatory Authority (FRA) & EGX',
+    },
+    officialUrl: 'https://fra.gov.eg',
+    supportedCurrencies: ['EGP'],
+    minAmountEgp: 500,
+    minAmountNote: {
+      ar: 'تقبل وثائق الصناديق النقدية أو صناديق الذهب أو المؤشرات من مبالغ صغيرة جدًا (أقل من 1,000 ج.م).',
+      en: 'Money-market, gold ETF/mutual funds, and index funds accept small retail subscriptions under 1,000 EGP.',
+    },
+    liquiditySummary: {
+      ar: 'سيولة عالية: استرداد يومي أو أسبوعي حسب نشرة الاكتتاب المعتمدة لكل صندوق.',
+      en: 'High liquidity: daily or weekly NAV redemption depending on fund prospectus.',
+    },
+    riskLevel: 'moderate',
+    shariaOptionAvailable: true,
+    taxTreatment: {
+      ar: 'تختلف المعاملة الضريبية بين الصناديق النقدية وصناديق الأسهم والذهب وفق قانون سوق المال 95/1992 وتعديلاته.',
+      en: 'Tax treatment varies across money-market, equity, and gold funds under Capital Market Law 95/1992.',
+    },
+    whyRealAndVerified: {
+      ar: 'تُقيّم يوميًا بسعر الوثيقة المعلن رسميًا ولا تضمن عائدًا ثابتًا — تحقق من نشرة الاكتتاب والرسوم الإدارية عبر موقع الرقابة المالية.',
+      en: 'Priced daily at official NAV without guaranteed fixed coupons — review official FRA prospectus and management fees.',
+    },
+    officialLookupQuery:
+      'أهم صناديق الاستثمار النقدية وصناديق الذهب وصناديق الشريعة المرخصة من الهيئة العامة للرقابة المالية في مصر والحد الأدنى للاكتتاب',
+    sourceId: 'fra_egx_official',
+  },
+  {
+    id: 'egypt_tbills',
+    name: {
+      ar: 'أذون الخزانة المصرية (آجال 3 – 12 شهرًا — البنك المركزي / وزارة المالية)',
+      en: 'Egyptian Treasury Bills (3–12 Months — CBE / Ministry of Finance)',
+    },
+    regulator: {
+      ar: 'البنك المركزي المصري ووزارة المالية المصرية',
+      en: 'Central Bank of Egypt & Ministry of Finance',
+    },
+    officialUrl: 'https://www.cbe.org.eg',
+    supportedCurrencies: ['EGP', 'USD'],
+    minAmountEgp: 25000,
+    minAmountNote: {
+      ar: 'حد أدنى رسمي 25,000 جنيه مصري ومضاعفاتها في العطاءات الأولية بالبنوك (غير متاحة مباشرة لميزانية 10,000 ج.م، والبديل المطابق هو الصناديق النقدية).',
+      en: 'Official primary auction minimum is 25,000 EGP multiples (exceeds a 10,000 EGP budget directly; use Money Market Funds instead).',
+    },
+    liquiditySummary: {
+      ar: 'آجال 91، 182، 273، 364 يومًا مع إمكانية البيع في السوق الثانوي عبر البنك.',
+      en: '91, 182, 273, or 364-day tenors with secondary-market liquidation via participating banks.',
+    },
+    riskLevel: 'low',
+    shariaOptionAvailable: false,
+    taxTreatment: {
+      ar: 'يخضع عائد أذون الخزانة لضريبة قطعية 20% تُخصم من المنبع وفق القانون المصري.',
+      en: 'Treasury Bill yields are subject to a 20% withholding tax deducted at source under Egyptian tax law.',
+    },
+    whyRealAndVerified: {
+      ar: 'نتائج العطاءات تتغير أسبوعيًا وتُنشر رسميًا على موقع البنك المركزي المصري.',
+      en: 'Weekly primary auction yields are published officially by the Central Bank of Egypt.',
+    },
+    officialLookupQuery:
+      'نتائج آخر عطاء أذون خزانة البنك المركزي المصري والعائد قبل وبعد ضريبة الـ 20% وموعد التقديم',
+    sourceId: 'cbe_official',
+  },
+  {
+    id: 'regulated_gold',
+    name: {
+      ar: 'سبائك وعملات الذهب المدموغة أو صناديق الذهب المرخصة',
+      en: 'Hallmarked Gold Bullion / Coins or FRA-Regulated Gold Funds',
+    },
+    regulator: {
+      ar: 'مصلحة دمغ المصوغات والموازين / الهيئة العامة للرقابة المالية',
+      en: 'Egypt Stamp & Weights Authority / FRA',
+    },
+    officialUrl: 'https://www.msit.gov.eg',
+    supportedCurrencies: ['EGP', 'USD', 'AED'],
+    minAmountEgp: 3500,
+    minAmountNote: {
+      ar: 'سبائك 1 جم و2.5 جم و5 جم أو وثائق صناديق الذهب تبدأ من بضع مئات من الجنيهات.',
+      en: '1g/2.5g bullion bars or Gold Fund units start well below 10,000 EGP.',
+    },
+    liquiditySummary: {
+      ar: 'قابل للتسييل الفوري بسعر السوق؛ مناسب للأفق متوسط وطويل الأجل بسبب فرق المصنعية.',
+      en: 'Liquid at market spot price; best for medium/long horizons to absorb making & spread costs.',
+    },
+    riskLevel: 'moderate',
+    shariaOptionAvailable: true,
+    taxTreatment: {
+      ar: 'أصل حفظ قيمة لا يدر دخلًا دوريًا؛ تختلف تكاليف المصنعية والدمغة حسب الوزن والجهة.',
+      en: 'Non-yielding store of value; carries retail hallmarking/making charges on physical bars.',
+    },
+    whyRealAndVerified: {
+      ar: 'يعتمد على السعر العالمي للأوقية وسعر الصرف الرسمي ولا يوزع عائدًا شهريًا ثابتًا.',
+      en: 'Tracks global gold spot and FX without fixed interest payments.',
+    },
+    officialLookupQuery:
+      'أسعار الذهب عيار 24 والسبائك في مصر اليوم وضوابط صناديق الذهب المرخصة من الرقابة المالية',
+    sourceId: 'stamp_weights_egypt',
+  },
+  {
+    id: 'msmeda_micro_enterprise',
+    name: {
+      ar: 'مشروع متناهي الصغر / تجارة إلكترونية مرخصة (قانون 152/2020 — MSMEDA)',
+      en: 'Licensed Micro-Enterprise / Home-Based Commerce (Law 152/2020 — MSMEDA)',
+    },
+    regulator: {
+      ar: 'جهاز تنمية المشروعات (MSMEDA) والهيئة العامة للاستثمار',
+      en: 'MSMEDA & GAFI One-Stop Shop',
+    },
+    officialUrl: 'https://www.msmeda.org.eg',
+    supportedCurrencies: ['EGP'],
+    minAmountEgp: 5000,
+    minAmountNote: {
+      ar: 'متاح لبدء أنشطة خدمات، تجارة إلكترونية، أو حرف برأس مال 10,000 ج.م فأكثر مع إمكانية التمويل الميسّر.',
+      en: 'Viable for small service/e-commerce/craft launches at 10,000 EGP+ with access to MSMEDA training and micro-loans.',
+    },
+    liquiditySummary: {
+      ar: 'رأس المال يدور داخل النشاط التجاري؛ العائد يعتمد كليًا على مبيعاتك وإدارة المصاريف.',
+      en: 'Capital is deployed into working stock/tools; returns depend directly on actual sales and OpEx discipline.',
+    },
+    riskLevel: 'high',
+    shariaOptionAvailable: true,
+    taxTreatment: {
+      ar: 'يستفيد عند الترخيص الرسمي من المعاملة الضريبية المبسطة لقانون تنمية المشروعات 152/2020 وحوافز التسجيل الرسمي.',
+      en: 'Eligible upon formal registration for simplified turnover-based MSME tax rules under Egypt Law 152/2020.',
+    },
+    whyRealAndVerified: {
+      ar: 'المنصة لا تخترع لك أرباحًا للمشروع؛ أدخل مبيعاتك ومصاريفك المتوقعة في الحاسبة لحساب صافي ربحك وفترة الاسترداد بدقة.',
+      en: 'We never invent business profits; enter your own realistic sales & costs in the Calculator to compute payback.',
+    },
+    officialLookupQuery:
+      'تيسيرات وضرائب المشروعات متناهية الصغر قانون 152 لسنة 2020 وجهاز تنمية المشروعات MSMEDA مصر',
+    sourceId: 'msmeda_official',
+  },
+  {
+    id: 'uae_retail_regulated',
+    name: {
+      ar: 'أدوات الادخار والاستثمار المنظمة للأفراد في الإمارات (الصكوك الوطنية / الأسواق المالية)',
+      en: 'UAE Regulated Retail Savings & Listed Funds (National Bonds / SCA)',
+    },
+    regulator: {
+      ar: 'هيئة الأوراق المالية والسلع (SCA) ومصرف الإمارات المركزي (CBUAE)',
+      en: 'Securities & Commodities Authority (SCA) & Central Bank of UAE',
+    },
+    officialUrl: 'https://www.sca.gov.ae',
+    supportedCurrencies: ['AED', 'USD'],
+    minAmountEgp: 1300,
+    minAmountNote: {
+      ar: 'تبدأ خطط الادخار في الصكوك الوطنية أو المنصات المرخصة بالدرهم من مبالغ شهرية صغيرة (نحو 100 درهم).',
+      en: 'Regulated AED retail savings plans and listed ETFs accept small entry amounts starting around 100 AED.',
+    },
+    liquiditySummary: {
+      ar: 'خطط مرنة أو تداول يومي في سوق دبي وأبوظبي المالي (DFM/ADX).',
+      en: 'Flexible redemption plans or daily liquidity on DFM/ADX exchanges.',
+    },
+    riskLevel: 'low',
+    shariaOptionAvailable: true,
+    taxTreatment: {
+      ar: '0% ضريبة دخل شخصي في دولة الإمارات للأفراد.',
+      en: '0% UAE personal income tax on individual investment returns.',
+    },
+    whyRealAndVerified: {
+      ar: 'مخصصة للمستثمرين المتعاملين بالدرهم الإماراتي؛ استعلم عن العوائد المعلنة حاليًا مباشرة من المصادر الرسمية.',
+      en: 'Geared toward AED retail investors; check latest published yields via live official lookup.',
+    },
+    officialLookupQuery:
+      'أحدث عوائد الصكوك الوطنية الإماراتي وبرامج الادخار المرخصة من هيئة الأوراق المالية والسلع الإمارات',
+    sourceId: 'cbuae_sca_official',
+  },
+] as const;
+
 
 

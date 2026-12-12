@@ -1,12 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useExplainSnapshot } from '../context/ExplainContext';
-import { useInvestorProfile } from '../context/InvestorProfileContext';
-import { EGYPT_JOINT_STOCK_REQUIREMENT, evaluateCapitalGate } from '../data/capitalRequirements';
-import { FX_FROM_USD, formatMoney } from '../utils/money';
 import {
   AlertTriangle,
   BookOpen,
   BookmarkPlus,
+  Building2,
   Calculator,
   CheckCircle2,
   Download,
@@ -16,6 +13,7 @@ import {
   RotateCcw,
   Save,
   ShieldCheck,
+  Wallet,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import {
@@ -31,6 +29,7 @@ import {
   YAxis,
 } from 'recharts';
 import { useAuth } from '../context/AuthContext';
+import { useInvestorProfile } from '../context/InvestorProfileContext';
 import {
   formatFirestoreUiError,
   saveUserProject,
@@ -38,8 +37,7 @@ import {
   type SavedProjectRecord,
 } from '../firebase';
 import { CalculatorSeedConfig, Language, PageId, ZoneId } from '../types';
-import { ELIGIBLE_ACTIVITIES_DATA } from '../data/researchData';
-import { t } from '../i18n/translations';
+import { SmartAICopilotCard, type OfficialLookupResult } from '../components/SmartAICopilotCard';
 import {
   AnimatedIconBadge,
   AnimatedNumber,
@@ -289,6 +287,141 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
   onNavigate,
 }) => {
   const { user, refreshWorkspaceData } = useAuth();
+  const { investorTier, setInvestorTier, microProfile } = useInvestorProfile();
+
+  // Micro-Retail Yield & Inflation Calculator state (zero saved assumptions)
+  const [microBudget, setMicroBudget] = useState<string>(() =>
+    microProfile.budgetAmount > 0 ? String(microProfile.budgetAmount) : ''
+  );
+  const [microCurrency, setMicroCurrency] = useState<CurrencyCode>(
+    microProfile.currency ?? 'EGP'
+  );
+  const [microAnnualRatePct, setMicroAnnualRatePct] = useState<string>('');
+  const [microTaxPct, setMicroTaxPct] = useState<string>('');
+  const [microInflationPct, setMicroInflationPct] = useState<string>('');
+  const [microMonths, setMicroMonths] = useState<string>('12');
+  const [microLastLookupSource, setMicroLastLookupSource] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (microProfile.budgetAmount > 0 && !microBudget) {
+      setMicroBudget(String(microProfile.budgetAmount));
+    }
+    if (microProfile.currency) {
+      setMicroCurrency(microProfile.currency);
+    }
+  }, [microProfile.budgetAmount, microProfile.currency]);
+
+  const microComputation = useMemo(() => {
+    const budget = Number(microBudget);
+    const ratePct = Number(microAnnualRatePct);
+    const taxPct = microTaxPct.trim() === '' ? 0 : Number(microTaxPct);
+    const inflPct = microInflationPct.trim() === '' ? null : Number(microInflationPct);
+    const months = Number(microMonths);
+
+    const hasBudget = microBudget.trim() !== '';
+    const hasRate = microAnnualRatePct.trim() !== '';
+    const isValid =
+      hasBudget &&
+      hasRate &&
+      Number.isFinite(budget) &&
+      budget > 0 &&
+      Number.isFinite(ratePct) &&
+      ratePct >= 0 &&
+      ratePct <= 200 &&
+      Number.isFinite(taxPct) &&
+      taxPct >= 0 &&
+      taxPct <= 60 &&
+      (inflPct === null || (Number.isFinite(inflPct) && inflPct >= -50 && inflPct <= 200)) &&
+      Number.isFinite(months) &&
+      months >= 1 &&
+      months <= 120;
+
+    if (!isValid) {
+      return {
+        isValid: false as const,
+        hasAnyInput: hasBudget || hasRate || microTaxPct.trim() !== '' || microInflationPct.trim() !== '',
+      };
+    }
+
+    const yearsFraction = months / 12;
+    const grossReturn = budget * (ratePct / 100) * yearsFraction;
+    const taxAmount = grossReturn * (taxPct / 100);
+    const netReturn = grossReturn - taxAmount;
+    const endingBalance = budget + netReturn;
+    const monthlyEquivalent = netReturn / months;
+    const effectiveNetAnnualPct = ratePct * (1 - taxPct / 100);
+
+    let realEndingBalance: number | null = null;
+    let realNetGain: number | null = null;
+    let realAnnualYieldPct: number | null = null;
+    if (inflPct !== null) {
+      const inflationFactor = Math.pow(1 + inflPct / 100, yearsFraction);
+      realEndingBalance = endingBalance / inflationFactor;
+      realNetGain = realEndingBalance - budget;
+      realAnnualYieldPct =
+        ((1 + effectiveNetAnnualPct / 100) / (1 + inflPct / 100) - 1) * 100;
+    }
+
+    return {
+      isValid: true as const,
+      budget,
+      ratePct,
+      taxPct,
+      inflPct,
+      months,
+      grossReturn,
+      taxAmount,
+      netReturn,
+      endingBalance,
+      monthlyEquivalent,
+      effectiveNetAnnualPct,
+      realEndingBalance,
+      realNetGain,
+      realAnnualYieldPct,
+    };
+  }, [microBudget, microAnnualRatePct, microTaxPct, microInflationPct, microMonths]);
+
+  const handleApplyOfficialLookup = (res: OfficialLookupResult) => {
+    if (res.officialRatePct !== null) {
+      setMicroAnnualRatePct(String(res.officialRatePct));
+    }
+    if (res.taxRatePct !== null) {
+      setMicroTaxPct(String(res.taxRatePct));
+    }
+    setMicroLastLookupSource(res.headline || null);
+  };
+
+  const handleExportMicroCsv = () => {
+    if (!microComputation.isValid) return;
+    const escape = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+    const rows: (string | number)[][] = [
+      ['Metric', 'Value', 'Currency / Unit'],
+      ['Principal Budget', microComputation.budget, microCurrency],
+      ['Official Annual Rate (%)', microComputation.ratePct, '%'],
+      ['Statutory Tax Rate (%)', microComputation.taxPct, '%'],
+      ['Holding Period', microComputation.months, 'Months'],
+      ['Gross Return', microComputation.grossReturn.toFixed(2), microCurrency],
+      ['Tax Deducted', microComputation.taxAmount.toFixed(2), microCurrency],
+      ['Net Nominal Return', microComputation.netReturn.toFixed(2), microCurrency],
+      ['Monthly Equivalent Income', microComputation.monthlyEquivalent.toFixed(2), microCurrency],
+      ['Ending Balance (Nominal)', microComputation.endingBalance.toFixed(2), microCurrency],
+      [
+        'Real Purchasing Power (After Inflation)',
+        microComputation.realEndingBalance !== null ? microComputation.realEndingBalance.toFixed(2) : 'Inflation not entered',
+        microCurrency,
+      ],
+    ];
+    const csv = rows.map((r) => r.map(escape).join(',')).join('\n');
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `zerronm_small_investor_yield_${microCurrency}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
   const [calcMode, setCalcMode] = useState<CalcMode>('single');
   const [simpleCalc, setSimpleCalc] = useState<boolean>(() => {
@@ -307,33 +440,28 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       // ignore
     }
   };
-  const [nameDirty, setNameDirty] = useState(false);
-  const [sectorDirty, setSectorDirty] = useState(false);
+  const [, setNameDirty] = useState(false);
+  const [, setSectorDirty] = useState(false);
 
-  const { profile: activeProfile } = useInvestorProfile();
-  const activeActivityLabel = (() => {
-    const found = ELIGIBLE_ACTIVITIES_DATA.find((a) => a.id === activeProfile.activityId);
-    return found ? t(found.label, lang) : lang === 'ar' ? 'غير محدد' : 'Not set';
-  })();
-  const [projectName, setProjectName] = useState(activeProfile.projectName.trim());
+  const [projectName, setProjectName] = useState('');
   const [zoneId, setZoneId] = useState<ZoneId>('sczone');
-  const [sector, setSector] = useState(activeActivityLabel);
-  const [currency, setCurrency] = useState<CurrencyCode>(activeProfile.currency ?? 'EGP');
+  const [sector, setSector] = useState('');
+  const [currency, setCurrency] = useState<CurrencyCode>('USD');
   const [initialInvestment, setInitialInvestment] = useState<string>('');
   const [annualRevenue, setAnnualRevenue] = useState<string>('');
   const [annualOpex, setAnnualOpex] = useState<string>('');
-  const [revenueGrowthPct, setRevenueGrowthPct] = useState<string>('5');
-  const [opexGrowthPct, setOpexGrowthPct] = useState<string>('3');
-  const [durationYears, setDurationYears] = useState<string>('7');
-  const [discountRatePct, setDiscountRatePct] = useState<string>('12');
-  const [taxRatePct, setTaxRatePct] = useState<string>('22.5');
+  const [revenueGrowthPct, setRevenueGrowthPct] = useState<string>('');
+  const [opexGrowthPct, setOpexGrowthPct] = useState<string>('');
+  const [durationYears, setDurationYears] = useState<string>('');
+  const [discountRatePct, setDiscountRatePct] = useState<string>('');
+  const [taxRatePct, setTaxRatePct] = useState<string>('');
   const [sectorAShieldEnabled, setSectorAShieldEnabled] = useState<boolean>(true);
   const [paidUpCapitalPct, setPaidUpCapitalPct] = useState<string>('100');
   const [depreciationYears, setDepreciationYears] = useState<string>('0');
   const [jafzaCompareRatePct, setJafzaCompareRatePct] = useState<'0' | '9'>('0');
   const [duelSczoneShield, setDuelSczoneShield] = useState<boolean>(true);
-  const [duelSczoneWaccPct, setDuelSczoneWaccPct] = useState<string>('12');
-  const [duelJafzaWaccPct, setDuelJafzaWaccPct] = useState<string>('12');
+  const [duelSczoneWaccPct, setDuelSczoneWaccPct] = useState<string>('');
+  const [duelJafzaWaccPct, setDuelJafzaWaccPct] = useState<string>('');
   const [duelJafzaOpexDeltaPct, setDuelJafzaOpexDeltaPct] = useState<string>('0');
   const [currencySwitchWarn, setCurrencySwitchWarn] = useState<CurrencyCode | null>(null);
   const [showEquations, setShowEquations] = useState(false);
@@ -341,23 +469,6 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
   const [saving, setSaving] = useState(false);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!nameDirty && !loadedProject && !seedConfig) {
-      setProjectName(activeProfile.projectName.trim());
-    }
-    if (!sectorDirty && !loadedProject && !seedConfig) {
-      setSector(activeActivityLabel);
-    }
-  }, [
-    lang,
-    nameDirty,
-    sectorDirty,
-    loadedProject,
-    seedConfig,
-    activeProfile.projectName,
-    activeActivityLabel,
-  ]);
 
   useEffect(() => {
     if (!loadedProject) return;
@@ -393,16 +504,14 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     setZoneId(config.zoneId);
     setSector(config.sector);
     setCurrency(config.currency);
-    setInitialInvestment(String(config.initialInvestment));
-    // Sales and operating costs are the investor's own numbers: never derived
-    // from the capital, never carried over from another project.
-    setAnnualRevenue(
-      typeof config.suggestedAnnualRevenue === 'number' ? String(config.suggestedAnnualRevenue) : ''
-    );
-    setAnnualOpex(
-      typeof config.suggestedAnnualOpex === 'number' ? String(config.suggestedAnnualOpex) : ''
-    );
-    if (typeof config.suggestedDurationYears === 'number') {
+    setInitialInvestment(config.initialInvestment > 0 ? String(config.initialInvestment) : '');
+    if (typeof config.suggestedAnnualRevenue === 'number' && config.suggestedAnnualRevenue > 0) {
+      setAnnualRevenue(String(config.suggestedAnnualRevenue));
+    }
+    if (typeof config.suggestedAnnualOpex === 'number' && config.suggestedAnnualOpex > 0) {
+      setAnnualOpex(String(config.suggestedAnnualOpex));
+    }
+    if (typeof config.suggestedDurationYears === 'number' && config.suggestedDurationYears > 0) {
       setDurationYears(String(config.suggestedDurationYears));
     }
     setTaxRatePct(String(config.taxRatePct));
@@ -414,8 +523,8 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     setCurrencySwitchWarn(null);
     setSaveNotice(
       lang === 'ar'
-        ? `تم نقل معطيات «${config.name}» وتقديرات الإيرادات والتشغيل المبدئية (${config.zoneId === 'sczone' ? 'SCZone' : 'JAFZA'}) بنجاح.`
-        : `Pre-filled "${config.name}" with proportional CAPEX, Revenue, OpEx, and ${config.zoneId.toUpperCase()} tax structure.`
+        ? `تم نقل معطيات «${config.name}» والهيكل الضريبي (${config.zoneId === 'sczone' ? 'SCZone' : 'JAFZA'}). أكمل أي أرقام تشغيلية خاصة بمشروعك أدناه.`
+        : `Loaded "${config.name}" (${config.zoneId.toUpperCase()} tax structure). Enter your exact operational figures below.`
     );
   }, [seedConfig, lang]);
 
@@ -438,25 +547,36 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
   };
 
   const numericInputs = useMemo(() => {
-    const hasAllRequired =
+    const hasCoreRequired =
       initialInvestment.trim().length > 0 &&
       annualRevenue.trim().length > 0 &&
       annualOpex.trim().length > 0 &&
-      revenueGrowthPct.trim().length > 0 &&
-      opexGrowthPct.trim().length > 0 &&
-      durationYears.trim().length > 0 &&
-      discountRatePct.trim().length > 0 &&
-      taxRatePct.trim().length > 0;
+      durationYears.trim().length > 0;
+
+    const hasAdvancedRequired =
+      simpleCalc ||
+      (revenueGrowthPct.trim().length > 0 &&
+        opexGrowthPct.trim().length > 0 &&
+        discountRatePct.trim().length > 0 &&
+        taxRatePct.trim().length > 0);
+
+    const hasAllRequired = hasCoreRequired && hasAdvancedRequired;
+    const hasAnyInput =
+      initialInvestment.trim().length > 0 ||
+      annualRevenue.trim().length > 0 ||
+      annualOpex.trim().length > 0 ||
+      durationYears.trim().length > 0;
 
     const capex = Number(initialInvestment);
     const rev0 = Number(annualRevenue);
     const opex0 = Number(annualOpex);
-    const gRevPct = Number(revenueGrowthPct);
-    const gOpexPct = Number(opexGrowthPct);
+    const gRevPct = revenueGrowthPct.trim() === '' ? 0 : Number(revenueGrowthPct);
+    const gOpexPct = opexGrowthPct.trim() === '' ? 0 : Number(opexGrowthPct);
     const rawYears = Number(durationYears);
     const years = Math.round(rawYears);
-    const discountRate = Number(discountRatePct) / 100;
-    const taxRate = Number(taxRatePct) / 100;
+    const discountRate = (discountRatePct.trim() === '' ? 0 : Number(discountRatePct)) / 100;
+    const defaultZoneTax = zoneId === 'jafza' ? 0 : 22.5;
+    const taxRate = (taxRatePct.trim() === '' ? defaultZoneTax : Number(taxRatePct)) / 100;
     const paidUpRaw = paidUpCapitalPct.trim().length > 0 ? Number(paidUpCapitalPct) : 100;
     const paidUpPct = Number.isFinite(paidUpRaw) ? Math.min(100, Math.max(10, paidUpRaw)) : 100;
     const depRaw = depreciationYears.trim().length > 0 ? Math.round(Number(depreciationYears)) : 0;
@@ -489,6 +609,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
 
     return {
       isValid,
+      hasAnyInput,
       capex,
       rev0,
       opex0,
@@ -511,6 +632,8 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     taxRatePct,
     paidUpCapitalPct,
     depreciationYears,
+    simpleCalc,
+    zoneId,
   ]);
 
   const parsed = useMemo<SimulationResult | { isValid: false }>(() => {
@@ -529,29 +652,6 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       depreciationYears: numericInputs.depYears,
     });
   }, [numericInputs, zoneId, sectorAShieldEnabled]);
-
-  useExplainSnapshot('calculator', {
-    screen: 'Financial feasibility calculator',
-    zone: zoneId,
-    currency,
-    initialInvestment,
-    annualRevenue,
-    annualOpex,
-    durationYears,
-    discountRatePct,
-    taxRatePct,
-    valid: parsed.isValid,
-    ...(parsed.isValid
-      ? {
-          npv: parsed.npv,
-          irrPct: parsed.irrPct,
-          roiPct: parsed.roiPct,
-          paybackYears: parsed.simplePayback,
-          ebitdaMarginYr1Pct: parsed.ebitdaMarginYr1Pct,
-          effectiveTaxRatePct: parsed.effectiveTaxRatePct,
-        }
-      : {}),
-  });
 
   const sensitivityMatrix = useMemo(() => {
     if (!numericInputs.isValid) return null;
@@ -657,29 +757,27 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
   const fmtMoney = (val: number) =>
     `${currency} ${val.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
 
-  const resetDefaults = () => {
+  const clearInputs = () => {
     setNameDirty(false);
     setSectorDirty(false);
-    setProjectName(
-      lang === 'ar' ? 'مشروع صناعي لوجستي افتراضي' : 'Virtual Industrial Logistics Project'
-    );
+    setProjectName('');
     setZoneId('sczone');
-    setSector(lang === 'ar' ? 'الطاقة الخضراء واللوجستيات' : 'Green Energy & Logistics');
+    setSector('');
     setCurrency('USD');
-    setInitialInvestment('5000000');
-    setAnnualRevenue('2900000');
-    setAnnualOpex('1560000');
-    setRevenueGrowthPct('5');
-    setOpexGrowthPct('3');
-    setDurationYears('7');
-    setDiscountRatePct('12');
-    setTaxRatePct('22.5');
+    setInitialInvestment('');
+    setAnnualRevenue('');
+    setAnnualOpex('');
+    setRevenueGrowthPct('');
+    setOpexGrowthPct('');
+    setDurationYears('');
+    setDiscountRatePct('');
+    setTaxRatePct('');
     setSectorAShieldEnabled(true);
     setPaidUpCapitalPct('100');
     setDepreciationYears('0');
     setDuelSczoneShield(true);
-    setDuelSczoneWaccPct('12');
-    setDuelJafzaWaccPct('12');
+    setDuelSczoneWaccPct('');
+    setDuelJafzaWaccPct('');
     setDuelJafzaOpexDeltaPct('0');
     setCurrencySwitchWarn(null);
     setSaveNotice(null);
@@ -688,19 +786,26 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
 
   const buildProjectPayload = () => {
     if (!parsed.isValid) return null;
+    const cleanName =
+      projectName.trim() ||
+      (lang === 'ar'
+        ? `نموذج ${zoneId === 'sczone' ? 'SCZone' : 'JAFZA'}`
+        : `${zoneId.toUpperCase()} Project`);
+    const cleanSector = sector.trim() || (lang === 'ar' ? 'عام' : 'General');
     return {
-      name: projectName,
+      name: cleanName,
       zoneId,
-      sector,
+      sector: cleanSector,
       currency,
       initialInvestment: parsed.capex,
       annualRevenue: numericInputs.rev0,
       annualOpex: numericInputs.opex0,
-      revenueGrowthPct: Number(revenueGrowthPct),
-      opexGrowthPct: Number(opexGrowthPct),
+      revenueGrowthPct: revenueGrowthPct.trim() === '' ? 0 : Number(revenueGrowthPct),
+      opexGrowthPct: opexGrowthPct.trim() === '' ? 0 : Number(opexGrowthPct),
       durationYears: numericInputs.years,
-      discountRatePct: Number(discountRatePct),
-      taxRatePct: Number(taxRatePct),
+      discountRatePct: discountRatePct.trim() === '' ? 0 : Number(discountRatePct),
+      taxRatePct:
+        taxRatePct.trim() === '' ? (zoneId === 'jafza' ? 0 : 22.5) : Number(taxRatePct),
       npv: parsed.npv,
       roiPct: parsed.roiPct,
       irrPct: parsed.irrPct,
@@ -794,6 +899,415 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
 
   return (
     <div className="space-y-6">
+      {/* Dual-Tier Calculator Track Selector */}
+      <div className="no-print bg-white border border-slate-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-bold text-emerald-700">
+            {lang === 'ar' ? 'اختر نوع الحاسبة المالية' : 'Choose Financial Calculator Track'}
+          </p>
+          <p className="text-xs text-slate-600 mt-0.5">
+            {investorTier === 'micro_retail'
+              ? lang === 'ar'
+                ? 'حاسبة العائد والتضخم والضريبة للمبالغ الصغيرة (تبدأ من 10,000 ج.م+) مع جلب العوائد الرسمية حياً.'
+                : 'Yield, tax & inflation purchasing-power calculator for retail capital (10,000 EGP+) with live official rate lookups.'
+              : lang === 'ar'
+                ? 'حاسبة الجدوى والتدفقات النقدية (NPV · IRR · Payback) للمشاريع والشركات — فارغة تمامًا حتى تُدخل أرقامك الفعلية.'
+                : 'Enterprise DCF, NPV & IRR feasibility engine — blank by default until you enter your project figures.'}
+          </p>
+        </div>
+        <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold shrink-0">
+          <button
+            type="button"
+            onClick={() => setInvestorTier('micro_retail')}
+            className={`min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+              investorTier === 'micro_retail'
+                ? 'bg-emerald-600 text-white'
+                : 'text-slate-700 hover:text-[#0B192C]'
+            }`}
+          >
+            <Wallet className="w-3.5 h-3.5" />
+            <span>{lang === 'ar' ? 'عوائد 10,000 ج.م+' : 'Small Capital Yield'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setInvestorTier('enterprise_zone')}
+            className={`min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+              investorTier === 'enterprise_zone'
+                ? 'bg-[#0B192C] text-amber-300'
+                : 'text-slate-700 hover:text-[#0B192C]'
+            }`}
+          >
+            <Building2 className="w-3.5 h-3.5" />
+            <span>{lang === 'ar' ? 'جدوى الشركات (NPV/IRR)' : 'Enterprise DCF'}</span>
+          </button>
+        </div>
+      </div>
+
+      {investorTier === 'micro_retail' ? (
+        <div className="space-y-6">
+          {/* Micro-Retail Yield, Tax & Purchasing Power Calculator */}
+          <div className="bg-amber-50/80 border border-amber-200 rounded-xl p-4 flex items-start gap-3 text-xs sm:text-sm text-amber-950">
+            <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+            <p className="leading-relaxed">
+              {lang === 'ar'
+                ? 'لا توجد أسعار فائدة محفوظة أو مخترعة في الحاسبة: أدخل معدل العائد المعلن من البنك أو اضغط على أزرار «الاستعلام الحي» لجلب أحدث سعر رسمي من البنك المركزي أو البنوك الوطنية.'
+                : 'Zero hardcoded yields: enter your bank/instrument rate directly or use the Live Official Lookup buttons below to fetch latest CBE/bank benchmarks.'}
+            </p>
+          </div>
+
+          <div className="grid lg:grid-cols-12 gap-6 items-start">
+            <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-2">
+                  <AnimatedIconBadge className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700">
+                    <Wallet className="w-4 h-4" />
+                  </AnimatedIconBadge>
+                  <h2 className="text-base font-bold text-[#0B192C]">
+                    {lang === 'ar' ? 'مدخلات حاسبة المستثمر الصغير' : 'Small Capital Yield Inputs'}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMicroBudget('');
+                    setMicroAnnualRatePct('');
+                    setMicroTaxPct('');
+                    setMicroInflationPct('');
+                    setMicroMonths('12');
+                    setMicroLastLookupSource(null);
+                  }}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-[#0B192C] cursor-pointer no-print"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>{lang === 'ar' ? 'مسح' : 'Clear'}</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    {lang === 'ar' ? `رأس المال (${microCurrency})` : `Capital Amount (${microCurrency})`}
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    inputMode="decimal"
+                    value={microBudget}
+                    onChange={(e) => setMicroBudget(e.target.value)}
+                    placeholder={lang === 'ar' ? 'مثلاً 10000' : 'e.g., 10000'}
+                    className="w-full min-h-[44px] px-3 py-2 text-sm font-mono-num border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B192C]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    {lang === 'ar' ? 'العملة' : 'Currency'}
+                  </label>
+                  <select
+                    value={microCurrency}
+                    onChange={(e) => setMicroCurrency(e.target.value as CurrencyCode)}
+                    className="w-full min-h-[44px] px-3 py-2 text-sm border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
+                  >
+                    <option value="EGP">EGP (ج.م)</option>
+                    <option value="AED">AED (د.إ)</option>
+                    <option value="USD">USD ($)</option>
+                  </select>
+                </div>
+              </div>
+
+              {(!microBudget || Number(microBudget) <= 0) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMicroBudget('10000');
+                    setMicroCurrency('EGP');
+                  }}
+                  className="text-xs font-semibold text-emerald-700 hover:underline cursor-pointer"
+                >
+                  {lang === 'ar'
+                    ? '+ تجربة بمبلغ 10,000 جنيه مصري الآن'
+                    : '+ Test with 10,000 EGP example'}
+                </button>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    {lang === 'ar' ? 'العائد السنوي الرسمي (%)' : 'Official Annual Yield (%)'}
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={200}
+                    step="0.1"
+                    inputMode="decimal"
+                    value={microAnnualRatePct}
+                    onChange={(e) => setMicroAnnualRatePct(e.target.value)}
+                    placeholder={lang === 'ar' ? 'استعلم حياً أو أدخل النسبة' : 'Fetch live or enter %'}
+                    className="w-full min-h-[44px] px-3 py-2 text-sm font-mono-num border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B192C]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    {lang === 'ar' ? 'مدة الاستثمار (بالأشهر)' : 'Period (Months)'}
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={120}
+                    inputMode="numeric"
+                    value={microMonths}
+                    onChange={(e) => setMicroMonths(e.target.value)}
+                    className="w-full min-h-[44px] px-3 py-2 text-sm font-mono-num border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B192C]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    {lang === 'ar' ? 'ضريبة العائد القانونية (%)' : 'Statutory Tax on Yield (%)'}
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={60}
+                    step="0.5"
+                    inputMode="decimal"
+                    value={microTaxPct}
+                    onChange={(e) => setMicroTaxPct(e.target.value)}
+                    placeholder="0 / 20"
+                    className="w-full min-h-[44px] px-3 py-2 text-sm font-mono-num border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B192C]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    {lang === 'ar' ? 'التضخم السنوي المتوقع (% - اختياري)' : 'Inflation Rate (% - optional)'}
+                  </label>
+                  <input
+                    type="number"
+                    min={-50}
+                    max={200}
+                    step="0.5"
+                    inputMode="decimal"
+                    value={microInflationPct}
+                    onChange={(e) => setMicroInflationPct(e.target.value)}
+                    placeholder={lang === 'ar' ? 'لحساب القوة الشرائية' : 'For real purchasing power'}
+                    className="w-full min-h-[44px] px-3 py-2 text-sm font-mono-num border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B192C]"
+                  />
+                </div>
+              </div>
+
+              {/* Statutory Tax Presets (Official Rules Only) */}
+              <div className="pt-2 border-t border-slate-100 space-y-2 no-print">
+                <p className="text-[11px] font-semibold text-slate-500">
+                  {lang === 'ar' ? 'ضرائب قانونية موثقة:' : 'Verified Statutory Tax Presets:'}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { val: '0', label: lang === 'ar' ? '0% (شهادات/صناديق نقد)' : '0% (Bank CDs / MM Funds)' },
+                    { val: '20', label: lang === 'ar' ? '20% (أذون الخزانة)' : '20% (Egypt T-Bills)' },
+                    { val: '10', label: lang === 'ar' ? '10% (توزيعات/أسهم مقيدة)' : '10% (EGX Dividends)' },
+                  ].map((p) => (
+                    <button
+                      key={p.val}
+                      type="button"
+                      onClick={() => setMicroTaxPct(p.val)}
+                      className={`min-h-[34px] px-2.5 py-1 rounded-lg border text-xs cursor-pointer ${
+                        microTaxPct === p.val
+                          ? 'bg-[#0B192C] text-white border-[#0B192C]'
+                          : 'bg-slate-50 text-slate-700 border-slate-200'
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {microLastLookupSource && (
+                <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-900">
+                  {lang === 'ar'
+                    ? `تم تطبيق السعر الرسمي المستعلم عنه من: ${microLastLookupSource}`
+                    : `Applied official rate from live lookup: ${microLastLookupSource}`}
+                </div>
+              )}
+
+              <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100 no-print">
+                <MotionButton
+                  type="button"
+                  onClick={() => window.print()}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-[#0B192C] cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>{lang === 'ar' ? 'طباعة / PDF' : 'Print / PDF'}</span>
+                </MotionButton>
+                <MotionButton
+                  type="button"
+                  disabled={!microComputation.isValid}
+                  onClick={handleExportMicroCsv}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-[#0B192C] cursor-pointer disabled:opacity-50"
+                >
+                  <Download className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>{lang === 'ar' ? 'تصدير CSV' : 'Export CSV'}</span>
+                </MotionButton>
+              </div>
+            </div>
+
+            <div className="lg:col-span-7 space-y-6">
+              {!microComputation.isValid ? (
+                <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-2.5">
+                  <Calculator className="w-7 h-7 text-emerald-700 mx-auto" />
+                  <h3 className="text-base font-bold text-[#0B192C]">
+                    {lang === 'ar'
+                      ? 'أدخل رأس مالك وسعر العائد الرسمي (أو استعلم عنه حياً أدناه)'
+                      : 'Enter Your Capital & Official Rate (or Run Live Official Lookup Below)'}
+                  </h3>
+                  <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
+                    {lang === 'ar'
+                      ? 'بمجرد إدخال المبلغ ونسبة العائد السنوي المعلنة، تحسب المنصة صافي الربح بعد الضريبة والعائد الشهري والقوة الشرائية بعد التضخم.'
+                      : 'Once you enter capital and an official annual yield rate, the calculator outputs exact net profit after tax, monthly income, and inflation-adjusted value.'}
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <StaggerSection className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                    <StaggerCard className="bg-white border border-slate-200 rounded-2xl p-4 space-y-1">
+                      <p className="text-xs text-slate-500">
+                        {lang === 'ar' ? 'صافي الربح بعد الضريبة' : 'Net Return After Tax'}
+                      </p>
+                      <p className="text-lg font-bold font-mono-num text-emerald-700">
+                        {microCurrency}{' '}
+                        {microComputation.netReturn.toLocaleString('en-US', {
+                          maximumFractionDigits: 2,
+                        })}
+                      </p>
+                      <p className="text-[11px] text-slate-500 font-mono-num">
+                        {lang === 'ar' ? 'الإجمالي قبل الضريبة:' : 'Gross:'}{' '}
+                        {microComputation.grossReturn.toLocaleString('en-US', {
+                          maximumFractionDigits: 2,
+                        })}
+                      </p>
+                    </StaggerCard>
+
+                    <StaggerCard className="bg-white border border-slate-200 rounded-2xl p-4 space-y-1">
+                      <p className="text-xs text-slate-500">
+                        {lang === 'ar' ? 'المكافئ الشهري التقريبي' : 'Monthly Equivalent'}
+                      </p>
+                      <p className="text-lg font-bold font-mono-num text-[#0B192C]">
+                        {microCurrency}{' '}
+                        {microComputation.monthlyEquivalent.toLocaleString('en-US', {
+                          maximumFractionDigits: 2,
+                        })}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {lang === 'ar' ? `على ${microComputation.months} شهرًا` : `Over ${microComputation.months} mos`}
+                      </p>
+                    </StaggerCard>
+
+                    <StaggerCard className="bg-white border border-slate-200 rounded-2xl p-4 space-y-1">
+                      <p className="text-xs text-slate-500">
+                        {lang === 'ar' ? 'الرصيد الكلي بنهاية المدة' : 'Ending Balance'}
+                      </p>
+                      <p className="text-lg font-bold font-mono-num text-[#0B192C]">
+                        {microCurrency}{' '}
+                        {microComputation.endingBalance.toLocaleString('en-US', {
+                          maximumFractionDigits: 2,
+                        })}
+                      </p>
+                      <p className="text-[11px] text-amber-700 font-mono-num">
+                        {lang === 'ar' ? 'الضريبة المخصومة:' : 'Tax:'}{' '}
+                        {microComputation.taxAmount.toLocaleString('en-US', {
+                          maximumFractionDigits: 2,
+                        })}
+                      </p>
+                    </StaggerCard>
+
+                    <StaggerCard className="bg-white border border-slate-200 rounded-2xl p-4 space-y-1">
+                      <p className="text-xs text-slate-500">
+                        {lang === 'ar' ? 'القيمة الحقيقية بعد التضخم' : 'Real Value (After Inflation)'}
+                      </p>
+                      <p
+                        className={`text-lg font-bold font-mono-num ${
+                          microComputation.realNetGain === null
+                            ? 'text-slate-600'
+                            : microComputation.realNetGain >= 0
+                              ? 'text-emerald-700'
+                              : 'text-red-700'
+                        }`}
+                      >
+                        {microComputation.realEndingBalance !== null
+                          ? `${microCurrency} ${microComputation.realEndingBalance.toLocaleString('en-US', {
+                              maximumFractionDigits: 2,
+                            })}`
+                          : lang === 'ar'
+                            ? 'أدخل التضخم'
+                            : 'Enter Inflation'}
+                      </p>
+                      <p className="text-[11px] text-slate-500 font-mono-num">
+                        {microComputation.realAnnualYieldPct !== null
+                          ? `${lang === 'ar' ? 'العائد الحقيقي:' : 'Real Rate:'} ${microComputation.realAnnualYieldPct.toFixed(2)}%`
+                          : lang === 'ar'
+                            ? 'معدل صافي اسمي: ' + microComputation.effectiveNetAnnualPct.toFixed(2) + '%'
+                            : 'Net Nominal: ' + microComputation.effectiveNetAnnualPct.toFixed(2) + '%'}
+                      </p>
+                    </StaggerCard>
+                  </StaggerSection>
+
+                  {microCurrency === 'EGP' && microComputation.budget < 25000 && (
+                    <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs text-amber-950 leading-relaxed">
+                      <strong>{lang === 'ar' ? 'تنبيه قانوني لمبلغك:' : 'Statutory Threshold Note:'}</strong>{' '}
+                      {lang === 'ar'
+                        ? `رأس مالك (${microComputation.budget.toLocaleString('en-US')} ج.م) مؤهل للشهادات البنكية وصناديق الاستثمار والذهب، لكنه أقل من الحد الأدنى الرسمي لأذون الخزانة المصرية (25,000 ج.م).`
+                        : `Your budget (${microComputation.budget.toLocaleString('en-US')} EGP) qualifies for Bank CDs, FRA Money Market Funds, and Gold, while Egypt T-Bills require 25,000 EGP minimum.`}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <SmartAICopilotCard
+                lang={lang}
+                moduleContext="calculator_micro"
+                titleAr="استعلام حي من المصادر الرسمية وتطبيق النسبة في الحاسبة"
+                titleEn="Live Official Yield Lookup & Calculator Sync"
+                subtitleAr="اضغط على أي وعاء استثماري أدناه ليجلب الذكاء الاصطناعي أحدث عائد منشور وضريبته ويطبقه مباشرة في حقول الحاسبة."
+                subtitleEn="Click an official benchmark below to fetch live central-bank/market yields via Search Grounding and populate the calculator."
+                userInputsSummary={`Budget: ${microBudget || 'Not entered'} ${microCurrency}, Entered Rate: ${microAnnualRatePct || 'None'}%, Tax: ${microTaxPct || '0'}%, Inflation: ${microInflationPct || 'Not entered'}%, Months: ${microMonths}`}
+                onOfficialLookupApplied={handleApplyOfficialLookup}
+                officialLookupTopics={[
+                  {
+                    labelAr: 'تطبيق أحدث شهادة بنكية مصرية',
+                    labelEn: 'Apply Latest Egypt Bank CD Rate',
+                    topic: 'أحدث سعر فائدة شهادات الادخار الثلاثية في البنك الأهلي المصري وبنك مصر 2025 2026',
+                  },
+                  {
+                    labelAr: 'تطبيق عائد أذون الخزانة (ضريبة 20%)',
+                    labelEn: 'Apply Egypt T-Bills (20% Tax)',
+                    topic: 'متوسط عائد أذون الخزانة المصرية لمدة عام البنك المركزي المصري ضريبة 20%',
+                  },
+                  {
+                    labelAr: 'أحدث عائد لصناديق النقد اليومية (مصر)',
+                    labelEn: 'Latest Egypt Money Market Fund Yield',
+                    topic: 'متوسط عائد صناديق الاستثمار النقدية اليومية في مصر 2025 2026',
+                  },
+                  {
+                    labelAr: 'التضخم الرسمي الحالي في مصر (المركزي/CAPMAS)',
+                    labelEn: 'Latest Official Egypt Inflation',
+                    topic: 'معدل التضخم السنوي الأساسي والعام البنك المركزي المصري والجهاز المركزي للتعبئة العامة والإحصاء 2025 2026',
+                  },
+                ]}
+                quickPrompts={[
+                  {
+                    ar: 'ما هي أفضل طريقة لتوظيف المبلغ المدخل بالحاسبة مع الحفاظ على السيولة؟',
+                    en: 'How should I allocate this calculator budget while preserving liquidity?',
+                    verifyWithSearch: true,
+                  },
+                ]}
+              />
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-6">
       {/* Top Mode Toggle & Print Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-4 no-print">
         <div className="flex flex-wrap items-center gap-2">
@@ -854,14 +1368,26 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
           )}
         </div>
 
-        <MotionButton
-          type="button"
-          onClick={() => window.print()}
-          className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-[#0B192C] text-xs font-semibold cursor-pointer whitespace-nowrap"
-        >
-          <Printer className="w-3.5 h-3.5 text-emerald-700" />
-          <span>{lang === 'ar' ? 'طباعة / حفظ PDF' : 'Print / Save PDF'}</span>
-        </MotionButton>
+        <div className="flex flex-wrap items-center gap-2">
+          {onNavigate && (
+            <button
+              type="button"
+              onClick={() => onNavigate('glossary')}
+              className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-amber-200 bg-amber-50/70 hover:bg-amber-100/80 text-[#0B192C] text-xs font-semibold cursor-pointer whitespace-nowrap"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-amber-700" />
+              <span>{lang === 'ar' ? 'مش فاهم المصطلحات؟ (دليل المبتدئ)' : 'Beginner Terms Guide'}</span>
+            </button>
+          )}
+          <MotionButton
+            type="button"
+            onClick={() => window.print()}
+            className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-[#0B192C] text-xs font-semibold cursor-pointer whitespace-nowrap"
+          >
+            <Printer className="w-3.5 h-3.5 text-emerald-700" />
+            <span>{lang === 'ar' ? 'طباعة / حفظ PDF' : 'Print / Save PDF'}</span>
+          </MotionButton>
+        </div>
       </div>
 
       {/* Mandatory Estimate & Single-Currency Disclaimer */}
@@ -931,23 +1457,24 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
             </div>
             <MotionButton
               type="button"
-              onClick={resetDefaults}
+              onClick={clearInputs}
               className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-[#0B192C] cursor-pointer no-print"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>{lang === 'ar' ? 'افتراضي' : 'Reset'}</span>
+              <span>{lang === 'ar' ? 'مسح الكل' : 'Clear All'}</span>
             </MotionButton>
           </div>
 
           <div className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">
-                {lang === 'ar' ? 'اسم المشروع الافتراضي' : 'Project Name'}
+                {lang === 'ar' ? 'اسم المشروع' : 'Project Name'}
               </label>
               <input
                 type="text"
                 maxLength={140}
                 value={projectName}
+                placeholder={lang === 'ar' ? 'أدخل اسم مشروعك الفعلي' : 'Enter your project name'}
                 onChange={(e) => {
                   setNameDirty(true);
                   setProjectName(e.target.value);
@@ -1018,50 +1545,6 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
               </div>
             </div>
 
-            <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-lg p-2.5 leading-relaxed">
-              {lang === 'ar'
-                ? 'الحاسبة مش بتفترض مبيعاتك ولا مصاريفك. الأرقام اللي هتكتبها هنا هي اللي بتتحسب، والنتيجة بتتغيّر معاها.'
-                : 'The calculator does not assume your sales or costs. Only the numbers you type here are used, and the result moves with them.'}
-            </p>
-
-            {(() => {
-              const entered = Number(initialInvestment);
-              if (!Number.isFinite(entered) || entered <= 0) return null;
-              const enteredEgp = entered * FX_FROM_USD[currency];
-              if (enteredEgp >= (EGYPT_JOINT_STOCK_REQUIREMENT.amountLocal ?? 0)) return null;
-              return (
-                <div className="bg-amber-50 border border-amber-300 rounded-lg p-2.5 space-y-1 text-[11px] text-amber-950">
-                  <p className="font-bold">
-                    {lang === 'ar'
-                      ? `المبلغ ده أقل من الحد المنشور لتأسيس شركة مساهمة (${formatMoney(
-                          (EGYPT_JOINT_STOCK_REQUIREMENT.amountLocal ?? 0) / FX_FROM_USD.EGP,
-                          currency,
-                          lang
-                        )})`
-                      : `This amount is below the published joint-stock company minimum (${formatMoney(
-                          (EGYPT_JOINT_STOCK_REQUIREMENT.amountLocal ?? 0) / FX_FROM_USD.EGP,
-                          currency,
-                          lang
-                        )})`}
-                  </p>
-                  <p className="leading-relaxed">
-                    {lang === 'ar'
-                      ? 'الحساب اللي تحت نموذج رياضي على أرقامك، مش دليل إن المشروع قابل للتأسيس أو الترخيص. المنطقتان مش بينشروا حد أدنى للنشاط، لكن الترخيص بيحتاج إثبات تمويل وخطة عمل.'
-                      : 'The calculation below is a mathematical model on your numbers, not proof the project can be incorporated or licensed. Neither zone publishes an activity minimum, but a licence needs evidence of funding and a business plan.'}
-                  </p>
-                  <a
-                    href={EGYPT_JOINT_STOCK_REQUIREMENT.sourceUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline"
-                  >
-                    {lang === 'ar' ? 'المصدر: ' : 'Source: '}
-                    {EGYPT_JOINT_STOCK_REQUIREMENT.sourceName[lang]}
-                  </a>
-                </div>
-              );
-            })()}
-
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">
                 {simpleCalc
@@ -1077,7 +1560,6 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 inputMode="decimal"
                 min={0}
                 value={initialInvestment}
-                placeholder={lang === 'ar' ? 'اكتب المبلغ' : 'Enter amount'}
                 onChange={(e) => setInitialInvestment(e.target.value)}
                 className="w-full min-h-[44px] px-3 py-2 text-sm font-mono-num border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B192C]"
               />
@@ -1099,7 +1581,6 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   inputMode="decimal"
                   min={0}
                   value={annualRevenue}
-                  placeholder={lang === 'ar' ? 'مبيعاتك المتوقعة' : 'Your expected sales'}
                   onChange={(e) => setAnnualRevenue(e.target.value)}
                   className="w-full min-h-[44px] px-3 py-2 text-sm font-mono-num border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B192C]"
                 />
@@ -1119,7 +1600,6 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   inputMode="decimal"
                   min={0}
                   value={annualOpex}
-                  placeholder={lang === 'ar' ? 'مصاريفك المتوقعة' : 'Your expected costs'}
                   onChange={(e) => setAnnualOpex(e.target.value)}
                   className="w-full min-h-[44px] px-3 py-2 text-sm font-mono-num border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B192C]"
                 />
@@ -1423,19 +1903,35 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
         {/* Results Panel */}
         <div className="lg:col-span-7 space-y-6">
           {!parsed.isValid ? (
-            <div className="bg-white border border-red-200 rounded-2xl p-8 text-center space-y-2">
-              <AlertTriangle className="w-6 h-6 text-red-600 mx-auto" />
-              <p className="text-sm font-bold text-red-800">
-                {lang === 'ar'
-                  ? 'البيانات غير كافية أو غير صالحة للحساب'
-                  : 'Insufficient or Invalid Data for Calculation'}
-              </p>
-              <p className="text-xs text-slate-600">
-                {lang === 'ar'
-                  ? 'تأكد من أن رأس المال الاستثماري أكبر من الصفر وأن مدة المشروع بين 1 و25 سنة.'
-                  : 'Ensure Initial CAPEX > 0 and project duration is between 1 and 25 years.'}
-              </p>
-            </div>
+            !numericInputs.hasAnyInput ? (
+              <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-2.5">
+                <Calculator className="w-7 h-7 text-emerald-700 mx-auto" />
+                <p className="text-sm font-bold text-[#0B192C]">
+                  {lang === 'ar'
+                    ? 'أدخل أرقام مشروعك الحقيقية لحساب صافي القيمة والعائد وفترة الاسترداد'
+                    : 'Enter Your Real Project Figures to Compute NPV, IRR & Payback'}
+                </p>
+                <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
+                  {lang === 'ar'
+                    ? 'تم إزالة جميع الأرقام الافتراضية المحفوظة. أدخل رأس المال والمبيعات والمصاريف ومدة المشروع (1–25 سنة) في الحقول المقابلة.'
+                    : 'All pre-filled assumptions have been removed. Enter your initial CAPEX, annual revenue, annual OpEx, and horizon (1–25 yrs) on the left.'}
+                </p>
+              </div>
+            ) : (
+              <div className="bg-white border border-red-200 rounded-2xl p-8 text-center space-y-2">
+                <AlertTriangle className="w-6 h-6 text-red-600 mx-auto" />
+                <p className="text-sm font-bold text-red-800">
+                  {lang === 'ar'
+                    ? 'البيانات غير مكتملة أو غير صالحة للحساب'
+                    : 'Incomplete or Invalid Data for Calculation'}
+                </p>
+                <p className="text-xs text-slate-600">
+                  {lang === 'ar'
+                    ? 'تأكد من استكمال جميع الحقول المطلوبة وأن رأس المال الاستثماري أكبر من الصفر والمدة بين 1 و25 سنة.'
+                    : 'Ensure all required fields are filled, Initial CAPEX > 0, and duration is between 1 and 25 years.'}
+                </p>
+              </div>
+            )
           ) : calcMode === 'compare_hubs' && dualHubComparison ? (
             <>
               {/* Dual-Hub Side-by-Side Comparison */}
@@ -1850,11 +2346,6 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   <p className="text-xs text-slate-500">
                     {lang === 'ar' ? 'صافي القيمة الحالية (NPV)' : 'Net Present Value (NPV)'}
                   </p>
-                  <p className="text-[10px] text-slate-400 leading-snug">
-                    {lang === 'ar'
-                      ? 'قيمة المشروع بعملة النهارده بعد خصم الفايدة'
-                      : 'What the project is worth today, after discounting'}
-                  </p>
                   <p
                     className={`text-2xl font-bold font-mono-num ${
                       parsed.npv >= 0 ? 'text-emerald-700' : 'text-red-700'
@@ -1876,11 +2367,6 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 <StaggerCard className="bg-white border border-slate-200 rounded-2xl p-5 space-y-1">
                   <p className="text-xs text-slate-500">
                     {lang === 'ar' ? 'معدل العائد الداخلي (IRR)' : 'Internal Rate of Return (IRR)'}
-                  </p>
-                  <p className="text-[10px] text-slate-400 leading-snug">
-                    {lang === 'ar'
-                      ? 'العائد السنوي اللي المشروع بيحققه فعليًا'
-                      : 'The yearly return the project actually earns'}
                   </p>
                   <p className="text-2xl font-bold text-[#0B192C] font-mono-num">
                     {parsed.irrPct !== null ? (
@@ -1916,11 +2402,6 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                       ? 'العائد الإجمالي على الاستثمار (ROI)'
                       : 'Total Return on Investment (ROI)'}
                   </p>
-                  <p className="text-[10px] text-slate-400 leading-snug">
-                    {lang === 'ar'
-                      ? 'كل ١٠٠ جنيه تحطها، ترجع كام جنيه مكسب'
-                      : 'For every 100 you put in, how much comes back as profit'}
-                  </p>
                   <p
                     className={`text-2xl font-bold font-mono-num ${
                       parsed.roiPct >= 0 ? 'text-emerald-700' : 'text-red-700'
@@ -1942,11 +2423,6 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 <StaggerCard className="bg-white border border-slate-200 rounded-2xl p-5 space-y-1">
                   <p className="text-xs text-slate-500">
                     {lang === 'ar' ? 'فترة استرداد رأس المال' : 'Payback Period'}
-                  </p>
-                  <p className="text-[10px] text-slate-400 leading-snug">
-                    {lang === 'ar'
-                      ? 'بعد كام سنة ترجع فلوسك اللي حطيتها'
-                      : 'How many years until your money comes back'}
                   </p>
                   <p className="text-2xl font-bold text-[#0B192C] font-mono-num">
                     {parsed.simplePayback !== null ? (
@@ -2226,8 +2702,46 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
               </div>
             </>
           )}
+
+          <SmartAICopilotCard
+            lang={lang}
+            moduleContext="calculator_enterprise"
+            titleAr="المحلل المالي الذكي — تدقيق الافتراضات الضريبية والتشغيلية"
+            titleEn="AI Financial Analyst — Verify Tax & Cost Assumptions"
+            subtitleAr="تحقق من معدلات الضرائب والخصم في SCZone وجافزا أو اطلب مراجعة ذكية لنسب التدفقات النقدية المدخلة."
+            subtitleEn="Audit SCZone Law 72/2017 deductions, UAE QFZP 0%/9% CIT rules, or your entered financial ratios live."
+            userInputsSummary={
+              parsed.isValid
+                ? `Zone: ${zoneId}, Currency: ${currency}, CAPEX: ${parsed.capex}, NPV: ${parsed.npv.toFixed(0)}, IRR: ${parsed.irrPct?.toFixed(1) ?? 'N/A'}%, Payback: ${parsed.simplePayback?.toFixed(1) ?? 'N/A'} yrs`
+                : `Zone: ${zoneId}, Currency: ${currency}, Inputs pending.`
+            }
+            onOfficialLookupApplied={(res) => {
+              if (res.taxRatePct !== null) setTaxRatePct(String(res.taxRatePct));
+            }}
+            officialLookupTopics={[
+              {
+                labelAr: 'ضريبة الشركات في مصر وحافز القطاع أ',
+                labelEn: 'Egypt CIT & Sector A 50% Relief',
+                topic: 'ضريبة أرباح الشركات في مصر 22.5% وحافز القطاع أ 50% قانون 72 لسنة 2017',
+              },
+              {
+                labelAr: 'ضريبة الشركات الإماراتية (0% QFZP / 9%)',
+                labelEn: 'UAE CIT (0% QFZP / 9%)',
+                topic: 'UAE Corporate Tax 0% Qualifying Free Zone Person 9% statutory rate FTA',
+              },
+            ]}
+            quickPrompts={[
+              {
+                ar: 'هل تنطبق ضريبة 22.5% أم درع القطاع أ (50%) على هذا المشروع في SCZone؟',
+                en: 'Does the 50% Sector A tax shield apply to this project under Egypt Law 72/2017?',
+                verifyWithSearch: true,
+              },
+            ]}
+          />
         </div>
       </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -1,5 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useExplainSnapshot } from '../context/ExplainContext';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -29,6 +28,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Square,
+  Wallet,
   XCircle,
 } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -43,9 +43,6 @@ import {
   YAxis,
 } from 'recharts';
 import { DecisionReportView } from '../components/DecisionReportView';
-import { ResultGateCard } from '../components/ResultGateCard';
-import { evaluateCapitalGate } from '../data/capitalRequirements';
-import { currencyUnit, formatMoney, fromUsd, toUsd } from '../utils/money';
 import {
   AnimatedIconBadge,
   AnimatedNumber,
@@ -55,6 +52,7 @@ import {
   StaggerCard,
   StaggerSection,
 } from '../components/MotionPrimitives';
+import { SmartAICopilotCard } from '../components/SmartAICopilotCard';
 import { useAuth } from '../context/AuthContext';
 import { useCatalog } from '../context/CatalogContext';
 import {
@@ -70,6 +68,7 @@ import {
   analyzeProjectFit,
   compareDecisionScenarios,
   DEFAULT_PRIORITIES,
+  evaluateMicroInvestorOptions,
   PRIORITY_PRESETS,
 } from '../engine/decisionEngine';
 import {
@@ -89,6 +88,9 @@ import {
   InvestorPriorityKey,
   InvestorProjectInput,
   Language,
+  MicroGoalId,
+  MicroLiquidityId,
+  MicroRiskTolerance,
   PageId,
   PrimaryGoalId,
   ProjectScaleId,
@@ -147,12 +149,12 @@ const PRESET_SCENARIOS: {
       activityId: 'green_energy',
       primaryGoal: 'industrial_localization',
       targetMarkets: ['eu_africa_fta', 'mena_gcc'],
-      capexUsd: 25000000,
+      capexUsd: 0,
       currency: 'USD',
       projectScale: 'mega_strategic',
       productsServices: 'Solar PV modules and green electrolyzer components for export',
       infrastructureNeed: 'industrial_land_port',
-      expectedJobs: 240,
+      expectedJobs: 0,
       productionWithinTwoYears: true,
       strategicGoldenLicense: true,
       importsHeavyEquipment: true,
@@ -180,12 +182,12 @@ const PRESET_SCENARIOS: {
       activityId: 'trade_reexport',
       primaryGoal: 'reexport_hub',
       targetMarkets: ['mena_gcc', 'asia_global'],
-      capexUsd: 3500000,
+      capexUsd: 0,
       currency: 'AED',
       projectScale: 'small_medium',
       productsServices: 'Regional bonded warehousing & sea-air re-export distribution',
       infrastructureNeed: 'sea_air_multimodal',
-      expectedJobs: 35,
+      expectedJobs: 0,
       productionWithinTwoYears: false,
       strategicGoldenLicense: false,
       importsHeavyEquipment: false,
@@ -213,12 +215,12 @@ const PRESET_SCENARIOS: {
       activityId: 'pharma_medical',
       primaryGoal: 'domestic_egypt_access',
       targetMarkets: ['egypt_domestic', 'eu_africa_fta', 'mena_gcc'],
-      capexUsd: 8000000,
+      capexUsd: 0,
       currency: 'USD',
       projectScale: 'large',
       productsServices: 'Sterile pharmaceuticals & cold-chain medical formulations',
       infrastructureNeed: 'industrial_land_port',
-      expectedJobs: 140,
+      expectedJobs: 0,
       productionWithinTwoYears: true,
       strategicGoldenLicense: false,
       importsHeavyEquipment: true,
@@ -267,40 +269,16 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
   const { user, emailVerified, refreshWorkspaceData, recordActivity } = useAuth();
   const { incentives, scoringConfig, sources } = useCatalog();
   const {
+    investorTier,
+    setInvestorTier,
+    microProfile,
+    setMicroProfile,
     profile: input,
-    setProfile: setProfileRaw,
+    setProfile: setInput,
     updatePriority,
     applyPriorityPreset,
     loadFromAssessment,
   } = useInvestorProfile();
-
-  // Every write records which fields the investor actually changed, so the
-  // report can label the rest as platform defaults instead of his answers.
-  const setInput = useCallback(
-    (
-      updater:
-        | InvestorProjectInput
-        | ((prev: InvestorProjectInput) => InvestorProjectInput)
-    ) => {
-      setProfileRaw((prev) => {
-        const next =
-          typeof updater === 'function'
-            ? (updater as (p: InvestorProjectInput) => InvestorProjectInput)(prev)
-            : updater;
-        const changed = (Object.keys(next) as (keyof InvestorProjectInput)[]).filter(
-          (key) => key !== 'answeredFields' && next[key] !== prev[key]
-        );
-        if (changed.length === 0) return next;
-        const answered = new Set<string>([
-          ...(prev.answeredFields ?? []),
-          ...(next.answeredFields ?? []),
-          ...changed.map(String),
-        ]);
-        return { ...next, answeredFields: Array.from(answered) };
-      });
-    },
-    [setProfileRaw]
-  );
 
   const ArrowIcon = lang === 'ar' ? ArrowLeft : ArrowRight;
 
@@ -316,28 +294,6 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
     }
   });
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1);
-  // The platform only scores a project the investor actually described.
-  const [answers, setAnswers] = useState<{ sector: boolean; budget: boolean }>(() => {
-    try {
-      const raw = window.localStorage.getItem('zerronm_wizard_answers_v1');
-      const parsed = raw ? (JSON.parse(raw) as { sector?: boolean; budget?: boolean }) : null;
-      return { sector: Boolean(parsed?.sector), budget: Boolean(parsed?.budget) };
-    } catch {
-      return { sector: false, budget: false };
-    }
-  });
-  const markAnswer = (key: 'sector' | 'budget') =>
-    setAnswers((prev) => {
-      if (prev[key]) return prev;
-      const next = { ...prev, [key]: true };
-      try {
-        window.localStorage.setItem('zerronm_wizard_answers_v1', JSON.stringify(next));
-      } catch {
-        /* storage blocked: keep the in-memory answer */
-      }
-      return next;
-    });
-  const hasAnswers = answers.sector && answers.budget;
   const [simpleFocus, setSimpleFocus] = useState<'cost' | 'speed' | 'egypt_market' | 'balanced'>('balanced');
 
   const toggleGuidedMode = (next: boolean) => {
@@ -365,7 +321,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
   const [baselineInput, setBaselineInput] = useState<InvestorProjectInput>(() => ({ ...input }));
   const [whatIfInput, setWhatIfInput] = useState<InvestorProjectInput>(() => ({
     ...input,
-    capexUsd: input.capexUsd * 2,
+    capexUsd: input.capexUsd > 0 ? input.capexUsd * 2 : 0,
     needsSeaAirCorridor: !input.needsSeaAirCorridor,
   }));
 
@@ -383,19 +339,26 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [indicativeEgpRate, setIndicativeEgpRate] = useState<string>('50');
   const [capexDraft, setCapexDraft] = useState<string>(
-    String(Math.round(fromUsd(input.capexUsd, input.currency)))
+    input.capexUsd > 0 ? String(input.capexUsd) : ''
   );
   const [whatIfCapexDraft, setWhatIfCapexDraft] = useState<string>(
-    String(Math.round(fromUsd(input.capexUsd * 2, input.currency)))
+    input.capexUsd > 0 ? String(input.capexUsd * 2) : ''
+  );
+  const [microBudgetDraft, setMicroBudgetDraft] = useState<string>(
+    microProfile.budgetAmount > 0 ? String(microProfile.budgetAmount) : ''
   );
 
   useEffect(() => {
-    setCapexDraft(String(Math.round(fromUsd(input.capexUsd, input.currency))));
-  }, [input.capexUsd, input.currency]);
+    setCapexDraft(input.capexUsd > 0 ? String(input.capexUsd) : '');
+  }, [input.capexUsd]);
 
   useEffect(() => {
-    setWhatIfCapexDraft(String(Math.round(fromUsd(whatIfInput.capexUsd, whatIfInput.currency))));
-  }, [whatIfInput.capexUsd, whatIfInput.currency]);
+    setWhatIfCapexDraft(whatIfInput.capexUsd > 0 ? String(whatIfInput.capexUsd) : '');
+  }, [whatIfInput.capexUsd]);
+
+  useEffect(() => {
+    setMicroBudgetDraft(microProfile.budgetAmount > 0 ? String(microProfile.budgetAmount) : '');
+  }, [microProfile.budgetAmount]);
 
   const [aiLoading, setAiLoading] = useState(false);
   const [aiMemo, setAiMemo] = useState<AiAdvisoryMemo | null>(null);
@@ -405,7 +368,10 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
     if (!loadedAssessment) return;
     const merged = loadFromAssessment(loadedAssessment);
     setBaselineInput(merged);
-    setWhatIfInput({ ...merged, capexUsd: merged.capexUsd * 2 });
+    setWhatIfInput({
+      ...merged,
+      capexUsd: merged.capexUsd > 0 ? merged.capexUsd * 2 : 0,
+    });
     setAiMemo(null);
     setAiError(null);
     setSaveNotice(
@@ -421,51 +387,14 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
     () => analyzeProjectFit(input, { incentives, scoringConfig, sources }),
     [input, incentives, scoringConfig, sources]
   );
-  const capitalGate = useMemo(() => evaluateCapitalGate(input, lang), [input, lang]);
-  const gateCard =
-    !hasAnswers ? (
-      <ResultGateCard
-        lang={lang}
-        variant="empty"
-        onUseSaved={
-          input.capexUsd > 0 && input.projectName.trim().length > 0
-            ? () => {
-                markAnswer('sector');
-                markAnswer('budget');
-              }
-            : undefined
-        }
-      />
-    ) : !capitalGate.ok ? (
-      <ResultGateCard
-        lang={lang}
-        variant="capital"
-        gate={capitalGate}
-        activityId={input.activityId}
-        currency={input.currency}
-        onStart={() => setWizardStep(2)}
-      />
-    ) : null;
-
+  const microEvaluations = useMemo(
+    () => evaluateMicroInvestorOptions(microProfile),
+    [microProfile]
+  );
   const simComparison = useMemo(
     () => compareDecisionScenarios(baselineInput, whatIfInput, { incentives, scoringConfig, sources }),
     [baselineInput, whatIfInput, incentives, scoringConfig, sources]
   );
-
-  useExplainSnapshot('advisor', {
-    screen: 'Investor profile, weighted recommendation and report',
-    projectName: input.projectName,
-    activity: input.activityId,
-    capitalUsd: input.capexUsd,
-    expectedJobs: input.expectedJobs,
-    recommendedZone: result.recommendedZone,
-    sczoneScore: result.sczoneTotalScore,
-    jafzaScore: result.jafzaTotalScore,
-    marginLevel: result.marginLevel,
-    dataCompletenessPct: result.dataCompletenessPct,
-    isInconclusive: result.isInconclusive,
-    topReasons: result.primaryReasons.slice(0, 3).map((r) => r.title.en),
-  });
 
   const applicableCount = useMemo(
     () =>
@@ -534,6 +463,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
     setInput((prev) => {
       const exists = prev.targetMarkets.includes(marketId);
       if (exists) {
+        if (prev.targetMarkets.length <= 1) return prev;
         return {
           ...prev,
           targetMarkets: prev.targetMarkets.filter((m) => m !== marketId),
@@ -567,8 +497,13 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
         case 'double_capex':
           return {
             ...input,
-            capexUsd: Math.min(500000000, input.capexUsd * 2),
-            projectScale: input.capexUsd * 2 >= 25000000 ? 'mega_strategic' : 'large',
+            capexUsd: input.capexUsd > 0 ? Math.min(500000000, input.capexUsd * 2) : 0,
+            projectScale:
+              input.capexUsd > 0
+                ? input.capexUsd * 2 >= 25000000
+                  ? 'mega_strategic'
+                  : 'large'
+                : 'mega_strategic',
             strategicGoldenLicense: true,
           };
         case 'switch_trade':
@@ -852,10 +787,14 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
           : lang === 'ar'
             ? 'كلا المنطقتين (ملاءمة مزدوجة)'
             : 'Dual-Hub Fit (SCZone & JAFZA)';
+    const budgetLabelAr =
+      input.capexUsd > 0 ? `$${input.capexUsd.toLocaleString('en-US')}` : 'غير محدد بعد';
+    const budgetLabelEn =
+      input.capexUsd > 0 ? `$${input.capexUsd.toLocaleString('en-US')} CAPEX` : 'unspecified CAPEX';
     const prompt =
       lang === 'ar'
-        ? `لدي مشروع «${input.projectName || t(result.activityProfile.label, lang)}» في نشاط ${t(result.activityProfile.label, lang)} باستثمار مبدئي ${formatMoney(input.capexUsd, input.currency, 'ar')}${input.expectedJobs > 0 ? ` و${input.expectedJobs} فرصة عمل` : ''}، وأظهر التقييم ${zoneLabel} (SCZone: ${result.sczoneTotalScore}/100 مقابل JAFZA: ${result.jafzaTotalScore}/100). ما أهم الشروط الضريبية والجمركية التي يجب التحقق منها قبل التأسيس؟`
-        : `I am evaluating "${input.projectName || t(result.activityProfile.label, lang)}" in ${t(result.activityProfile.label, lang)} with ${formatMoney(input.capexUsd, input.currency, 'en')} CAPEX${input.expectedJobs > 0 ? ` and ${input.expectedJobs} jobs` : ''}. The ZERRONM Invest Engine scored SCZone ${result.sczoneTotalScore}/100 vs JAFZA ${result.jafzaTotalScore}/100 (${zoneLabel}). Which statutory tax, customs, and compliance conditions should I verify next?`;
+        ? `لدي مشروع «${input.projectName || t(result.activityProfile.label, lang)}» في نشاط ${t(result.activityProfile.label, lang)} برأس مال (${budgetLabelAr}) و${input.expectedJobs} فرصة عمل، وأظهر التقييم ${zoneLabel} (SCZone: ${result.sczoneTotalScore}/100 مقابل JAFZA: ${result.jafzaTotalScore}/100). ما أهم الشروط الضريبية والجمركية التي يجب التحقق منها قبل التأسيس؟`
+        : `I am evaluating "${input.projectName || t(result.activityProfile.label, lang)}" in ${t(result.activityProfile.label, lang)} with ${budgetLabelEn} and ${input.expectedJobs} jobs. The ZERRONM Invest Engine scored SCZone ${result.sczoneTotalScore}/100 vs JAFZA ${result.jafzaTotalScore}/100 (${zoneLabel}). Which statutory tax, customs, and compliance conditions should I verify next?`;
     onOpenInAssistant(prompt);
   };
 
@@ -889,7 +828,40 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
       ? Number(indicativeEgpRate)
       : 50;
 
-  const eqBudgetText = formatMoney(input.capexUsd, input.currency, lang);
+  const eqBudgetText =
+    input.capexUsd <= 0
+      ? lang === 'ar'
+        ? 'لم يُدخل رأس المال بعد'
+        : 'CAPEX not entered yet'
+      : input.currency === 'EGP'
+        ? `≈ ${(input.capexUsd * parsedEgpFx).toLocaleString('en-US', { maximumFractionDigits: 0 })} EGP`
+        : input.currency === 'AED'
+          ? `≈ ${(input.capexUsd * 3.6725).toLocaleString('en-US', { maximumFractionDigits: 0 })} AED`
+          : `$${input.capexUsd.toLocaleString('en-US')} USD`;
+
+  const microInputsSummary = [
+    `Tier: micro_retail`,
+    `Investor: ${microProfile.investorName.trim() || 'Unspecified'}`,
+    `Budget: ${microProfile.budgetAmount > 0 ? `${microProfile.budgetAmount.toLocaleString('en-US')} ${microProfile.currency}` : 'Not entered yet'}`,
+    `Goal: ${microProfile.goal}`,
+    `Liquidity: ${microProfile.liquidityNeed}`,
+    `Risk: ${microProfile.riskTolerance}`,
+    `Sharia Preferred: ${microProfile.wantsIslamicSharia ? 'Yes' : 'No'}`,
+    `Business Idea: ${microProfile.businessIdea.trim() || 'None'}`,
+    `Top Match: ${microEvaluations[0]?.channel.name.en ?? 'None'} (${microEvaluations[0]?.fitScore ?? 0}/100)`,
+  ].join(' | ');
+
+  const enterpriseInputsSummary = [
+    `Tier: enterprise_zone`,
+    `Project: ${input.projectName.trim() || t(result.activityProfile.label, 'en')}`,
+    `Activity: ${t(result.activityProfile.label, 'en')}`,
+    `Scale: ${input.projectScale}`,
+    `CAPEX: ${input.capexUsd > 0 ? `$${input.capexUsd.toLocaleString('en-US')}` : 'Not entered yet'} (${input.currency})`,
+    `Jobs: ${input.expectedJobs}`,
+    `Primary Goal: ${input.primaryGoal}`,
+    `Markets: ${input.targetMarkets.join(', ')}`,
+    `Scores: SCZone ${result.sczoneTotalScore}/100 vs JAFZA ${result.jafzaTotalScore}/100 (Rec: ${result.recommendedZone})`,
+  ].join(' | ');
 
   const resolvedCalculatorSeed = useMemo<CalculatorSeedConfig>(() => {
     const base = result.calculatorSeed;
@@ -911,7 +883,53 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Executive Intro, Action Toolbar & 3-Mode Workspace Switcher */}
+      {/* Dual-Tier Mode Switcher Strip */}
+      <section className="no-print bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <span className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 inline-flex items-center justify-center shrink-0">
+            <Wallet className="w-4 h-4" />
+          </span>
+          <div>
+            <p className="text-xs sm:text-sm font-bold text-[#0B192C]">
+              {lang === 'ar' ? 'نطاق التقييم الاستثماري' : 'Investor Track'}
+            </p>
+            <p className="text-[11px] text-slate-500">
+              {lang === 'ar'
+                ? 'اختر مسارك: من 10,000 ج.م للمبتدئين أو تقييم المصانع والشركات بملايين الدولارات'
+                : 'Choose your track: 10,000 EGP+ retail/beginner or multi-million zone enterprises'}
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={() => {
+              setInvestorTier('micro_retail');
+              if (viewMode === 'simulator') setViewMode('analysis');
+            }}
+            className={`flex-1 sm:flex-initial min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+              investorTier === 'micro_retail'
+                ? 'bg-[#0B192C] text-amber-300 shadow-xs'
+                : 'text-slate-600 hover:text-[#0B192C]'
+            }`}
+          >
+            {lang === 'ar' ? 'مستثمر صغير / مبتدئ (10,000+ ج.م)' : 'Beginner / Small (10k EGP+)'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setInvestorTier('enterprise_zone')}
+            className={`flex-1 sm:flex-initial min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+              investorTier === 'enterprise_zone'
+                ? 'bg-[#0B192C] text-emerald-300 shadow-xs'
+                : 'text-slate-600 hover:text-[#0B192C]'
+            }`}
+          >
+            {lang === 'ar' ? 'شركات ومصانع (SCZone & JAFZA)' : 'Enterprise Zones'}
+          </button>
+        </div>
+      </section>
+
+      {/* Executive Intro, Action Toolbar & Mode Switcher */}
       <motion.section
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -921,18 +939,30 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
             <AnimatedIconBadge className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 shrink-0 mt-0.5">
-              <Compass className="w-5 h-5" />
+              {investorTier === 'micro_retail' ? (
+                <Wallet className="w-5 h-5" />
+              ) : (
+                <Compass className="w-5 h-5" />
+              )}
             </AnimatedIconBadge>
             <div className="space-y-1">
               <h2 className="text-lg sm:text-xl font-bold text-[#0B192C]">
-                {lang === 'ar'
-                  ? 'الملف الاستثماري ومحرك التوصية ومحاكي القرار'
-                  : 'Investor Profile, Decision Engine & What-If Simulator'}
+                {investorTier === 'micro_retail'
+                  ? lang === 'ar'
+                    ? 'مستشار المستثمر الصغير والمبتدئ (بدءًا من 10,000 ج.م)'
+                    : 'Small & Beginner Investor Advisor (Starting 10,000 EGP+)'
+                  : lang === 'ar'
+                    ? 'الملف الاستثماري ومحرك التوصية ومحاكي القرار'
+                    : 'Investor Profile, Decision Engine & What-If Simulator'}
               </h2>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-3xl">
-                {lang === 'ar'
-                  ? 'حدّد مواصفات مشروعك وأوزان الأولويات التسع (1–5) ليحلّل ZERRONM Invest التوصية المرجّحة، ويختبر سيناريوهات «ماذا لو؟»، ويُصدر تقرير قرار شامل من 11 قسمًا.'
-                  : 'Configure your project profile and 9 priority weights (1–5). ZERRONM Invest computes priority-weighted fit, tests What-If scenarios, and exports an 11-section decision report.'}
+                {investorTier === 'micro_retail'
+                  ? lang === 'ar'
+                    ? 'أدخل ميزانيتك الفعلية وهدفك ومستوى السيولة والمخاطرة ليطابق ZERRONM Invest ميزانيتك مع القنوات التنظيمية المرخصة رسميًا فقط دون أي أرقام محفوظة أو عوائد مختلقة.'
+                    : 'Enter your actual capital, goal, liquidity need, and risk tolerance to match officially regulated vehicles with zero hardcoded returns.'
+                  : lang === 'ar'
+                    ? 'حدّد مواصفات مشروعك وأوزان الأولويات التسع (1–5) ليحلّل ZERRONM Invest التوصية المرجّحة، ويختبر سيناريوهات «ماذا لو؟»، ويُصدر تقرير قرار شامل من 11 قسمًا.'
+                    : 'Configure your project profile and 9 priority weights (1–5). ZERRONM Invest computes priority-weighted fit, tests What-If scenarios, and exports an 11-section decision report.'}
               </p>
             </div>
           </div>
@@ -947,95 +977,113 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
               <span>{lang === 'ar' ? 'طباعة / PDF' : 'Print / PDF'}</span>
             </MotionButton>
 
-            <MotionButton
-              type="button"
-              onClick={handleExportCsv}
-              className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-[#0B192C] whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5 text-emerald-700" />
-              <span>{lang === 'ar' ? 'تصدير CSV' : 'Export CSV'}</span>
-            </MotionButton>
-
-            {loadedAssessment && user ? (
+            {investorTier === 'enterprise_zone' && (
               <>
                 <MotionButton
                   type="button"
-                  disabled={saving}
-                  onClick={() => void handleSaveAssessment('update')}
-                  className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B192C] hover:bg-slate-800 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                  onClick={handleExportCsv}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-[#0B192C] whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <Save className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>
-                    {saving
-                      ? lang === 'ar'
-                        ? 'جاري التحديث...'
-                        : 'Updating...'
-                      : lang === 'ar'
-                        ? 'تحديث التقييم'
-                        : 'Update Assessment'}
-                  </span>
+                  <Download className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>{lang === 'ar' ? 'تصدير CSV' : 'Export CSV'}</span>
                 </MotionButton>
-                <MotionButton
-                  type="button"
-                  disabled={saving}
-                  onClick={() => void handleSaveAssessment('new')}
-                  className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
-                >
-                  <BookmarkPlus className="w-3.5 h-3.5" />
-                  <span>{lang === 'ar' ? 'حفظ كنسخة جديدة' : 'Save New Copy'}</span>
-                </MotionButton>
+
+                {loadedAssessment && user ? (
+                  <>
+                    <MotionButton
+                      type="button"
+                      disabled={saving}
+                      onClick={() => void handleSaveAssessment('update')}
+                      className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B192C] hover:bg-slate-800 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                    >
+                      <Save className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>
+                        {saving
+                          ? lang === 'ar'
+                            ? 'جاري التحديث...'
+                            : 'Updating...'
+                          : lang === 'ar'
+                            ? 'تحديث التقييم'
+                            : 'Update Assessment'}
+                      </span>
+                    </MotionButton>
+                    <MotionButton
+                      type="button"
+                      disabled={saving}
+                      onClick={() => void handleSaveAssessment('new')}
+                      className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                    >
+                      <BookmarkPlus className="w-3.5 h-3.5" />
+                      <span>{lang === 'ar' ? 'حفظ كنسخة جديدة' : 'Save New Copy'}</span>
+                    </MotionButton>
+                  </>
+                ) : (
+                  <MotionButton
+                    type="button"
+                    disabled={saving}
+                    onClick={() => void handleSaveAssessment('new')}
+                    className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                  >
+                    {user ? <BookmarkPlus className="w-3.5 h-3.5" /> : <LogIn className="w-3.5 h-3.5" />}
+                    <span>
+                      {saving
+                        ? lang === 'ar'
+                          ? 'جاري الحفظ...'
+                          : 'Saving...'
+                        : user
+                          ? lang === 'ar'
+                            ? 'حفظ التقييم في المحفظة'
+                            : 'Save to Portfolio'
+                          : lang === 'ar'
+                            ? 'سجّل الدخول للحفظ'
+                            : 'Sign In to Save'}
+                    </span>
+                  </MotionButton>
+                )}
               </>
-            ) : (
-              <MotionButton
-                type="button"
-                disabled={saving}
-                onClick={() => void handleSaveAssessment('new')}
-                className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
-              >
-                {user ? <BookmarkPlus className="w-3.5 h-3.5" /> : <LogIn className="w-3.5 h-3.5" />}
-                <span>
-                  {saving
-                    ? lang === 'ar'
-                      ? 'جاري الحفظ...'
-                      : 'Saving...'
-                    : user
-                      ? lang === 'ar'
-                        ? 'حفظ التقييم في المحفظة'
-                        : 'Save to Portfolio'
-                      : lang === 'ar'
-                        ? 'سجّل الدخول للحفظ'
-                        : 'Sign In to Save'}
-                </span>
-              </MotionButton>
             )}
           </div>
         </div>
 
-        {/* Mode Switcher + Sample Scenarios */}
+        {/* Mode Switcher + Enterprise Templates */}
         <div className="pt-3 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3 no-print">
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl overflow-x-auto no-scrollbar">
-              {(
-                [
-                  {
-                    id: 'analysis' as const,
-                    icon: Compass,
-                    ar: 'مشروعك والتوصية',
-                    en: 'Project & Advice',
-                  },
-                  {
-                    id: 'simulator' as const,
-                    icon: FlaskConical,
-                    ar: 'تجربة «ماذا لو؟»',
-                    en: 'What-If Simulator',
-                  },
-                  {
-                    id: 'report' as const,
-                    icon: FileText,
-                    ar: 'التقرير الكامل',
-                    en: 'Full Report',
-                  },
-                ]
+              {(investorTier === 'micro_retail'
+                ? ([
+                    {
+                      id: 'analysis' as const,
+                      icon: Wallet,
+                      ar: 'توصية الميزانية والقنوات',
+                      en: 'Budget & Vehicle Match',
+                    },
+                    {
+                      id: 'report' as const,
+                      icon: FileText,
+                      ar: 'تقرير المستثمر الصغير',
+                      en: 'Small Investor Report',
+                    },
+                  ] as const)
+                : ([
+                    {
+                      id: 'analysis' as const,
+                      icon: Compass,
+                      ar: 'مشروعك والتوصية',
+                      en: 'Project & Advice',
+                    },
+                    {
+                      id: 'simulator' as const,
+                      icon: FlaskConical,
+                      ar: 'تجربة «ماذا لو؟»',
+                      en: 'What-If Simulator',
+                    },
+                    {
+                      id: 'report' as const,
+                      icon: FileText,
+                      ar: 'التقرير الكامل',
+                      en: 'Full Report',
+                    },
+                  ] as const)
               ).map((mode) => {
                 const Icon = mode.icon;
                 const active = viewMode === mode.id;
@@ -1061,7 +1109,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
               })}
             </div>
 
-            {viewMode === 'analysis' && (
+            {investorTier === 'enterprise_zone' && viewMode === 'analysis' && (
               <div className="inline-flex items-center p-1 bg-amber-50 border border-amber-200 rounded-xl text-[11px] font-semibold">
                 <button
                   type="button"
@@ -1089,10 +1137,10 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
             )}
           </div>
 
-          {(!guidedMode || viewMode !== 'analysis') && (
+          {investorTier === 'enterprise_zone' && (!guidedMode || viewMode !== 'analysis') && (
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-semibold text-slate-500">
-                {lang === 'ar' ? 'سيناريوهات نموذجية:' : 'Sample Profiles:'}
+                {lang === 'ar' ? 'قوالب قطاعات (بدون أرقام محفوظة):' : 'Sector Templates (No Saved Budgets):'}
               </span>
               {PRESET_SCENARIOS.map((preset) => (
                 <MotionButton
@@ -1126,25 +1174,453 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
         </div>
       )}
 
-      {/* VIEW MODE 3: 11-SECTION DECISION REPORT */}
+      {/* VIEW MODE 3: DECISION REPORT (SUPPORTS BOTH MICRO_RETAIL & ENTERPRISE_ZONE) */}
       {viewMode === 'report' && (
-        gateCard ?? (
-          <DecisionReportView
-            lang={lang}
-            input={input}
-            result={result}
-            onNavigate={onNavigate}
-            onOpenInCalculator={(seed) =>
-              onOpenInCalculator(
-                seed === result.calculatorSeed ? resolvedCalculatorSeed : seed
-              )
-            }
-          />
-        )
+        <DecisionReportView
+          lang={lang}
+          input={input}
+          result={result}
+          onNavigate={onNavigate}
+          onOpenInCalculator={(seed) =>
+            onOpenInCalculator(
+              seed === result.calculatorSeed ? resolvedCalculatorSeed : seed
+            )
+          }
+        />
       )}
 
-      {/* VIEW MODE 2: WHAT-IF DECISION SIMULATOR */}
-      {viewMode === 'simulator' && (
+      {/* MICRO_RETAIL: SMALL & BEGINNER INVESTOR ADVISOR */}
+      {investorTier === 'micro_retail' && viewMode !== 'report' && (
+        <div className="space-y-6">
+          <div className="grid lg:grid-cols-12 gap-6 items-start">
+            {/* Micro Investor Input Form */}
+            <section className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+              <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+                <span className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 inline-flex items-center justify-center">
+                  <Wallet className="w-4 h-4" />
+                </span>
+                <div>
+                  <h3 className="text-sm sm:text-base font-bold text-[#0B192C]">
+                    {lang === 'ar' ? 'بيانات ميزانيتك وأهدافك' : 'Your Budget & Preferences'}
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    {lang === 'ar'
+                      ? 'لا توجد أرقام مفروضة — أدخل المبلغ الفعلي المتاح معك'
+                      : 'No assumed amounts — enter your actual available capital'}
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  {lang === 'ar' ? 'اسم المستثمر أو الخطة (اختياري)' : 'Investor or Plan Name (optional)'}
+                </label>
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={microProfile.investorName}
+                  onChange={(e) =>
+                    setMicroProfile((prev) => ({ ...prev, investorName: e.target.value }))
+                  }
+                  placeholder={lang === 'ar' ? 'مثال: خطة ادخار واستثمار 2026' : 'e.g., Personal Savings Plan 2026'}
+                  className="w-full min-h-[42px] px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div className="col-span-2">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    {lang === 'ar' ? 'المبلغ المتاح للاستثمار' : 'Available Capital'}
+                  </label>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    step={1000}
+                    value={microBudgetDraft}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setMicroBudgetDraft(raw);
+                      const val = Number(raw);
+                      if (raw.trim() === '') {
+                        setMicroProfile((prev) => ({ ...prev, budgetAmount: 0 }));
+                      } else if (Number.isFinite(val) && val >= 0) {
+                        setMicroProfile((prev) => ({ ...prev, budgetAmount: val }));
+                      }
+                    }}
+                    placeholder={lang === 'ar' ? 'مثال: 10000' : 'e.g., 10000'}
+                    className="w-full min-h-[42px] px-3 py-2 text-xs sm:text-sm font-mono-num border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    {lang === 'ar' ? 'العملة' : 'Currency'}
+                  </label>
+                  <select
+                    value={microProfile.currency}
+                    onChange={(e) =>
+                      setMicroProfile((prev) => ({
+                        ...prev,
+                        currency: e.target.value as CurrencyCode,
+                      }))
+                    }
+                    className="w-full min-h-[42px] px-3 py-2 text-xs font-mono-num border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
+                  >
+                    <option value="EGP">EGP</option>
+                    <option value="AED">AED</option>
+                    <option value="USD">USD</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMicroProfile((prev) => ({ ...prev, budgetAmount: 10000, currency: 'EGP' }));
+                    setMicroBudgetDraft('10000');
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-[11px] font-semibold text-amber-900 cursor-pointer"
+                >
+                  {lang === 'ar' ? 'تطبيق 10,000 ج.م كميزانية' : 'Set 10,000 EGP'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMicroProfile((prev) => ({ ...prev, budgetAmount: 25000, currency: 'EGP' }));
+                    setMicroBudgetDraft('25000');
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                >
+                  {lang === 'ar' ? 'تطبيق 25,000 ج.م (حد أذون الخزانة)' : 'Set 25,000 EGP (T-Bill min)'}
+                </button>
+              </div>
+
+              {microProfile.currency === 'EGP' &&
+                microProfile.budgetAmount > 0 &&
+                microProfile.budgetAmount < 25000 && (
+                  <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-950 leading-relaxed flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                    <span>
+                      {lang === 'ar'
+                        ? 'ملاحظة تنظيمية: أذون الخزانة المصرية تشترط حدًا أدنى 25,000 ج.م ومضاعفاتها، لذا يُظهر المحرك بدائل تبدأ فعليًا من أقل من ذلك (الشهادات البنكية، الصناديق النقدية بالـ FRA، أو الذهب المدموغ).'
+                        : 'Regulatory note: Egyptian T-Bills require a 25,000 EGP minimum, so alternatives available below 25,000 EGP (Bank CDs, FRA Money Market Funds, Hallmarked Gold) are prioritized.'}
+                    </span>
+                  </div>
+                )}
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  {lang === 'ar' ? 'الهدف الأساسي من الاستثمار' : 'Primary Investment Goal'}
+                </label>
+                <select
+                  value={microProfile.goal}
+                  onChange={(e) =>
+                    setMicroProfile((prev) => ({ ...prev, goal: e.target.value as MicroGoalId }))
+                  }
+                  className="w-full min-h-[42px] px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
+                >
+                  <option value="capital_preservation_income">
+                    {lang === 'ar' ? 'حفظ رأس المال وعائد دوري ثابت' : 'Capital Preservation & Regular Income'}
+                  </option>
+                  <option value="balanced_growth">
+                    {lang === 'ar' ? 'نمو متوازن بسيولة مرنة' : 'Balanced Growth & Flexible Liquidity'}
+                  </option>
+                  <option value="inflation_hedge">
+                    {lang === 'ar' ? 'التحوط ضد التضخم وحفظ القوة الشرائية' : 'Inflation Hedge & Value Preservation'}
+                  </option>
+                  <option value="micro_business_launch">
+                    {lang === 'ar' ? 'بدء مشروع تجاري أو خدمي صغير' : 'Launch a Micro Business / Venture'}
+                  </option>
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    {lang === 'ar' ? 'احتياج السيولة (متى تحتاج المال؟)' : 'Liquidity Horizon'}
+                  </label>
+                  <select
+                    value={microProfile.liquidityNeed}
+                    onChange={(e) =>
+                      setMicroProfile((prev) => ({
+                        ...prev,
+                        liquidityNeed: e.target.value as MicroLiquidityId,
+                      }))
+                    }
+                    className="w-full min-h-[42px] px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50"
+                  >
+                    <option value="anytime">{lang === 'ar' ? 'سحب في أي وقت / يوميًا' : 'Anytime / Daily'}</option>
+                    <option value="short_6_12m">{lang === 'ar' ? 'من 6 إلى 12 شهرًا' : '6–12 Months'}</option>
+                    <option value="long_3y_plus">{lang === 'ar' ? '3 سنوات فأكثر' : '3+ Years'}</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    {lang === 'ar' ? 'تحمّل المخاطرة' : 'Risk Tolerance'}
+                  </label>
+                  <select
+                    value={microProfile.riskTolerance}
+                    onChange={(e) =>
+                      setMicroProfile((prev) => ({
+                        ...prev,
+                        riskTolerance: e.target.value as MicroRiskTolerance,
+                      }))
+                    }
+                    className="w-full min-h-[42px] px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50"
+                  >
+                    <option value="low">{lang === 'ar' ? 'منخفض (أولوية الأمان)' : 'Low (Safety First)'}</option>
+                    <option value="moderate">{lang === 'ar' ? 'متوسط ومتوازن' : 'Moderate'}</option>
+                    <option value="high">{lang === 'ar' ? 'مرتفع (مشروع/نمو)' : 'High (Growth/Business)'}</option>
+                  </select>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setMicroProfile((prev) => ({
+                    ...prev,
+                    wantsIslamicSharia: !prev.wantsIslamicSharia,
+                  }))
+                }
+                className={`w-full min-h-[40px] flex items-center gap-2.5 px-3 py-2 rounded-xl border text-xs text-start transition-colors cursor-pointer ${
+                  microProfile.wantsIslamicSharia
+                    ? 'bg-emerald-50 border-emerald-300 text-[#0B192C]'
+                    : 'bg-slate-50 border-slate-200 text-slate-600'
+                }`}
+              >
+                {microProfile.wantsIslamicSharia ? (
+                  <CheckSquare className="w-4 h-4 text-emerald-700 shrink-0" />
+                ) : (
+                  <Square className="w-4 h-4 text-slate-400 shrink-0" />
+                )}
+                <span>
+                  {lang === 'ar'
+                    ? 'تفضيل الأوعية المتوافقة مع الضوابط الشرعية'
+                    : 'Prefer Sharia-Compliant Vehicles'}
+                </span>
+              </button>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  {lang === 'ar' ? 'فكرة مشروع صغير أو ملاحظات (اختياري)' : 'Small Business Idea or Notes (optional)'}
+                </label>
+                <textarea
+                  rows={2}
+                  maxLength={400}
+                  value={microProfile.businessIdea}
+                  onChange={(e) =>
+                    setMicroProfile((prev) => ({ ...prev, businessIdea: e.target.value }))
+                  }
+                  placeholder={
+                    lang === 'ar'
+                      ? 'مثال: تجارة إلكترونية في مستلزمات التعبئة أو ادخار منتظم لشراء شهادة...'
+                      : 'e.g., E-commerce packaging resale or monthly savings toward a CD...'
+                  }
+                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
+                />
+              </div>
+
+              <div className="pt-2 border-t border-slate-100 grid grid-cols-2 gap-2.5">
+                <MotionButton
+                  type="button"
+                  onClick={() => onNavigate('calculator')}
+                  className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#0B192C] text-xs font-bold cursor-pointer"
+                >
+                  <Calculator className="w-3.5 h-3.5" />
+                  <span>{lang === 'ar' ? 'حاسبة العائد والتضخم' : 'Yield Calculator'}</span>
+                </MotionButton>
+                <MotionButton
+                  type="button"
+                  onClick={() => setViewMode('report')}
+                  className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#0B192C] hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+                >
+                  <FileText className="w-3.5 h-3.5 text-emerald-300" />
+                  <span>{lang === 'ar' ? 'فتح التقرير الكامل' : 'Open Full Report'}</span>
+                </MotionButton>
+              </div>
+            </section>
+
+            {/* Right: Evaluated Regulated Channels */}
+            <div className="lg:col-span-7 space-y-4">
+              {microProfile.budgetAmount <= 0 && (
+                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs sm:text-sm text-slate-700 leading-relaxed flex items-start gap-2.5">
+                  <Info className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                  <span>
+                    {lang === 'ar'
+                      ? 'لم تدخل مبلغ رأس المال بعد — تُرتَّب القنوات أدناه حسب هدفك والسيولة والمخاطرة، وعند إدخال المبلغ (مثل 10,000 ج.م) سيتم فحص الحد الأدنى القانوني لكل أداة تلقائيًا.'
+                      : 'No capital entered yet — vehicles below are ranked by your goal, liquidity, and risk. Enter your amount (e.g., 10,000 EGP) to validate official minimum thresholds.'}
+                  </span>
+                </div>
+              )}
+
+              {microEvaluations.map((ev, index) => (
+                <article
+                  key={ev.channel.id}
+                  className={`rounded-2xl border p-5 space-y-3 ${
+                    index === 0 && ev.eligibleForBudget
+                      ? 'bg-[#0B192C] text-white border-slate-800'
+                      : 'bg-white border-slate-200 text-[#0B192C]'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                        <span
+                          className={
+                            index === 0 && ev.eligibleForBudget
+                              ? 'text-amber-300'
+                              : 'text-emerald-700'
+                          }
+                        >
+                          #{index + 1} · {ev.channel.regulator[lang]}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span
+                          className={
+                            ev.eligibleForBudget
+                              ? index === 0
+                                ? 'text-emerald-300'
+                                : 'text-emerald-700'
+                              : 'text-amber-600'
+                          }
+                        >
+                          {ev.eligibleForBudget
+                            ? lang === 'ar'
+                              ? 'مؤهل لميزانيتك'
+                              : 'Eligible for Budget'
+                            : lang === 'ar'
+                              ? 'أقل من الحد الأدنى الرسمي'
+                              : 'Below Official Minimum'}
+                        </span>
+                      </div>
+                      <h4 className="text-base font-bold">{ev.channel.name[lang]}</h4>
+                    </div>
+
+                    <div
+                      className={`px-3 py-1.5 rounded-xl text-xs font-mono-num font-bold ${
+                        index === 0 && ev.eligibleForBudget
+                          ? 'bg-white/10 text-amber-300 border border-white/15'
+                          : 'bg-slate-100 text-[#0B192C]'
+                      }`}
+                    >
+                      {ev.fitScore}/100
+                    </div>
+                  </div>
+
+                  <p
+                    className={`text-xs leading-relaxed ${
+                      index === 0 && ev.eligibleForBudget ? 'text-slate-200' : 'text-slate-700'
+                    }`}
+                  >
+                    {ev.eligibilityReason[lang]}
+                  </p>
+
+                  <div className="grid sm:grid-cols-2 gap-2.5 text-xs">
+                    <div
+                      className={`rounded-xl p-3 border ${
+                        index === 0 && ev.eligibleForBudget
+                          ? 'bg-white/5 border-white/10 text-slate-200'
+                          : 'bg-slate-50 border-slate-200 text-slate-700'
+                      }`}
+                    >
+                      <p className="font-bold mb-0.5">
+                        {lang === 'ar' ? 'الحد الأدنى والسيولة:' : 'Minimum & Liquidity:'}
+                      </p>
+                      <p>
+                        {ev.channel.minAmountNote[lang]} — {ev.channel.liquiditySummary[lang]}
+                      </p>
+                    </div>
+                    <div
+                      className={`rounded-xl p-3 border ${
+                        index === 0 && ev.eligibleForBudget
+                          ? 'bg-white/5 border-white/10 text-slate-200'
+                          : 'bg-slate-50 border-slate-200 text-slate-700'
+                      }`}
+                    >
+                      <p className="font-bold mb-0.5">
+                        {lang === 'ar' ? 'المعاملة الضريبية والتحقق:' : 'Tax & Regulation:'}
+                      </p>
+                      <p>{ev.channel.taxTreatment[lang]}</p>
+                    </div>
+                  </div>
+
+                  <div
+                    className={`rounded-xl p-3 text-xs flex flex-wrap items-center justify-between gap-2 ${
+                      index === 0 && ev.eligibleForBudget
+                        ? 'bg-amber-500/15 border border-amber-400/30 text-amber-100'
+                        : 'bg-amber-50/70 border border-amber-200 text-amber-950'
+                    }`}
+                  >
+                    <span>
+                      <strong>{lang === 'ar' ? 'تنبيه:' : 'Caution:'}</strong> {ev.keyCaution[lang]}
+                    </span>
+                    <a
+                      href={ev.channel.officialUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`inline-flex items-center gap-1 font-bold hover:underline shrink-0 ${
+                        index === 0 && ev.eligibleForBudget ? 'text-amber-300' : 'text-emerald-800'
+                      }`}
+                    >
+                      <span>{lang === 'ar' ? 'البوابة الرسمية' : 'Official Portal'}</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+
+          <SmartAICopilotCard
+            lang={lang}
+            moduleContext="micro_investor_advisor"
+            titleAr="المحلل الذكي للمستثمر الصغير والمبتدئ (بحث حي في المصادر الرسمية)"
+            titleEn="Small & Beginner Investor AI Copilot (Live Official Portal Lookup)"
+            subtitleAr="اسأل عن كيفية توزيع ميزانيتك الفعلية أو استعلم مباشرًة عن أحدث عوائد البنوك وأذون الخزانة وأسعار الذهب والضوابط القانونية."
+            subtitleEn="Ask how to structure your actual budget or pull live official CBE bank rates, Ministry of Finance T-Bills, or gold references."
+            userInputsSummary={microInputsSummary}
+            officialLookupTopics={[
+              {
+                labelAr: 'فائدة البنك المركزي وشهادات البنوك المصرية اليوم',
+                labelEn: 'Live CBE Policy Rate & Egypt Bank CDs',
+                topic: 'Central Bank of Egypt CBE current policy interest rate and NBE Banque Misr certificates of deposit yield',
+              },
+              {
+                labelAr: 'أذون الخزانة المصرية اليوم وضريبة 20%',
+                labelEn: 'Egypt T-Bills Auctions & 20% Tax',
+                topic: 'Egypt Ministry of Finance CBE treasury bills latest auction yields 25000 EGP minimum and 20% withholding tax',
+              },
+              {
+                labelAr: 'سعر جرام الذهب عيار 24 و21 وصناديق الذهب',
+                labelEn: 'Egypt Gold Prices & FRA Gold Funds',
+                topic: 'Egypt official 24k 21k gold gram price today and FRA regulated gold investment funds',
+              },
+              {
+                labelAr: 'خيارات الادخار المرخصة بالدرهم في الإمارات',
+                labelEn: 'UAE CBUAE Retail Savings & National Bonds',
+                topic: 'UAE CBUAE retail savings certificates and National Bonds Sukuk options for small investors',
+              },
+            ]}
+            quickPrompts={[
+              {
+                ar: 'معايا الميزانية المدخلة حاليًا — ما التوزيع الآمن بين السيولة والعائد بدون مخاطر غير مبررة؟',
+                en: 'Given my entered budget, how do I balance liquidity and regulated yield safely?',
+                verifyWithSearch: true,
+              },
+              {
+                ar: 'لو بدأت مشروعًا صغيرًا عبر جهاز تنمية المشروعات، ما المستندات والتمويل الرسمي المتاح؟',
+                en: 'What official MSMEDA financing and licensing steps apply to a micro enterprise?',
+                verifyWithSearch: true,
+              },
+            ]}
+          />
+        </div>
+      )}
+
+      {/* VIEW MODE 2: WHAT-IF DECISION SIMULATOR (ENTERPRISE ZONE) */}
+      {investorTier === 'enterprise_zone' && viewMode === 'simulator' && (
         <div className="space-y-6">
           {/* Quick One-Click Test Scenarios */}
           <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
@@ -1264,14 +1740,19 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                   </label>
                   <input
                     type="number"
-                    min={10000}
-                    step={500000}
+                    min={0}
+                    step={100000}
                     value={whatIfCapexDraft}
+                    placeholder={lang === 'ar' ? 'أدخل رأس المال بالدولار' : 'Enter CAPEX in USD'}
                     onChange={(e) => {
                       const raw = e.target.value;
                       setWhatIfCapexDraft(raw);
+                      if (raw.trim() === '') {
+                        setWhatIfInput((prev) => ({ ...prev, capexUsd: 0 }));
+                        return;
+                      }
                       const parsedVal = Number(raw);
-                      if (raw.trim().length > 0 && Number.isFinite(parsedVal) && parsedVal >= 10000) {
+                      if (Number.isFinite(parsedVal) && parsedVal >= 0) {
                         setWhatIfInput((prev) => ({
                           ...prev,
                           capexUsd: parsedVal,
@@ -1279,10 +1760,14 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                       }
                     }}
                     onBlur={() => {
+                      if (whatIfCapexDraft.trim() === '') {
+                        setWhatIfInput((prev) => ({ ...prev, capexUsd: 0 }));
+                        return;
+                      }
                       const parsedVal = Number(whatIfCapexDraft);
                       const normalized =
-                        Number.isFinite(parsedVal) && parsedVal >= 10000 ? parsedVal : 10000;
-                      setWhatIfCapexDraft(String(normalized));
+                        Number.isFinite(parsedVal) && parsedVal >= 0 ? parsedVal : 0;
+                      setWhatIfCapexDraft(normalized > 0 ? String(normalized) : '');
                       setWhatIfInput((prev) => ({ ...prev, capexUsd: normalized }));
                     }}
                     className="w-full min-h-[42px] px-3 py-2 text-xs font-mono-num border border-slate-200 rounded-xl bg-slate-50"
@@ -1373,17 +1858,20 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                     </label>
                     <input
                       type="number"
-                      min={1}
+                      min={0}
                       max={50000}
                       value={whatIfInput.expectedJobs > 0 ? whatIfInput.expectedJobs : ''}
-                      placeholder={lang === 'ar' ? 'غير محددة' : 'Not specified'}
+                      placeholder="0"
                       onChange={(e) => {
                         const raw = e.target.value;
+                        if (raw.trim() === '') {
+                          setWhatIfInput((prev) => ({ ...prev, expectedJobs: 0 }));
+                          return;
+                        }
                         const val = Math.round(Number(raw));
                         setWhatIfInput((prev) => ({
                           ...prev,
-                          expectedJobs:
-                            raw.trim().length === 0 || !Number.isFinite(val) || val < 0 ? 0 : val,
+                          expectedJobs: Number.isFinite(val) ? Math.max(0, val) : 0,
                         }));
                       }}
                       className="w-full min-h-[42px] px-3 py-2 text-xs font-mono-num border border-slate-200 rounded-xl bg-slate-50"
@@ -1614,11 +2102,28 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
               )}
             </div>
           </div>
+
+          <SmartAICopilotCard
+            lang={lang}
+            moduleContext="enterprise_simulator"
+            titleAr="المحلل الذكي لنتائج محاكاة «ماذا لو؟»"
+            titleEn="What-If Decision Sensitivity AI Copilot"
+            subtitleAr="اسأل الذكاء الاصطناعي عن أثر تغيير رأس المال أو الممر البحري-الجوي على الضرائب والجمارك بناءً على النصوص القانونية."
+            subtitleEn="Ask how CAPEX or Sea-Air corridor changes affect statutory taxes and incentives under SCZone/JAFZA law."
+            userInputsSummary={`${enterpriseInputsSummary} | Simulator Baseline=${simComparison.baseline.recommendedZone} (${simComparison.baseline.sczoneTotalScore}/${simComparison.baseline.jafzaTotalScore}) -> Simulated=${simComparison.simulated.recommendedZone} (${simComparison.simulated.sczoneTotalScore}/${simComparison.simulated.jafzaTotalScore})`}
+            quickPrompts={[
+              {
+                ar: 'اشرح لماذا تغيّر أو استقر القرار بين السيناريو الأساسي وسيناريو المحاكاة وفقًا للقانون؟',
+                en: 'Explain why the baseline vs. what-if recommendation flipped or held under statutory rules.',
+                verifyWithSearch: true,
+              },
+            ]}
+          />
         </div>
       )}
 
-      {/* VIEW MODE 1: INVESTOR PROFILE & ANALYTICAL RECOMMENDATION */}
-      {viewMode === 'analysis' && guidedMode && (
+      {/* VIEW MODE 1: INVESTOR PROFILE & ANALYTICAL RECOMMENDATION (ENTERPRISE ZONE) */}
+      {investorTier === 'enterprise_zone' && viewMode === 'analysis' && guidedMode && (
         <div className="grid lg:grid-cols-12 gap-6 items-start">
           {/* Left: 3-Step Friendly Wizard */}
           <section className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5">
@@ -1666,49 +2171,6 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                   </p>
                 </div>
 
-                {hasAnswers && (
-                  <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 space-y-2 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-bold text-emerald-900">
-                        {lang === 'ar' ? 'بياناتك المحفوظة' : 'Your saved answers'}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setWizardStep(2)}
-                        className="text-[11px] font-semibold text-emerald-800 underline cursor-pointer"
-                      >
-                        {lang === 'ar' ? 'تعديل الميزانية والأسواق' : 'Edit budget & markets'}
-                      </button>
-                    </div>
-                    <div className="grid sm:grid-cols-2 gap-x-4 gap-y-1 text-emerald-900">
-                      <p className="flex justify-between gap-2">
-                        <span>{lang === 'ar' ? 'المجال' : 'Field'}</span>
-                        <span className="font-semibold">
-                          {t(result.activityProfile.label, lang)}
-                        </span>
-                      </p>
-                      <p className="flex justify-between gap-2">
-                        <span>{lang === 'ar' ? 'الميزانية' : 'Budget'}</span>
-                        <span className="font-semibold font-mono-num">
-                          {formatMoney(input.capexUsd, input.currency, lang)}
-                        </span>
-                      </p>
-                      <p className="flex justify-between gap-2">
-                        <span>{lang === 'ar' ? 'الأسواق' : 'Markets'}</span>
-                        <span className="font-semibold">
-                          {result.matchedMarkets.map((m) => t(m.label, lang)).join(' · ')}
-                        </span>
-                      </p>
-                      <p className="flex justify-between gap-2">
-                        <span>{lang === 'ar' ? 'اسم المشروع' : 'Project name'}</span>
-                        <span className="font-semibold">
-                          {input.projectName.trim() || (lang === 'ar' ? 'بدون اسم' : 'No name')}
-                        </span>
-                      </p>
-                    </div>
-                  </div>
-                )}
-
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                     {lang === 'ar' ? 'اسم مشروعك (اختياري)' : 'Project Name (optional)'}
@@ -1734,13 +2196,12 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                         <button
                           key={act.id}
                           type="button"
-                          onClick={() => {
+                          onClick={() =>
                             setInput((prev) => ({
                               ...prev,
                               activityId: act.id,
-                            }));
-                            markAnswer('sector');
-                          }}
+                            }))
+                          }
                           className={`p-3.5 rounded-xl border text-start transition-colors cursor-pointer ${
                             active
                               ? 'bg-[#0B192C] text-white border-[#0B192C]'
@@ -1750,16 +2211,8 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                           <p className="text-xs sm:text-sm font-bold leading-snug">
                             {t(act.label, lang)}
                           </p>
-                          <p
-                            className={`text-[11px] mt-1 leading-relaxed ${active ? 'text-slate-300' : 'text-slate-500'}`}
-                            style={{
-                              display: '-webkit-box',
-                              WebkitLineClamp: 3,
-                              WebkitBoxOrient: 'vertical',
-                              overflow: 'hidden',
-                            }}
-                          >
-                            {t(act.eligibilitySummary, lang)}
+                          <p className={`text-[11px] mt-1 leading-relaxed ${active ? 'text-slate-300' : 'text-slate-500'}`}>
+                            {t(act.eligibilitySummary, lang).slice(0, 95)}...
                           </p>
                         </button>
                       );
@@ -1797,61 +2250,41 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
 
                 <div className="space-y-2">
                   <label className="block text-xs font-semibold text-slate-700">
-                    {lang === 'ar' ? 'حجم الميزانية التقريبي (رأس المال):' : 'Approximate Project Budget:'}
+                    {lang === 'ar' ? 'تصنيف حجم المشروع ورأس المال الفعلي:' : 'Project Scale & Your Actual Capital:'}
                   </label>
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="grid sm:grid-cols-3 gap-2.5">
                     {(
                       [
                         {
-                          id: 'micro',
-                          capex: 150000,
                           scale: 'small_medium' as ProjectScaleId,
-                          jobs: 10,
-                          ar: 'مشروع صغير (حوالي 150 ألف $)',
-                          en: 'Small (~$150K)',
+                          ar: 'مشروع صغير / متوسط',
+                          en: 'Small / Medium Enterprise',
                         },
                         {
-                          id: 'medium',
-                          capex: 750000,
-                          scale: 'small_medium' as ProjectScaleId,
-                          jobs: 35,
-                          ar: 'مشروع متوسط (حوالي 750 ألف $)',
-                          en: 'Medium (~$750K)',
-                        },
-                        {
-                          id: 'large',
-                          capex: 5000000,
                           scale: 'large' as ProjectScaleId,
-                          jobs: 100,
-                          ar: 'مشروع كبير (5 مليون $)',
-                          en: 'Large ($5M)',
+                          ar: 'مصنع / شركة كبرى',
+                          en: 'Large Industrial / Hub',
                         },
                         {
-                          id: 'mega',
-                          capex: 25000000,
                           scale: 'mega_strategic' as ProjectScaleId,
-                          jobs: 240,
-                          ar: 'مشروع ضخم (+25 مليون $)',
-                          en: 'Mega ($25M+)',
+                          ar: 'مشروع استراتيجي ضخم (مؤهل للرخصة الذهبية)',
+                          en: 'Mega Strategic (Golden License Track)',
                         },
                       ] as const
                     ).map((tier) => {
-                      const active =
-                        (tier.id === 'micro' && input.capexUsd < 400000) ||
-                        (tier.id === 'medium' && input.capexUsd >= 400000 && input.capexUsd < 2500000) ||
-                        (tier.id === 'large' && input.capexUsd >= 2500000 && input.capexUsd < 15000000) ||
-                        (tier.id === 'mega' && input.capexUsd >= 15000000);
+                      const active = (input.projectScale ?? 'large') === tier.scale;
                       return (
                         <button
-                          key={tier.id}
+                          key={tier.scale}
                           type="button"
-                          onClick={() => {
+                          onClick={() =>
                             setInput((prev) => ({
                               ...prev,
-                              capexUsd: tier.capex,
-                            }));
-                            markAnswer('budget');
-                          }}
+                              projectScale: tier.scale,
+                              strategicGoldenLicense:
+                                tier.scale === 'mega_strategic' ? true : prev.strategicGoldenLicense,
+                            }))
+                          }
                           className={`p-3 rounded-xl border text-xs font-bold text-start transition-colors cursor-pointer ${
                             active
                               ? 'bg-[#0B192C] text-amber-300 border-[#0B192C]'
@@ -1867,26 +2300,25 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                   <div className="grid grid-cols-2 gap-3 pt-2">
                     <div>
                       <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        {lang === 'ar'
-                          ? `أو اكتب المبلغ (${currencyUnit(input.currency, lang)}):`
-                          : `Or enter the exact amount (${currencyUnit(input.currency, lang)}):`}
+                        {lang === 'ar' ? 'رأس المال الفعلي بالدولار (أدخله بنفسك):' : 'Actual CAPEX in USD:'}
                       </label>
                       <input
                         type="number"
                         inputMode="numeric"
-                        min={1}
-                        step={1000}
+                        min={0}
+                        step={50000}
                         value={capexDraft}
+                        placeholder={lang === 'ar' ? 'أدخل رأس المال بالدولار...' : 'Enter USD CAPEX...'}
                         onChange={(e) => {
                           const raw = e.target.value;
                           setCapexDraft(raw);
+                          if (raw.trim() === '') {
+                            setInput((prev) => ({ ...prev, capexUsd: 0 }));
+                            return;
+                          }
                           const val = Number(raw);
-                          if (raw.trim().length > 0 && Number.isFinite(val) && val > 0) {
-                            setInput((prev) => ({
-                              ...prev,
-                              capexUsd: toUsd(val, prev.currency),
-                            }));
-                            markAnswer('budget');
+                          if (Number.isFinite(val) && val >= 0) {
+                            setInput((prev) => ({ ...prev, capexUsd: val }));
                           }
                         }}
                         className="w-full min-h-[42px] px-3 py-2 text-xs font-mono-num border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
@@ -2102,10 +2534,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
           </section>
 
           {/* Right: Live Plain-Language Recommendation Result */}
-          {gateCard && <div className="lg:col-span-5">{gateCard}</div>}
-          <section
-            className={`lg:col-span-5 bg-[#0B192C] text-white border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5 ${gateCard ? 'hidden' : ''}`}
-          >
+          <section className="lg:col-span-5 bg-[#0B192C] text-white border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5">
             <div className="space-y-1.5 border-b border-white/10 pb-4">
               <p className="text-xs font-bold text-amber-300">
                 {lang === 'ar' ? 'النتيجة الفورية لمشروعك' : 'Your Live Recommendation'}
@@ -2208,7 +2637,31 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
         </div>
       )}
 
-      {viewMode === 'analysis' && !guidedMode && (
+      {investorTier === 'enterprise_zone' && viewMode === 'analysis' && guidedMode && (
+        <SmartAICopilotCard
+          lang={lang}
+          moduleContext="enterprise_guided_advisor"
+          titleAr="المحلل الذكي للوضع السهل (تحقق فوري من قوانين SCZone و JAFZA)"
+          titleEn="Guided Enterprise AI Copilot (Live SCZone & JAFZA Verification)"
+          subtitleAr="تأكد من أي اشتراطات حالية للتراخيص أو الحوافز الضريبية أو الرسوم الجمركية مباشرة من البوابات الرسمية."
+          subtitleEn="Verify current licensing requirements, tax rules, or customs regimes directly from official portals."
+          userInputsSummary={enterpriseInputsSummary}
+          officialLookupTopics={[
+            {
+              labelAr: 'حوافز قانون الاستثمار 72/2017 والرخصة الذهبية',
+              labelEn: 'Egypt Law 72/2017 & SCZone Incentives',
+              topic: 'SCZone Egypt Law 83/2002 and Investment Law 72/2017 50% Sector A deduction and Golden License latest status',
+            },
+            {
+              labelAr: 'نظام الضريبة 0% للكيانات المؤهلة في جافزا',
+              labelEn: 'JAFZA UAE 0% Qualifying Free Zone Tax',
+              topic: 'UAE Federal Corporate Tax 0% Qualifying Free Zone Person rules in JAFZA Dubai',
+            },
+          ]}
+        />
+      )}
+
+      {investorTier === 'enterprise_zone' && viewMode === 'analysis' && !guidedMode && (
         <>
           <div className="grid lg:grid-cols-12 gap-6 items-start">
             {/* Left: Complete Investor Profile Form */}
@@ -2478,33 +2931,39 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
 
                   <div>
                     <label className="block text-xs font-semibold text-slate-600 mb-1">
-                      {lang === 'ar'
-                        ? `رأس المال (${currencyUnit(input.currency, lang)})`
-                        : `CAPEX (${currencyUnit(input.currency, lang)})`}
+                      {lang === 'ar' ? 'رأس المال (USD)' : 'CAPEX (USD)'}
                     </label>
                     <input
                       type="number"
                       inputMode="numeric"
-                      min={1}
-                      step={1000}
+                      min={0}
+                      step={100000}
                       value={capexDraft}
+                      placeholder={lang === 'ar' ? 'أدخل رأس المال...' : 'Enter CAPEX...'}
                       onChange={(e) => {
                         const raw = e.target.value;
                         setCapexDraft(raw);
+                        if (raw.trim() === '') {
+                          setInput((prev) => ({ ...prev, capexUsd: 0 }));
+                          return;
+                        }
                         const val = Number(raw);
-                        if (raw.trim().length > 0 && Number.isFinite(val) && val > 0) {
+                        if (Number.isFinite(val) && val >= 0) {
                           setInput((prev) => ({
                             ...prev,
-                            capexUsd: toUsd(val, prev.currency),
+                            capexUsd: val,
                           }));
-                          markAnswer('budget');
                         }
                       }}
                       onBlur={() => {
+                        if (capexDraft.trim() === '') {
+                          setInput((prev) => ({ ...prev, capexUsd: 0 }));
+                          return;
+                        }
                         const val = Number(capexDraft);
-                        const normalized = Number.isFinite(val) && val > 0 ? val : 0;
-                        setCapexDraft(String(normalized));
-                        setInput((prev) => ({ ...prev, capexUsd: toUsd(normalized, prev.currency) }));
+                        const normalized = Number.isFinite(val) && val >= 0 ? val : 0;
+                        setCapexDraft(normalized > 0 ? String(normalized) : '');
+                        setInput((prev) => ({ ...prev, capexUsd: normalized }));
                       }}
                       className="w-full min-h-[44px] px-3 py-2 text-xs font-mono-num border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
                     />
@@ -2517,17 +2976,20 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                     <input
                       type="number"
                       inputMode="numeric"
-                      min={1}
+                      min={0}
                       max={50000}
                       value={input.expectedJobs > 0 ? input.expectedJobs : ''}
-                      placeholder={lang === 'ar' ? 'غير محددة' : 'Not specified'}
+                      placeholder="0"
                       onChange={(e) => {
                         const raw = e.target.value;
+                        if (raw.trim() === '') {
+                          setInput((prev) => ({ ...prev, expectedJobs: 0 }));
+                          return;
+                        }
                         const val = Math.round(Number(raw));
                         setInput((prev) => ({
                           ...prev,
-                          expectedJobs:
-                            raw.trim().length === 0 || !Number.isFinite(val) || val < 0 ? 0 : val,
+                          expectedJobs: Number.isFinite(val) ? Math.max(0, val) : 0,
                         }));
                       }}
                       className="w-full min-h-[44px] px-3 py-2 text-xs font-mono-num border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
@@ -2826,8 +3288,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
             </section>
 
             {/* Right: Analytical Recommendation & Priority Matrix Output */}
-            {gateCard && <div className="lg:col-span-7">{gateCard}</div>}
-            <div className={`lg:col-span-7 space-y-6 ${gateCard ? 'hidden' : ''}`}>
+            <div className="lg:col-span-7 space-y-6">
               {result.isInconclusive && result.inconclusiveReason && (
                 <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-3 text-xs sm:text-sm text-amber-950">
                   <ShieldAlert className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
@@ -3565,6 +4026,28 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
               ))}
             </div>
           </section>
+
+          <SmartAICopilotCard
+            lang={lang}
+            moduleContext="enterprise_advisor_advanced"
+            titleAr="المحلل الذكي للتدقيق التنظيمي والضريبي (بحث حي بالمصادر الرسمية)"
+            titleEn="Enterprise Regulatory & Tax Verification AI Copilot"
+            subtitleAr="تحقق من أحدث تعديلات قانون الاستثمار المصري وضريبة الشركات الإماراتية ورسوم المناطق الحرة مباشرة من المصادر الرسمية."
+            subtitleEn="Verify current Egypt Investment Law amendments, UAE QFZP corporate tax rules, and free zone fee schedules from official sources."
+            userInputsSummary={enterpriseInputsSummary}
+            officialLookupTopics={[
+              {
+                labelAr: 'تعديلات قانون 72/2017 والمنطقة الاقتصادية لقناة السويس',
+                labelEn: 'SCZone & Egypt Law 72/2017 Updates',
+                topic: 'SCZone Egypt official investment incentives Law 83/2002 and Law 72/2017',
+              },
+              {
+                labelAr: 'قواعد الدخل المؤهل 0% في جافزا دبي',
+                labelEn: 'JAFZA UAE 0% Qualifying Free Zone Rules',
+                topic: 'UAE Ministry of Finance Qualifying Free Zone Person 0% corporate tax JAFZA requirements',
+              },
+            ]}
+          />
         </>
       )}
     </div>

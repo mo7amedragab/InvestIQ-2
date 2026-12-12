@@ -34,7 +34,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
 }) => {
   const { user, reports, refreshWorkspaceData } = useAuth();
   const { incentives, scoringConfig, sources } = useCatalog();
-  const { profile } = useInvestorProfile();
+  const { investorTier, profile } = useInvestorProfile();
 
   const [busyId, setBusyId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -70,7 +70,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
         </div>
       )}
 
-      {/* Active 11-Section Decision Report */}
+      {/* Active Decision Report (Small Retail or 11-Section Enterprise) */}
       <DecisionReportView
         lang={lang}
         input={profile}
@@ -93,9 +93,13 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
                   : 'Saved Decision Reports Archive'}
               </h3>
               <p className="text-xs text-slate-500">
-                {lang === 'ar'
-                  ? 'يمكنك حفظ لقطة من التقرير أعلاه ومراجعتها أو طباعتها في أي وقت.'
-                  : 'Save snapshots from the 11-section report above to review or print anytime.'}
+                {investorTier === 'micro_retail'
+                  ? lang === 'ar'
+                    ? 'يمكنك حفظ لقطة من تقرير المستثمر الصغير ومراجعتها أو طباعتها في أي وقت.'
+                    : 'Archive snapshots of your Small Investor Decision Report for review or printing.'
+                  : lang === 'ar'
+                    ? 'يمكنك حفظ لقطة من التقرير أعلاه ومراجعتها أو طباعتها في أي وقت.'
+                    : 'Save snapshots from the 11-section report above to review or print anytime.'}
               </p>
             </div>
           </div>
@@ -115,8 +119,8 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
         {!user ? (
           <p className="text-xs sm:text-sm text-slate-600 py-4">
             {lang === 'ar'
-              ? 'سجّل الدخول لحفظ نسخ التقارير المكونة من 11 قسمًا في حسابك واستعراض سجل قراراتك.'
-              : 'Sign in to archive 11-section investment decision reports in your account.'}
+              ? 'سجّل الدخول لحفظ نسخ تقاريرك الاستثمارية في حسابك واستعراض سجل قراراتك.'
+              : 'Sign in to archive your investment decision reports in your account.'}
           </p>
         ) : reports.length === 0 ? (
           <p className="text-xs sm:text-sm text-slate-600 py-4">

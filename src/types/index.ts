@@ -12,6 +12,7 @@ export type PageId =
   | 'indicators'
   | 'calculator'
   | 'assistant'
+  | 'glossary'
   | 'account'
   | 'settings'
   | 'admin';
@@ -409,3 +410,63 @@ export interface FactSplitPayload {
   estimates?: string[];
   missingData?: string[];
 }
+
+export type InvestorTier = 'micro_retail' | 'enterprise_zone';
+
+export type MicroGoalId =
+  | 'capital_preservation_income'
+  | 'balanced_growth'
+  | 'inflation_hedge'
+  | 'micro_business_launch';
+
+export type MicroLiquidityId = 'anytime' | 'short_6_12m' | 'long_3y_plus';
+
+export type MicroRiskTolerance = 'low' | 'moderate' | 'high';
+
+export interface MicroInvestorInput {
+  investorName: string;
+  budgetAmount: number;
+  currency: 'EGP' | 'USD' | 'AED';
+  goal: MicroGoalId;
+  liquidityNeed: MicroLiquidityId;
+  riskTolerance: MicroRiskTolerance;
+  businessIdea: string;
+  wantsIslamicSharia: boolean;
+}
+
+export interface MicroInvestmentChannel {
+  id:
+    | 'egypt_bank_cds'
+    | 'egypt_tbills'
+    | 'fra_mutual_funds'
+    | 'regulated_gold'
+    | 'msmeda_micro_enterprise'
+    | 'uae_retail_regulated';
+  name: LocalizedText;
+  regulator: LocalizedText;
+  officialUrl: string;
+  supportedCurrencies: ('EGP' | 'USD' | 'AED')[];
+  minAmountEgp: number;
+  minAmountNote: LocalizedText;
+  liquiditySummary: LocalizedText;
+  riskLevel: MicroRiskTolerance;
+  shariaOptionAvailable: boolean;
+  taxTreatment: LocalizedText;
+  whyRealAndVerified: LocalizedText;
+  officialLookupQuery: string;
+  sourceId: string;
+}
+
+export interface MicroChannelEvaluation {
+  channel: MicroInvestmentChannel;
+  eligibleForBudget: boolean;
+  fitScore: number;
+  eligibilityReason: LocalizedText;
+  keyCaution: LocalizedText;
+}
+
+export interface WebSourceLink {
+  title: string;
+  uri: string;
+}
+
