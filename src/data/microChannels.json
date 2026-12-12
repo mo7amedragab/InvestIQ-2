@@ -1,0 +1,544 @@
+{
+  "_meta": {
+    "schema_version": "1.0",
+    "generated_at": "2026-12-12",
+    "purpose": "Fact-store entries for the micro-investment channel comparison in ZERRONM Invest (InvestIQ-2), Egypt vs UAE.",
+    "rules_applied": [
+      "Every figure below is quoted from a document published by the institution that issues or regulates the product. No estimates, no averages, no carried-over figures.",
+      "Each figure carries the date the document states, not the date it was read.",
+      "Where a figure is not published anywhere verifiable, the field says unavailable and names what is missing. No field is filled to make a channel look complete.",
+      "No causal language: entries describe what the document says."
+    ],
+    "page_number_convention": "page = the PDF page index of the file at document.url, counted from 1. Where the page itself prints a different page label, that label is in document.printed_page.",
+    "quote_normalization": "Quotes are verbatim text extracted from the document. Table rows were extracted with pdftotext -layout, so a multi-column row appears with wide spaces or as several lines, one per cell. No wording was changed.",
+    "channels_with_no_qualifying_source": [
+      "uae_savings_certificates",
+      "uae_gold"
+    ],
+    "revision": "Second pass, 2026-12-12: gold moved from unavailable to sourced on a dated fund factsheet; CBE 1-year weighted average deposit rate added as context; 1-year certificate recorded as a finding."
+  },
+  "egypt_bank_certificates": {
+    "label_en": "Bank savings certificates in Egypt",
+    "label_ar": "شهادات الادخار البنكية في مصر",
+    "status": "partial",
+    "issuer_covered": "Banque Misr (بنك مصر)",
+    "why_this_issuer": "Banque Misr publishes its full saving-product rate table as a dated PDF that opens directly. National Bank of Egypt (NBE) publishes the same products on its website, but every NBE page and PDF index request from this environment was rejected by the bank's web filter, so no NBE figure is recorded here.",
+    "document": {
+      "title": "Interest rates on saving products for individual customers in local and foreign currencies (أسعار العائد على منتجات الأوعية الادخارية للعملاء الأفراد بالعملة المحلية والعملات الأجنبية)",
+      "publisher": "Banque Misr",
+      "url": "https://www.banquemisr.com/-/media/Interest-rates/Interest-rates-EN.pdf",
+      "url_ar": "https://www.banquemisr.com/-/media/Interest-rates/Interest-rates-AR.pdf",
+      "pages_total": 17,
+      "document_date": "2026-12-01",
+      "document_date_source": "Footer printed on every page: \"1 December 2026\" (Arabic edition: \"1 ديسمبر 2026\")."
+    },
+    "figures": [
+      {
+        "figure_id": "eg_cert_al_qimma_3y_fixed",
+        "product": "Al Qimma Certificate (شهادة القمة), 3-year, fixed interest",
+        "currency": "EGP",
+        "minimum_to_start": {
+          "value": 1000,
+          "unit": "EGP",
+          "qualifier": "minimum purchase amount and multiples"
+        },
+        "return_or_yield": [
+          {
+            "label": "monthly interest payment",
+            "value": 18.75,
+            "unit": "% per year"
+          },
+          {
+            "label": "quarterly interest payment",
+            "value": 18.85,
+            "unit": "% per year"
+          }
+        ],
+        "as_of": "2026-12-01",
+        "page": 9,
+        "printed_page": null,
+        "quote": "Al Qimma Certificate                3 years                    Fixed                                                                    1000            Yes\nQuarterly                                            18.85%\nMonthly                                             18.75%",
+        "quote_note": "The three lines are the same table row: product name / tenor / interest type / minimum purchase amount / renewable, then the two payment-frequency rate cells. Rate cells are printed in the payment-frequency column, which extracts on separate lines.",
+        "qualifies_for_fact_store": true
+      },
+      {
+        "figure_id": "eg_cert_ibn_misr_3y_fixed",
+        "product": "IBN MISR Al-Tholatheya Descending Certificate (شهادة ابن مصر الثلاثية المتناقصة), 3-year, fixed, descending rate",
+        "currency": "EGP",
+        "minimum_to_start": {
+          "value": 1000,
+          "unit": "EGP",
+          "qualifier": "minimum purchase amount and multiples"
+        },
+        "return_or_yield": [
+          {
+            "label": "year 1",
+            "value": 22.0,
+            "unit": "% per year"
+          },
+          {
+            "label": "year 2",
+            "value": 17.5,
+            "unit": "% per year"
+          },
+          {
+            "label": "year 3",
+            "value": 13.25,
+            "unit": "% per year"
+          }
+        ],
+        "as_of": "2026-12-01",
+        "page": 9,
+        "printed_page": null,
+        "quote": "IBN MISR AL-Tholatheya Descending Certificate   3 years                    Fixed                                                                    1000            Yes\n1ST year 22.00%\nAnnually                                       2nd year 17.50%\n3rd year 13.25%",
+        "quote_note": "\"Annually\" is the payment frequency cell for this row.",
+        "qualifies_for_fact_store": true
+      },
+      {
+        "figure_id": "eg_cert_al_tholatheya_3y_variable",
+        "product": "Al Tholatheya Certificate (الشهادة الثلاثية), 3-year, variable interest",
+        "currency": "EGP",
+        "minimum_to_start": {
+          "value": 500,
+          "unit": "EGP",
+          "qualifier": "minimum purchase amount"
+        },
+        "return_or_yield": [
+          {
+            "label": "stated variable rate",
+            "value": 20.641,
+            "unit": "% per year",
+            "basis": "based on the average interest rate in November 2026, as the document states"
+          }
+        ],
+        "as_of": "2026-12-01",
+        "page": 9,
+        "printed_page": null,
+        "quote": "20.641%\nAl Tholatheya Certificate             3 years     Monthly       Variable                                                                  500             No\n(Based on the average interest rate in November 2026)",
+        "quote_note": "Variable rate, so the figure is the rate in force on the document date and is not a fixed return.",
+        "qualifies_for_fact_store": true
+      },
+      {
+        "figure_id": "eg_cert_yomaty_3y_variable_daily",
+        "product": "Yomaty CD with daily variable interest (شهادة يوماتي ذات العائد اليومي المتغير), 3-year",
+        "currency": "EGP",
+        "minimum_to_start": {
+          "value": 1000,
+          "unit": "EGP",
+          "qualifier": "minimum purchase amount and multiples"
+        },
+        "return_or_yield": [
+          {
+            "label": "daily variable rate, stated",
+            "value": 20.0,
+            "unit": "% per year",
+            "basis": "according to the Bid Corridor rate, as the document states"
+          },
+          {
+            "label": "year 1",
+            "value": 20.5,
+            "unit": "% per year"
+          },
+          {
+            "label": "year 2",
+            "value": 16.25,
+            "unit": "% per year"
+          },
+          {
+            "label": "year 3",
+            "value": 12.25,
+            "unit": "% per year"
+          }
+        ],
+        "as_of": "2026-12-01",
+        "page": 9,
+        "printed_page": null,
+        "quote": "Yomaty CD with daily variable interest      3 years       Daily       Variable              20.00% (according to Bid. Corridor rate)            1000            Yes\n1ST year 20.50%\nMonthly                                        2nd year 16.25%\n3rd year 12.25%",
+        "quote_note": "The document prints both a corridor-linked 20.00% and a year-by-year schedule; both are quoted, neither is reconciled here.",
+        "qualifies_for_fact_store": true
+      },
+      {
+        "figure_id": "eg_cert_cumulative_3y",
+        "product": "Cumulative CD (شهادة الادخار ذات العائد التراكمي), 3-year, interest paid at maturity",
+        "currency": "EGP",
+        "minimum_to_start": {
+          "value": 1000,
+          "unit": "EGP",
+          "qualifier": "minimum purchase amount and multiples"
+        },
+        "return_or_yield": [
+          {
+            "label": "total cumulative interest over the term",
+            "value": 66.56,
+            "unit": "% of principal over 3 years"
+          },
+          {
+            "label": "equivalent, as stated by the document",
+            "value": 17.75,
+            "unit": "% per year, semi-annually compounding"
+          }
+        ],
+        "as_of": "2026-12-01",
+        "page": 9,
+        "printed_page": null,
+        "quote": "66.56% cumulative interest equivalent to 17.75% semi-\nCumulative CD                    3 years    At maturity   cumulative                                                                 1000            Yes\nannually compounding Interest",
+        "quote_note": "The 66.56% is a total over the term; the 17.75% is the document's own stated equivalent.",
+        "qualifies_for_fact_store": true
+      },
+      {
+        "figure_id": "eg_cbe_weighted_avg_1y_deposit_oct2026",
+        "product": "Weighted average interest rate on EGP deposits with tenor over 6 months and up to 1 year, banks in the CBE sample",
+        "currency": "EGP",
+        "minimum_to_start": null,
+        "return_or_yield": [
+          {
+            "label": "weighted average rate, outstanding EGP deposits, tenor > 6 months and <= 1 year",
+            "value": 14.9,
+            "unit": "% per year"
+          }
+        ],
+        "as_of": "2026-10-31",
+        "page": null,
+        "page_note": "web page, no page numbers",
+        "document": {
+          "title": "Monthly Interest Rates",
+          "publisher": "Central Bank of Egypt",
+          "url": "https://www.cbe.org.eg/en/economic-research/statistics/monthly-interest-rates",
+          "document_date": "2026-11-29",
+          "document_date_source": "Page footer: 'This page was last updated 29 Nov 2026'; table headed 'Weighted Average Interest Rates for Oct - 2026'."
+        },
+        "quote": "Weighted Average Interest Rates for Oct - 2026\nEGP Deposits\n> 1 Month <= 3 Months\n14.9%\n> 3 Months <= 6 Months\n15.6%\n> 6 Months <= 1 Year\n14.9%",
+        "quote_note": "Weighted average across 23 banks' outstanding deposits, not a certificate rate and not an offer. The page states the sample covers banks whose deposits represent more than 80% of the banking system.",
+        "qualifies_for_fact_store": false,
+        "qualifies_note": "Published and dated by the central bank, but it is an average, not a product a beginner can buy. Use as context only, labelled as an average, never as a certificate return."
+      }
+    ],
+    "missing": [
+      {
+        "field": "1-year EGP savings certificate: minimum and rate from an issuer",
+        "reason": "No issuer document listing a 1-year EGP certificate could be opened. Banque Misr (opened) lists only 3-year EGP certificates. NBE rejected every request from this environment. CIB's certificate page rendered empty and its PDF paths returned HTML, QNB returned 403, Banque du Caire did not connect.",
+        "what_would_close_it": "Any issuer's dated rate document listing a 1-year EGP certificate, opened directly and quoted with its page."
+      }
+    ],
+    "notes": [
+      "Rates are the issuer's own published figures for the products named. They are not a market average.",
+      "The table also carries Aman Al Masreyeen Certificates of Deposit: 3 years, fixed 13.00%, paid at maturity, minimum 500 / 1000 / 1500 / 2000 / 2500 EGP. It is a state scheme distributed by banks and is listed here only because it sits in the same table."
+    ],
+    "finding_on_1_year_certificate": {
+      "finding": "No issuer's dated rate table opened in this pass lists a 1-year EGP savings certificate. Banque Misr's table of 1 December 2026 lists six EGP saving products and all six run 3 years; one-year tenors appear only in its foreign-currency tables. The only dated official 1-year EGP figure located is the central bank's weighted average deposit rate, which is an average across banks, not a certificate.",
+      "status": "recorded as a finding, not filled"
+    }
+  },
+  "egx_listed_shares": {
+    "label_en": "EGX-listed shares",
+    "label_ar": "الأسهم المقيدة بالبورصة المصرية",
+    "status": "partial",
+    "document": {
+      "title": "The Monthly Report, November 2026 (التقرير الشهري)",
+      "publisher": "The Egyptian Exchange (EGX)",
+      "url": "https://www.egx.com.eg/get_pdf.aspx?ID=56142&Lang=ENG",
+      "pages_total": 69,
+      "document_date": "2026-11-30",
+      "document_date_source": "Each page header prints \"Period: 01/11/2026-30/11/2026 Issued at 30/11/2026\"."
+    },
+    "figures": [
+      {
+        "figure_id": "egx30_monthly_return_nov2026",
+        "product": "EGX 30 index, monthly change for the period 01/11/2026 to 30/11/2026",
+        "currency": "EGP",
+        "minimum_to_start": null,
+        "return_or_yield": [
+          {
+            "label": "EGX 30 index change over the period",
+            "value": 3.14,
+            "unit": "% for the period"
+          }
+        ],
+        "index_close": 51151.77,
+        "as_of": "2026-11-30",
+        "page": 3,
+        "printed_page": "Page 1",
+        "quote": "EGX 30 index closed at 51,151.77 points, recording an increase of 3.14%. EGX70 EWI index posted 5.6% gain concluding the period at 17,718.72 points, while EGX100 EWI index rose by 4.21% and concluded the period at 23,594.03 points.",
+        "quote_note": "This is a one-month figure for the period stated. It is not an annual return and must not be presented as one.",
+        "qualifies_for_fact_store": true
+      },
+      {
+        "figure_id": "egx70_monthly_return_nov2026",
+        "product": "EGX 70 EWI index, monthly change for the period 01/11/2026 to 30/11/2026",
+        "currency": "EGP",
+        "minimum_to_start": null,
+        "return_or_yield": [
+          {
+            "label": "EGX 70 EWI index change over the period",
+            "value": 5.6,
+            "unit": "% for the period"
+          }
+        ],
+        "index_close": 17718.72,
+        "as_of": "2026-11-30",
+        "page": 3,
+        "printed_page": "Page 1",
+        "quote": "EGX70 EWI index posted 5.6% gain concluding the period at 17,718.72 points",
+        "quote_note": "Same period as the EGX 30 figure. One-month figure, not annual.",
+        "qualifies_for_fact_store": true
+      }
+    ],
+    "missing": [
+      {
+        "field": "minimum tradable lot",
+        "reason": "No EGX or FRA document was located that states a minimum tradable quantity or lot size for shares. The EGX trading pages read (Trading System, Trading overview, Trading Fees, Reports) describe order flow, settlement and systems but publish no lot figure. No number is recorded rather than a guessed one.",
+        "what_would_close_it": "The EGX Trading Rules manual or the FRA trading-rules resolution, opened directly with the article that states the minimum quantity."
+      },
+      {
+        "field": "annual or multi-year index return",
+        "reason": "The November 2026 monthly report states period figures only; it contains no year-to-date or annual index return table. EGX does publish a 'Main Market Year to' statistics PDF (get_pdf.aspx?ID=55780), but it was not read in this pass and is not quoted here."
+      }
+    ],
+    "access_note": "egx.com.eg resets non-browser connections, so the PDF was read inside a browser session. The URL above opens the document directly in a browser."
+  },
+  "egypt_mutual_funds": {
+    "label_en": "Egyptian mutual funds",
+    "label_ar": "صناديق الاستثمار المصرية",
+    "status": "sourced",
+    "fund_covered": "Banque Misr Money Market Fund in Egyptian Pounds with a daily cumulative return (Day by Day EGP)",
+    "document": {
+      "title": "Banque Misr Money Market Fund in Egyptian Pounds with a daily cumulative return (Day by Day EGP) - November 2026",
+      "publisher": "Banque Misr, fund managed by CI Asset Management",
+      "url": "https://www.banquemisr.com/-/media/Mutual-Funds/Yum-b-yum-EGP-Fund-periodical-newsletter-EN.pdf",
+      "pages_total": 3,
+      "document_date": "2026-11-30",
+      "document_date_source": "Title states \"November 2026\"; the performance table's Date column reads 30-Nov-26."
+    },
+    "figures": [
+      {
+        "figure_id": "eg_fund_bm_daybyday_min_subscription",
+        "product": "Minimum subscription, first time",
+        "currency": "EGP",
+        "minimum_to_start": {
+          "value": 10000,
+          "unit": "EGP",
+          "qualifier": "first-time subscription"
+        },
+        "return_or_yield": null,
+        "as_of": "2026-11-30",
+        "page": 1,
+        "printed_page": null,
+        "quote": "Minimum Subscription                                EGP 10,000 ( First time)",
+        "quote_note": "Verbatim from the Fund Information block on page 1, including the document's own spacing.",
+        "qualifies_for_fact_store": true
+      },
+      {
+        "figure_id": "eg_fund_bm_daybyday_returns",
+        "product": "Fund returns to 30-Nov-26",
+        "currency": "EGP",
+        "minimum_to_start": null,
+        "return_or_yield": [
+          {
+            "label": "annualized return, month to date",
+            "value": 17.55,
+            "unit": "% annualized"
+          },
+          {
+            "label": "annualized return, year to date",
+            "value": 18.72,
+            "unit": "% annualized"
+          },
+          {
+            "label": "annualized return, 6 months",
+            "value": 17.8,
+            "unit": "% annualized"
+          },
+          {
+            "label": "annualized return, 9 months",
+            "value": 18.22,
+            "unit": "% annualized"
+          },
+          {
+            "label": "annualized return, 12 months",
+            "value": 18.99,
+            "unit": "% annualized"
+          }
+        ],
+        "as_of": "2026-11-30",
+        "page": 1,
+        "printed_page": null,
+        "quote": "Period                                   MTD                  YTD              6 Months                     9 Months                   12 Months\nAnnualized Return                                17.55%              18.72%                17.80%                       18.22%                      18.99%",
+        "quote_note": "Cells map left to right onto the header columns MTD, YTD, 6 Months, 9 Months, 12 Months. Past performance as published; the document itself states that past performance is not an indicator of future performance.",
+        "qualifies_for_fact_store": true
+      }
+    ],
+    "missing": [
+      {
+        "field": "published annual returns for equity and other fund categories",
+        "reason": "Only the money-market fund newsletter was verified with a document and page. Equity and fixed-income fund factsheets from other managers were located but not read and verified in this pass, so no figures from them are recorded."
+      }
+    ]
+  },
+  "msmeda_micro_enterprise_finance": {
+    "label_en": "MSMEDA micro-enterprise finance",
+    "label_ar": "تمويل المشروعات متناهية الصغر - جهاز تنمية المشروعات",
+    "status": "partial",
+    "document": {
+      "title": "تمويل المشروعات المتناهي الصغر (Micro-enterprise finance)",
+      "publisher": "Micro, Small and Medium Enterprise Development Agency (MSMEDA)",
+      "url": "https://www.msmeda.org.eg/pages/1010",
+      "pages_total": null,
+      "document_date": null,
+      "document_date_source": "The page carries no publication or revision date."
+    },
+    "figures": [
+      {
+        "figure_id": "msmeda_max_finance_per_client",
+        "product": "Maximum financing per end client, channelled through NGOs, non-bank financial institutions or banks",
+        "currency": "EGP",
+        "minimum_to_start": null,
+        "return_or_yield": null,
+        "published_limit": {
+          "value": 242000,
+          "unit": "EGP",
+          "qualifier": "maximum per end client, per FRA decisions"
+        },
+        "as_of": null,
+        "page": null,
+        "page_note": "web page, no page numbers",
+        "quote": "حدود التمويل للعميل النهائي حاليا بحد اقصى ( 242 ) الف جنيه وفقا للقرارات الصادرة من الهيئة العامة للرقابة المالية ويمكن تعديلها طبقا لأى تعديلات تطرأ على القوانين والقرارات المنظمة في هذا الشأن",
+        "quote_note": "Undated. The page says the limit follows FRA decisions and changes with them, so it cannot be presented as current as of a specific date.",
+        "qualifies_for_fact_store": false,
+        "qualifies_note": "The number is published by MSMEDA but the page is undated and has no page number, so it does not meet the document-and-page standard. Keep it only with the undated caveat attached."
+      }
+    ],
+    "missing": [
+      {
+        "field": "published minimum ticket to start",
+        "reason": "MSMEDA publishes eligibility criteria and a maximum limit, not a minimum financing amount. No minimum figure is published."
+      },
+      {
+        "field": "published cost (interest rate, margin, or fees)",
+        "reason": "The MSMEDA micro-enterprise page states eligibility, maximum limit, and channel partners, but publishes no interest rate, margin, or fee for the end client. FRA's December 2025 MSME financing price database page (fra.gov.eg) was opened but carries no readable table, so no cost figure is recorded."
+      }
+    ]
+  },
+  "uae_savings_certificates": {
+    "label_en": "UAE national savings certificates (CBUAE)",
+    "label_ar": "شهادات الادخار الوطنية في الإمارات",
+    "status": "unavailable",
+    "figures": [],
+    "missing": [
+      {
+        "field": "published minimum to start and published return for a retail national savings certificate",
+        "reason": "No CBUAE-published retail savings certificate product was found. A search of the CBUAE site for 'savings certificate' returns only the bank's awards and certificates pages. The certificate instrument CBUAE does publish is the Certificate of Deposit, which is a monetary-policy instrument used with banks, not a product an individual buys.",
+        "what_would_close_it": "A CBUAE or SCA document naming a retail savings certificate with a minimum purchase amount and a rate."
+      }
+    ],
+    "checked": [
+      "centralbank.ae site search for 'savings certificate' and 'savings certificates'",
+      "centralbank.ae certificates-of-deposit page (the documented path returned a page-not-found)",
+      "web search for CBUAE national savings certificates, which surfaced only private issuers such as National Bonds Corporation, not a CBUAE product"
+    ],
+    "notes": [
+      "National Bonds Corporation is a private company, not CBUAE or SCA. Its products are therefore outside the mapping the app asked for and are not recorded."
+    ]
+  },
+  "uae_gold": {
+    "label_en": "Gold under SCA / CBUAE",
+    "label_ar": "الذهب في الإمارات",
+    "status": "unavailable",
+    "figures": [],
+    "missing": [
+      {
+        "field": "published minimum to start and published return or yield for gold",
+        "reason": "Neither SCA nor CBUAE publishes a gold price series or a gold return for individuals. SCA's open-data pages carry UAE market summary indices and violations, not commodity prices. CBUAE's rulebook covers gold and precious metals as a regulated banking activity, not a retail price or yield."
+      }
+    ],
+    "checked": [
+      "sca.gov.ae open data and site search for gold price / bullion",
+      "centralbank.ae site search for gold, which returns rulebook chapters on gold and precious metals and quarterly economic reports"
+    ]
+  },
+  "egypt_gold": {
+    "label_en": "Gold in Egypt (FRA-licensed precious-metals fund, and the stamp-weight route)",
+    "label_ar": "الذهب في مصر (صندوق معادن نفيسة مرخّص، ومنظومة الدمغة)",
+    "status": "sourced",
+    "what_this_is": "A dated fund factsheet: an FRA-licensed fund that holds physical bullion and prices off the gold price announced by EGX. It is gold exposure through a fund.",
+    "what_this_is_not": "Not buying stamped gold directly. Label it as a fund, never as buying gold, and do not present it as the stamp-weight route.",
+    "document": {
+      "title": "Azimut Precious Metals Fund 'az- Gold' factsheet, November 2026",
+      "publisher": "Azimut Egypt Asset Management (FRA license No. 906, 01/05/2023)",
+      "url": "https://api.azimut.eg/storage/funds/December2026/PPSX3E3gn5kx6LcrCVkB.pdf",
+      "url_note": "This is the file the fund's own page https://azimut.eg/fundpage;name=16 links to as Factsheet.pdf; it opens the document itself.",
+      "pages_total": 2,
+      "document_date": "2026-11-30",
+      "document_date_source": "Page 1 header prints 'November 2026'."
+    },
+    "figures": [
+      {
+        "figure_id": "eg_azgold_min_ticket",
+        "product": "Minimum initial ticket, az-Gold fund",
+        "currency": "EGP",
+        "minimum_to_start": {
+          "value": 100,
+          "unit": "fund units",
+          "qualifier": "minimum initial ticket; unit price on the same page is EGP 22.34"
+        },
+        "return_or_yield": null,
+        "as_of": "2026-11-30",
+        "page": 1,
+        "printed_page": null,
+        "quote": "Min. Initial Ticket      100 fund units\nNAV/Unit                   EGP 22.34\nFund Size                EGP 4,867 mn",
+        "quote_note": "Fund Information block on page 1. The minimum is stated in units, not in pounds.",
+        "qualifies_for_fact_store": true
+      },
+      {
+        "figure_id": "eg_azgold_returns_nov2026",
+        "product": "az-Gold fund returns",
+        "currency": "EGP",
+        "minimum_to_start": null,
+        "return_or_yield": [
+          {
+            "label": "November 2026",
+            "value": -8.32,
+            "unit": "% for the month"
+          },
+          {
+            "label": "year to date",
+            "value": -1.66,
+            "unit": "% year to date"
+          },
+          {
+            "label": "since inception (21 May 2023)",
+            "value": 123.41,
+            "unit": "% since inception"
+          }
+        ],
+        "as_of": "2026-11-30",
+        "page": 1,
+        "printed_page": null,
+        "quote": "Returns             Nov 26           YTD return       Since Inception\n      az- Gold            -8.32%              -1.66%             123.41%",
+        "quote_note": "Verbatim table. November 2026 was a negative month; the since-inception figure is positive. Both as published.",
+        "qualifies_for_fact_store": true
+      }
+    ],
+    "manager_comment_published": {
+      "note": "The same page carries the fund manager's own monthly comment, quoted only as what the document says.",
+      "quote": "November marked the third consecutive monthly decline in gold prices, with global gold prices falling -6.4% MoM. Performance was once again pressured by accelerating US inflation and the upward revision of US GDP growth, both of which reinforced expectations of a Fed rate hike in December, strengthening the USD and weighing on gold. Local gold prices recorded a steeper decline of -8.36% MoM, pressured further by the 2.9% appreciation of the EGP against the USD.",
+      "page": 1
+    },
+    "still_unavailable": [
+      {
+        "field": "stamped gold bought directly by an individual: published minimum and published return",
+        "reason": "No document from FRA, the stamping authority or the Ministry of Supply states a minimum purchase or a return for stamped gold sold to individuals. FRA's own published notice says it regulates gold funds, not direct gold buying."
+      }
+    ],
+    "regulatory_finding": {
+      "statement": "FRA's own published notice states that FRA regulates investment in precious-metal fund documents, including gold, and does not regulate direct buying and selling of gold.",
+      "publisher": "Financial Regulatory Authority (Egypt)",
+      "url": "https://fra.gov.eg/fra_news/%d8%a7%d9%84%d8%b1%d9%82%d8%a7%d8%a8%d8%a9-%d8%a7%d9%84%d9%85%d8%a7%d9%84%d9%8a%d8%a9-%d8%aa%d8%a4%d9%83%d8%af-%d8%a3%d9%86%d9%87%d8%a7-%d8%aa%d9%86%d8%b8%d9%85-%d8%a7%d9%84%d8%a7%d8%b3%d8%aa%d8%ab/",
+      "date_on_page": "2025-05-06",
+      "page": null,
+      "page_note": "web page, no page numbers",
+      "quote": "الرقابة المالية تؤكد أنها تنظم الاستثمار في وثائق صناديق الاستثمار في المعادن النفيسة ومنها الذهب وليس بيع وشراء الذهب مباشرة",
+      "use": "This is the reason the channel is marked unavailable rather than sourced: the regulator itself places direct gold purchase outside the framework the app was pointing at."
+    },
+    "lead_resolved": "The earlier lead (live NAV from the manager's API) is superseded: a dated factsheet PDF exists and is used above. The API NAV of 22.86608 on 2026-12-10 is newer than the factsheet's EGP 22.34 at end-November but has no document, so it is not recorded."
+  }
+}

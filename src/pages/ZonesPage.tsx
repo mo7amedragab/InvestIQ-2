@@ -82,22 +82,22 @@ export const ZonesPage: React.FC<ZonesPageProps> = ({ lang, onNavigate }) => {
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
+        className="bg-surface border border-line rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
       >
         <div className="space-y-1">
-          <h2 className="text-lg font-bold text-[#0B192C]">
+          <h2 className="text-lg font-bold text-ink">
             {lang === 'ar'
               ? 'دليل المناطق الاقتصادية الاستثمارية'
               : 'Investment Zones Directory'}
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600">
+          <p className="text-xs sm:text-sm text-ink-muted">
             {lang === 'ar'
               ? 'ملفات تعريفية متكاملة للبنية التحتية والموانئ والقطاعات والأطر التنظيمية المستمدة من المصادر الرسمية.'
               : 'Comprehensive profiles covering infrastructure, seaports, sectors, and regulatory frameworks from official sources.'}
           </p>
         </div>
 
-        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl self-start md:self-auto w-full sm:w-auto">
+        <div className="flex items-center gap-1 p-1 bg-surface-3 rounded-xl self-start md:self-auto w-full sm:w-auto">
           {(['sczone', 'jafza'] as ZoneId[]).map((zid) => {
             const active = selectedZone === zid;
             return (
@@ -106,10 +106,10 @@ export const ZonesPage: React.FC<ZonesPageProps> = ({ lang, onNavigate }) => {
                 type="button"
                 onClick={() => setSelectedZone(zid)}
                 className={`relative flex-1 sm:flex-initial min-h-[40px] px-4 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
-                  active ? 'text-white' : 'text-slate-700 hover:text-[#0B192C]'
+                  active ? 'text-white' : 'text-ink-muted hover:text-ink'
                 }`}
               >
-                {active && <SlidingTabPill layoutId="zoneSelectorPill" className="bg-[#0B192C] shadow-xs" />}
+                {active && <SlidingTabPill layoutId="zoneSelectorPill" className="bg-brand shadow-xs" />}
                 <span className="relative z-10">
                   {t(zid === 'sczone' ? UI_TEXT.common.sczoneShort : UI_TEXT.common.jafzaShort, lang)}
                 </span>
@@ -125,9 +125,9 @@ export const ZonesPage: React.FC<ZonesPageProps> = ({ lang, onNavigate }) => {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.28, ease: EASE_EXPO }}
-        className="bg-[#0B192C] text-white rounded-2xl overflow-hidden border border-slate-800"
+        className="bg-brand text-white rounded-2xl overflow-hidden border border-slate-800"
       >
-        <div className="relative h-44 sm:h-56 w-full bg-[#11233D] overflow-hidden">
+        <div className="relative h-44 sm:h-56 w-full bg-brand-2 overflow-hidden">
           {!imgError[selectedZone] ? (
             <motion.img
               src={ZONE_IMAGES[selectedZone]}
@@ -168,7 +168,7 @@ export const ZonesPage: React.FC<ZonesPageProps> = ({ lang, onNavigate }) => {
               <h3 className="text-2xl sm:text-3xl font-bold text-white flex flex-wrap items-center gap-3">
                 <span>{t(zone.name, lang)}</span>
                 {zone.verificationStatus && (
-                  <span className="px-2.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/35 text-emerald-200 text-xs font-semibold">
+                  <span className="px-2.5 py-0.5 rounded-md bg-success-soft0/20 border border-emerald-400/35 text-emerald-200 text-xs font-semibold">
                     {t(UI_TEXT.verificationBadges[zone.verificationStatus], lang)}
                   </span>
                 )}
@@ -182,7 +182,7 @@ export const ZonesPage: React.FC<ZonesPageProps> = ({ lang, onNavigate }) => {
               <MotionButton
                 type="button"
                 onClick={() => onNavigate('advisor')}
-                className="min-h-[40px] px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                className="min-h-[40px] px-4 py-2 rounded-lg bg-emerald-600 hover:bg-success-soft0 text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
               >
                 {lang === 'ar' ? 'اختبر ملاءمة مشروعك' : 'Test Project Fit'}
               </MotionButton>
@@ -214,9 +214,9 @@ export const ZonesPage: React.FC<ZonesPageProps> = ({ lang, onNavigate }) => {
             return (
               <StaggerCard
                 key={idx}
-                className="bg-[#11233D] border border-slate-700/80 rounded-lg p-4 space-y-1.5"
+                className="bg-brand-2 border border-slate-700/80 rounded-lg p-4 space-y-1.5"
               >
-                <p className="text-xs text-slate-400">{t(stat.label, lang)}</p>
+                <p className="text-xs text-ink-subtle">{t(stat.label, lang)}</p>
                 <p className="text-lg font-bold text-white font-mono-num">
                   {t(stat.value, lang)}
                 </p>
@@ -234,48 +234,48 @@ export const ZonesPage: React.FC<ZonesPageProps> = ({ lang, onNavigate }) => {
       </motion.section>
 
       {/* Transparency / Methodology Note */}
-      <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-4 flex items-start gap-3 text-xs sm:text-sm text-amber-950">
-        <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+      <div className="bg-warn-soft/70 border border-warn-line rounded-xl p-4 flex items-start gap-3 text-xs sm:text-sm text-warn-ink">
+        <Info className="w-4 h-4 text-warn shrink-0 mt-0.5" />
         <p className="leading-relaxed">{t(zone.dataAvailabilityNote, lang)}</p>
       </div>
 
       {/* Geography & Strategic Targets */}
       <div className="grid lg:grid-cols-2 gap-6">
-        <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-3">
-          <div className="flex items-center gap-2 text-[#0B192C]">
-            <Globe2 className="w-5 h-5 text-emerald-700" />
+        <div className="bg-surface border border-line rounded-xl p-6 space-y-3">
+          <div className="flex items-center gap-2 text-ink">
+            <Globe2 className="w-5 h-5 text-success" />
             <h4 className="text-base font-bold">
               {lang === 'ar' ? 'الموقع الجغرافي والنفاذ للأسواق' : 'Geography & Market Access'}
             </h4>
           </div>
-          <p className="text-sm text-slate-600 leading-relaxed">
+          <p className="text-sm text-ink-muted leading-relaxed">
             {t(zone.geography, lang)}
           </p>
-          <div className="pt-2 border-t border-slate-100">
-            <p className="text-xs font-semibold text-slate-700 mb-1">
+          <div className="pt-2 border-t border-line-soft">
+            <p className="text-xs font-semibold text-ink-muted mb-1">
               {lang === 'ar' ? 'الأهداف الاستراتيجية المعلنة' : 'Declared Strategic Targets'}
             </p>
-            <p className="text-xs text-slate-600 leading-relaxed">
+            <p className="text-xs text-ink-muted leading-relaxed">
               {t(zone.strategicGoals, lang)}
             </p>
           </div>
         </div>
 
         {/* Target Sectors */}
-        <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-          <div className="flex items-center gap-2 text-[#0B192C]">
-            <Layers className="w-5 h-5 text-emerald-700" />
+        <div className="bg-surface border border-line rounded-xl p-6 space-y-4">
+          <div className="flex items-center gap-2 text-ink">
+            <Layers className="w-5 h-5 text-success" />
             <h4 className="text-base font-bold">
               {lang === 'ar' ? 'القطاعات والأنشطة الاستثمارية' : 'Economic Sectors & Activities'}
             </h4>
           </div>
-          <ul className="space-y-2.5 text-sm text-slate-700">
+          <ul className="space-y-2.5 text-sm text-ink-muted">
             {zone.sectors.map((sec, idx) => (
               <li
                 key={idx}
-                className="flex items-start gap-2.5 pb-2.5 border-b border-slate-100 last:border-b-0 last:pb-0"
+                className="flex items-start gap-2.5 pb-2.5 border-b border-line-soft last:border-b-0 last:pb-0"
               >
-                <span className="font-mono-num text-xs font-semibold text-emerald-700 mt-0.5">
+                <span className="font-mono-num text-xs font-semibold text-success mt-0.5">
                   0{idx + 1}.
                 </span>
                 <span>{t(sec, lang)}</span>
@@ -286,8 +286,8 @@ export const ZonesPage: React.FC<ZonesPageProps> = ({ lang, onNavigate }) => {
       </div>
 
       {/* Infrastructure, Ports & Logistics */}
-      <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
-        <h4 className="text-base font-bold text-[#0B192C] border-b border-slate-100 pb-3">
+      <div className="bg-surface border border-line rounded-xl p-6 space-y-5">
+        <h4 className="text-base font-bold text-ink border-b border-line-soft pb-3">
           {lang === 'ar'
             ? 'البنية التحتية والموانئ والخدمات اللوجستية'
             : 'Infrastructure, Ports & Logistics Integration'}
@@ -295,11 +295,11 @@ export const ZonesPage: React.FC<ZonesPageProps> = ({ lang, onNavigate }) => {
 
         <div className="grid md:grid-cols-3 gap-6">
           <div className="space-y-2.5">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#0B192C]">
-              <Anchor className="w-4 h-4 text-emerald-700" />
+            <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+              <Anchor className="w-4 h-4 text-success" />
               <span>{lang === 'ar' ? 'الموانئ البحرية' : 'Maritime Ports'}</span>
             </div>
-            <ul className="space-y-1.5 text-xs sm:text-sm text-slate-600">
+            <ul className="space-y-1.5 text-xs sm:text-sm text-ink-muted">
               {zone.infrastructure.ports.map((p, i) => (
                 <li key={i}>• {t(p, lang)}</li>
               ))}
@@ -307,11 +307,11 @@ export const ZonesPage: React.FC<ZonesPageProps> = ({ lang, onNavigate }) => {
           </div>
 
           <div className="space-y-2.5">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#0B192C]">
-              <Factory className="w-4 h-4 text-emerald-700" />
+            <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+              <Factory className="w-4 h-4 text-success" />
               <span>{lang === 'ar' ? 'المناطق الصناعية والنطاق' : 'Industrial Zones & Perimeter'}</span>
             </div>
-            <ul className="space-y-1.5 text-xs sm:text-sm text-slate-600">
+            <ul className="space-y-1.5 text-xs sm:text-sm text-ink-muted">
               {zone.infrastructure.industrialAreas.map((area, i) => (
                 <li key={i}>• {t(area, lang)}</li>
               ))}
@@ -320,14 +320,14 @@ export const ZonesPage: React.FC<ZonesPageProps> = ({ lang, onNavigate }) => {
 
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <div className="flex items-center gap-2 text-sm font-semibold text-[#0B192C]">
-                <Truck className="w-4 h-4 text-emerald-700" />
+              <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+                <Truck className="w-4 h-4 text-success" />
                 <span>{lang === 'ar' ? 'النقل والربط اللوجستي' : 'Transport & Logistics'}</span>
               </div>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              <p className="text-xs sm:text-sm text-ink-muted leading-relaxed">
                 {t(zone.infrastructure.airportsAndTransport, lang)}
               </p>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed pt-1">
+              <p className="text-xs sm:text-sm text-ink-muted leading-relaxed pt-1">
                 {t(zone.infrastructure.logisticsIntegration, lang)}
               </p>
             </div>
@@ -336,11 +336,11 @@ export const ZonesPage: React.FC<ZonesPageProps> = ({ lang, onNavigate }) => {
       </div>
 
       {/* Zone Incentives Quick Summary */}
-      <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+      <div className="bg-surface border border-line rounded-xl p-6 space-y-4">
+        <div className="flex items-center justify-between border-b border-line-soft pb-3">
           <div className="flex items-center gap-2">
-            <BadgePercent className="w-5 h-5 text-emerald-700" />
-            <h4 className="text-base font-bold text-[#0B192C]">
+            <BadgePercent className="w-5 h-5 text-success" />
+            <h4 className="text-base font-bold text-ink">
               {lang === 'ar'
                 ? `ملخص الحوافز الموثقة في ${zone.code}`
                 : `Documented Incentives in ${zone.code}`}
@@ -349,7 +349,7 @@ export const ZonesPage: React.FC<ZonesPageProps> = ({ lang, onNavigate }) => {
           <button
             type="button"
             onClick={() => onNavigate('incentives')}
-            className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 cursor-pointer"
+            className="text-xs font-semibold text-success hover:text-success-ink cursor-pointer"
           >
             {lang === 'ar' ? 'عرض التفاصيل في مستكشف الحوافز' : 'Inspect in Incentives Explorer'}
           </button>
@@ -359,24 +359,24 @@ export const ZonesPage: React.FC<ZonesPageProps> = ({ lang, onNavigate }) => {
           {zoneIncentives.map((inc) => (
             <div
               key={inc.id}
-              className="border border-slate-200 rounded-lg p-4 space-y-2"
+              className="border border-line rounded-lg p-4 space-y-2"
             >
-              <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
+              <div className="flex items-center justify-between gap-2 text-xs text-ink-subtle">
                 <span>{t(UI_TEXT.categories[inc.category], lang)}</span>
                 <span
                   className={
                     inc.status === 'historical'
-                      ? 'text-slate-600 font-semibold'
+                      ? 'text-ink-muted font-semibold'
                       : inc.status === 'verified_active'
-                        ? 'text-emerald-700 font-semibold'
-                        : 'text-amber-700 font-semibold'
+                        ? 'text-success font-semibold'
+                        : 'text-warn font-semibold'
                   }
                 >
                   {t(UI_TEXT.statuses[inc.status], lang)}
                 </span>
               </div>
-              <p className="text-sm font-bold text-[#0B192C]">{t(inc.name, lang)}</p>
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-sm font-bold text-ink">{t(inc.name, lang)}</p>
+              <p className="text-xs text-ink-muted leading-relaxed">
                 {t(inc.description, lang)}
               </p>
             </div>
@@ -386,26 +386,26 @@ export const ZonesPage: React.FC<ZonesPageProps> = ({ lang, onNavigate }) => {
 
       {/* Admin-Added Regulatory Updates (when present) */}
       {zoneRegulations.length > 0 && (
-        <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-          <div className="flex items-center gap-2 text-[#0B192C] border-b border-slate-100 pb-3">
-            <FileText className="w-5 h-5 text-emerald-700" />
+        <div className="bg-surface border border-line rounded-xl p-6 space-y-4">
+          <div className="flex items-center gap-2 text-ink border-b border-line-soft pb-3">
+            <FileText className="w-5 h-5 text-success" />
             <h4 className="text-base font-bold">
               {lang === 'ar' ? 'التشريعات واللوائح المضافة' : 'Published Regulatory Bulletins'}
             </h4>
           </div>
           <div className="grid md:grid-cols-2 gap-3">
             {zoneRegulations.map((reg) => (
-              <div key={reg.id} className="border border-slate-200 rounded-xl p-4 space-y-1.5">
+              <div key={reg.id} className="border border-line rounded-xl p-4 space-y-1.5">
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-mono-num font-semibold text-emerald-800">{reg.lawReference}</span>
-                  <span className="text-slate-500">
+                  <span className="font-mono-num font-semibold text-success-ink">{reg.lawReference}</span>
+                  <span className="text-ink-subtle">
                     {t(UI_TEXT.verificationBadges[reg.verificationBadge], lang)}
                   </span>
                 </div>
-                <p className="text-sm font-bold text-[#0B192C]">
+                <p className="text-sm font-bold text-ink">
                   {lang === 'ar' ? reg.titleAr : reg.titleEn}
                 </p>
-                <p className="text-xs text-slate-600 leading-relaxed">
+                <p className="text-xs text-ink-muted leading-relaxed">
                   {lang === 'ar' ? reg.summaryAr : reg.summaryEn}
                 </p>
               </div>
@@ -415,14 +415,14 @@ export const ZonesPage: React.FC<ZonesPageProps> = ({ lang, onNavigate }) => {
       )}
 
       {/* Official Sources */}
-      <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-        <div className="flex items-center gap-2 text-[#0B192C] border-b border-slate-100 pb-3">
-          <FileText className="w-5 h-5 text-slate-600" />
+      <div className="bg-surface border border-line rounded-xl p-6 space-y-4">
+        <div className="flex items-center gap-2 text-ink border-b border-line-soft pb-3">
+          <FileText className="w-5 h-5 text-ink-muted" />
           <h4 className="text-base font-bold">
             {lang === 'ar' ? 'المصادر والتشريعات المعتمدة' : 'Official & Legislative Sources'}
           </h4>
         </div>
-        <div className="divide-y divide-slate-100">
+        <div className="divide-y divide-line-soft">
           {zone.sourceIds.map((id) => {
             const src = sources[id];
             if (!src) return null;
@@ -432,12 +432,12 @@ export const ZonesPage: React.FC<ZonesPageProps> = ({ lang, onNavigate }) => {
                 className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
               >
                 <div className="space-y-0.5">
-                  <p className="text-sm font-semibold text-[#0B192C]">
+                  <p className="text-sm font-semibold text-ink">
                     {t(src.name, lang)}
                   </p>
-                  <p className="text-xs text-slate-600">{t(src.supports, lang)}</p>
+                  <p className="text-xs text-ink-muted">{t(src.supports, lang)}</p>
                 </div>
-                <div className="flex items-center gap-3 text-xs text-slate-500 shrink-0">
+                <div className="flex items-center gap-3 text-xs text-ink-subtle shrink-0">
                   <span className="font-mono-num">
                     {t(UI_TEXT.common.lastVerified, lang)}: {src.lastVerified}
                   </span>
@@ -446,7 +446,7 @@ export const ZonesPage: React.FC<ZonesPageProps> = ({ lang, onNavigate }) => {
                       href={src.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-emerald-700 hover:text-emerald-800 font-medium"
+                      className="inline-flex items-center gap-1 text-success hover:text-success-ink font-medium"
                     >
                       <span>{lang === 'ar' ? 'رابط' : 'Link'}</span>
                       <ExternalLink className="w-3 h-3" />

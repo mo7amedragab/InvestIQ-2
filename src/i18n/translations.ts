@@ -22,6 +22,7 @@ export const UI_TEXT = {
     },
   },
   nav: {
+    glossary: { ar: 'دليل المبتدئ', en: 'Beginner Guide' },
     landing: { ar: 'الرئيسية', en: 'Home' },
     dashboard: { ar: 'لوحة التحكم', en: 'Dashboard' },
     advisor: { ar: 'ابدأ مشروعك', en: 'Start Guide' },
@@ -38,6 +39,7 @@ export const UI_TEXT = {
     admin: { ar: 'لوحة الإدارة', en: 'Admin Panel' },
   } as Record<PageId, { ar: string; en: string }>,
   navFull: {
+    glossary: { ar: 'دليل المستثمر المبتدئ والمصطلحات', en: 'Beginner Investor Guide & Glossary' },
     landing: { ar: 'واجهة البداية — ZERRONM Invest', en: 'ZERRONM Invest — Smart Investment Platform' },
     dashboard: { ar: 'لوحة التحكم التنفيذية', en: 'Executive Investment Dashboard' },
     advisor: {

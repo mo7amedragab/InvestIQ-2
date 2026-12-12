@@ -184,6 +184,81 @@ export const RESEARCH_SOURCES: Record<string, SourceRef> = {
       en: 'Standard FDI & SEZ definitions and incentive effectiveness criteria',
     },
   },
+  cbe_official: {
+    id: 'cbe_official',
+    name: {
+      ar: 'البنك المركزي المصري (CBE) والبنوك الوطنية المعتمدة (الأهلي المصري · بنك مصر)',
+      en: 'Central Bank of Egypt (CBE) & Regulated Public Banks (NBE · Banque Misr)',
+    },
+    type: 'official_authority',
+    yearOrDate: 'جاري / Current',
+    url: 'https://www.cbe.org.eg',
+    lastVerified: '2026-12-01',
+    supports: {
+      ar: 'أسعار العائد الرسمية للشهادات الادخارية وأذون الخزانة (بحد أدنى 25,000 ج.م لأذون الخزانة الأولية)',
+      en: 'Official savings certificate yields & T-Bills (25,000 EGP multiples threshold for primary auctions)',
+    },
+  },
+  fra_egx_official: {
+    id: 'fra_egx_official',
+    name: {
+      ar: 'الهيئة العامة للرقابة المالية (FRA) والبورصة المصرية (EGX) — قانون سوق المال 95/1992',
+      en: 'Financial Regulatory Authority (FRA) & Egyptian Exchange (EGX) — Law 95/1992',
+    },
+    type: 'legislation',
+    yearOrDate: '1992 / جاري',
+    url: 'https://fra.gov.eg',
+    lastVerified: '2026-12-01',
+    supports: {
+      ar: 'صناديق الاستثمار النقدية والأسهم وصناديق الذهب المرخصة للأفراد بمبالغ تبدأ من أقل من 1,000 ج.م',
+      en: 'FRA-licensed money-market, Sharia equity, and gold investment funds accessible from low retail tickets',
+    },
+  },
+  msmeda_official: {
+    id: 'msmeda_official',
+    name: {
+      ar: 'جهاز تنمية المشروعات المتوسطة والصغيرة ومتناهية الصغر (MSMEDA) — قانون 152/2020',
+      en: 'MSMEDA Egypt — MSME Development Law No. 152/2020',
+    },
+    type: 'official_authority',
+    yearOrDate: '2020 / جاري',
+    url: 'https://www.msmeda.org.eg',
+    lastVerified: '2026-12-01',
+    supports: {
+      ar: 'تراخيص الشباك الواحد والمعاملة الضريبية المبسطة وحزم التمويل للمشروعات متناهية الصغر والصغيرة',
+      en: 'One-stop licensing, simplified tax regime, and regulated micro-enterprise financing facilities',
+    },
+  },
+  stamp_weights_egypt: {
+    id: 'stamp_weights_egypt',
+    name: {
+      ar: 'مصلحة دمغ المصوغات والموازين (وزارة التموين) وضوابط تداول السبائك',
+      en: 'Egypt Stamp & Weights Authority (Hallmarking & Regulated Gold Bullion)',
+    },
+    type: 'official_authority',
+    yearOrDate: 'جاري / Current',
+    url: 'https://www.msit.gov.eg',
+    lastVerified: '2026-12-01',
+    supports: {
+      ar: 'اعتماد عيارات الذهب الرسمية (999.9 / عيار 24 و21) للسبائك والعملات الذهبية دون عائد ثابت',
+      en: 'Official bullion purity hallmarking; pure hedge asset with zero fixed yield',
+    },
+  },
+  cbuae_sca_official: {
+    id: 'cbuae_sca_official',
+    name: {
+      ar: 'مصرف الإمارات المركزي (CBUAE) وهيئة الأوراق المالية والسلع (SCA) والصكوك الوطنية',
+      en: 'Central Bank of UAE (CBUAE), SCA & National Bonds Regulated Retail Vehicles',
+    },
+    type: 'official_authority',
+    yearOrDate: 'جاري / Current',
+    url: 'https://www.sca.gov.ae',
+    lastVerified: '2026-12-01',
+    supports: {
+      ar: 'الأدوات الادخارية والاستثمارية المنظمة للأفراد بالدرهم الإماراتي',
+      en: 'Regulated AED retail savings, sukuk, and listed fund vehicles',
+    },
+  },
 };
 
 export const ZONES_DATA: Record<'sczone' | 'jafza', ZoneProfile> = {

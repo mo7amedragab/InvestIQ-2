@@ -35,9 +35,19 @@ function readStoredActiveProfile(): InvestorProjectInput {
       parsed.expectedJobs === 180 &&
       parsed.projectScale === 'large' &&
       parsed.capexUsd === 8000000;
-    const migrated: Partial<InvestorProjectInput> = looksLikeOldDefault
+    const baseMigration: Partial<InvestorProjectInput> = looksLikeOldDefault
       ? { ...parsed, expectedJobs: 0, projectScale: undefined, capexUsd: 0 }
       : parsed;
+    // Anything the investor never answered is not carried as if it were his:
+    // the wizard never asks for headcount or a size band, and no market is
+    // selected by default. Only values recorded in answeredFields survive.
+    const answered = new Set(baseMigration.answeredFields ?? []);
+    const migrated: Partial<InvestorProjectInput> = {
+      ...baseMigration,
+      expectedJobs: answered.has('expectedJobs') ? (baseMigration.expectedJobs ?? 0) : 0,
+      projectScale: answered.has('projectScale') ? baseMigration.projectScale : undefined,
+      targetMarkets: answered.has('targetMarkets') ? (baseMigration.targetMarkets ?? []) : [],
+    };
     return {
       ...DEFAULT_INVESTOR_PROFILE,
       ...migrated,

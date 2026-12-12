@@ -60,6 +60,7 @@ import {
 } from '../firebase';
 import { UI_TEXT, t } from '../i18n/translations';
 import { ComparisonRow, InvestorPriorityKey, Language, PageId } from '../types';
+import { MicroChannelsComparison } from '../components/MicroChannelsComparison';
 
 interface ComparePageProps {
   lang: Language;
@@ -294,25 +295,25 @@ export const ComparePage: React.FC<ComparePageProps> = ({
         <motion.div
           initial={{ opacity: 0, y: -6 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 flex items-center gap-2 text-xs sm:text-sm text-emerald-900"
+          className="bg-success-soft border border-success-line rounded-xl p-3.5 flex items-center gap-2 text-xs sm:text-sm text-success-ink"
         >
-          <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+          <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
           <span>{saveNotice}</span>
         </motion.div>
       )}
       {saveError && (
-        <div className="bg-red-50 border border-red-200 rounded-xl p-3.5 text-xs sm:text-sm text-red-900">
+        <div className="bg-danger-soft border border-danger-line rounded-xl p-3.5 text-xs sm:text-sm text-danger-ink">
           {saveError}
         </div>
       )}
 
       {/* Beginner-Friendly Quick Comparison Summary */}
-      <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+      <section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="space-y-1">
-          <p className="text-xs font-bold text-emerald-700">
+          <p className="text-xs font-bold text-success">
             {lang === 'ar' ? 'ملخص بسيط قبل التفاصيل' : 'Quick Summary for New Investors'}
           </p>
-          <h2 className="text-base sm:text-lg font-bold text-[#0B192C]">
+          <h2 className="text-base sm:text-lg font-bold text-ink">
             {lang === 'ar'
               ? 'باختصار: أيهما أنسب لمشروعك — مصر (SCZone) أم دبي (JAFZA)؟'
               : 'In Short: Should You Pick Egypt (SCZone) or Dubai (JAFZA)?'}
@@ -320,11 +321,11 @@ export const ComparePage: React.FC<ComparePageProps> = ({
         </div>
 
         <div className="grid md:grid-cols-2 gap-4 text-xs sm:text-sm">
-          <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 p-4 space-y-2">
-            <p className="font-bold text-[#0B192C]">
+          <div className="rounded-xl bg-success-soft/70 border border-success-line p-4 space-y-2">
+            <p className="font-bold text-ink">
               {lang === 'ar' ? 'اختر قناة السويس (SCZone — مصر) إذا:' : 'Pick SCZone (Egypt) if:'}
             </p>
-            <ul className="space-y-1.5 text-slate-700 text-xs leading-relaxed">
+            <ul className="space-y-1.5 text-ink-muted text-xs leading-relaxed">
               <li>
                 {lang === 'ar'
                   ? '• مشروعك صناعي أو إنتاجي وتحتاج تكاليف تشغيل وأجور وأرض أقل.'
@@ -343,11 +344,11 @@ export const ComparePage: React.FC<ComparePageProps> = ({
             </ul>
           </div>
 
-          <div className="rounded-xl bg-amber-50/70 border border-amber-200 p-4 space-y-2">
-            <p className="font-bold text-[#0B192C]">
+          <div className="rounded-xl bg-warn-soft/70 border border-warn-line p-4 space-y-2">
+            <p className="font-bold text-ink">
               {lang === 'ar' ? 'اختر جبل علي (JAFZA — دبي) إذا:' : 'Pick JAFZA (Dubai, UAE) if:'}
             </p>
-            <ul className="space-y-1.5 text-slate-700 text-xs leading-relaxed">
+            <ul className="space-y-1.5 text-ink-muted text-xs leading-relaxed">
               <li>
                 {lang === 'ar'
                   ? '• مشروعك تجاري أو لوجستي وتحتاج سرعة تأسيس وإعادة تصدير عالمية.'
@@ -369,7 +370,7 @@ export const ComparePage: React.FC<ComparePageProps> = ({
       </section>
 
       {/* Priority-Weighted Comparison Banner */}
-      <section className="bg-[#0B192C] text-white rounded-2xl p-5 sm:p-6 border border-slate-800 space-y-4">
+      <section className="bg-brand text-white rounded-2xl p-5 sm:p-6 border border-slate-800 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-xs font-semibold text-emerald-300">
@@ -388,19 +389,19 @@ export const ComparePage: React.FC<ComparePageProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <div className="grid grid-cols-2 gap-3 bg-[#11233D] border border-slate-700 rounded-xl px-4 py-2.5 text-xs">
+            <div className="grid grid-cols-2 gap-3 bg-brand-2 border border-slate-700 rounded-xl px-4 py-2.5 text-xs">
               <div>
-                <p className="text-slate-400">SCZone</p>
+                <p className="text-ink-subtle">SCZone</p>
                 <p className="text-lg font-bold font-mono-num text-white">
                   {Math.round(weightedComparison.sczoneWeightedPct)}
-                  <span className="text-[11px] font-normal text-slate-400">/100</span>
+                  <span className="text-[11px] font-normal text-ink-subtle">/100</span>
                 </p>
               </div>
               <div className="border-s border-slate-700 ps-3">
-                <p className="text-slate-400">JAFZA</p>
+                <p className="text-ink-subtle">JAFZA</p>
                 <p className="text-lg font-bold font-mono-num text-emerald-300">
                   {Math.round(weightedComparison.jafzaWeightedPct)}
-                  <span className="text-[11px] font-normal text-slate-400">/100</span>
+                  <span className="text-[11px] font-normal text-ink-subtle">/100</span>
                 </p>
               </div>
             </div>
@@ -451,7 +452,7 @@ export const ComparePage: React.FC<ComparePageProps> = ({
                 return (
                   <div
                     key={key}
-                    className="bg-[#11233D] border border-slate-700/80 rounded-xl px-3 py-2 flex items-center justify-between gap-2"
+                    className="bg-brand-2 border border-slate-700/80 rounded-xl px-3 py-2 flex items-center justify-between gap-2"
                   >
                     <span className="text-slate-200 font-medium truncate">
                       {t(UI_TEXT.priorities[key], lang)}
@@ -464,8 +465,8 @@ export const ComparePage: React.FC<ComparePageProps> = ({
                           onClick={() => updatePriority(key, num)}
                           className={`w-7 h-7 sm:w-8 sm:h-8 rounded-md text-[11px] font-mono-num font-bold cursor-pointer ${
                             w === num
-                              ? 'bg-emerald-500 text-white'
-                              : 'bg-slate-800 text-slate-400 hover:text-white'
+                              ? 'bg-success-soft0 text-white'
+                              : 'bg-slate-800 text-ink-subtle hover:text-white'
                           }`}
                         >
                           {num}
@@ -484,20 +485,20 @@ export const ComparePage: React.FC<ComparePageProps> = ({
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4"
+        className="bg-surface border border-line rounded-2xl p-5 space-y-4"
       >
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <AnimatedIconBadge className="w-9 h-9 rounded-xl bg-slate-100 text-[#0B192C] shrink-0 mt-0.5">
+            <AnimatedIconBadge className="w-9 h-9 rounded-xl bg-surface-3 text-ink shrink-0 mt-0.5">
               <Scale className="w-4 h-4" />
             </AnimatedIconBadge>
             <div className="space-y-1">
-              <h3 className="text-base sm:text-lg font-bold text-[#0B192C]">
+              <h3 className="text-base sm:text-lg font-bold text-ink">
                 {lang === 'ar'
                   ? 'جدول المقارنة التفصيلي وإفصاح البيانات غير المتاحة'
                   : 'Detailed Comparison Matrix & Data-Gap Transparency'}
               </h3>
-              <p className="text-xs sm:text-sm text-slate-600">
+              <p className="text-xs sm:text-sm text-ink-muted">
                 {lang === 'ar'
                   ? 'لا يُفسَّر غياب البيان على أنه عدم وجود للحافز؛ عند عدم توفر تعريفة موحدة أو سلسلة سنوية منشورة تُعرض ملحوظة «بيانات غير متاحة» بوضوح.'
                   : 'Absence of a published series is never treated as absence of an incentive; unpublished tariffs or annual series display explicit data-gap notes.'}
@@ -506,7 +507,7 @@ export const ComparePage: React.FC<ComparePageProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0 no-print">
-            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl">
+            <div className="flex items-center gap-1 p-1 bg-surface-3 rounded-xl">
               {(['table', 'cards'] as const).map((mode) => {
                 const active = viewMode === mode;
                 return (
@@ -515,7 +516,7 @@ export const ComparePage: React.FC<ComparePageProps> = ({
                     type="button"
                     onClick={() => setViewMode(mode)}
                     className={`relative min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                      active ? 'text-[#0B192C]' : 'text-slate-600 hover:text-[#0B192C]'
+                      active ? 'text-ink' : 'text-ink-muted hover:text-ink'
                     }`}
                   >
                     {active && <SlidingTabPill layoutId="compareViewModePill" />}
@@ -536,33 +537,33 @@ export const ComparePage: React.FC<ComparePageProps> = ({
             <MotionButton
               type="button"
               onClick={() => window.print()}
-              className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-[#0B192C] cursor-pointer"
+              className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-line hover:bg-surface-2 text-xs font-semibold text-ink cursor-pointer"
             >
-              <Printer className="w-3.5 h-3.5 text-emerald-700" />
+              <Printer className="w-3.5 h-3.5 text-success" />
               <span>{lang === 'ar' ? 'طباعة / PDF' : 'Print / PDF'}</span>
             </MotionButton>
 
             <MotionButton
               type="button"
               onClick={handleExportCsv}
-              className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-[#0B192C] cursor-pointer"
+              className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-line hover:bg-surface-2 text-xs font-semibold text-ink cursor-pointer"
             >
-              <Download className="w-3.5 h-3.5 text-emerald-700" />
+              <Download className="w-3.5 h-3.5 text-success" />
               <span>{lang === 'ar' ? 'تصدير CSV' : 'Export CSV'}</span>
             </MotionButton>
           </div>
         </div>
 
         {/* Dimension Selector */}
-        <div className="pt-3 border-t border-slate-100 space-y-2.5">
+        <div className="pt-3 border-t border-line-soft space-y-2.5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">
+            <span className="text-xs font-semibold text-ink-subtle">
               {lang === 'ar' ? 'تحديد محاور المقارنة:' : 'Select Comparison Axes:'}
             </span>
             <button
               type="button"
               onClick={() => setSelectedDimensions(ALL_DIMENSIONS)}
-              className="min-h-[34px] text-xs font-semibold text-emerald-700 hover:text-emerald-800 cursor-pointer"
+              className="min-h-[34px] text-xs font-semibold text-success hover:text-success-ink cursor-pointer"
             >
               {lang === 'ar' ? 'تحديد الكل' : 'Select All'}
             </button>
@@ -578,14 +579,14 @@ export const ComparePage: React.FC<ComparePageProps> = ({
                   onClick={() => toggleDimension(dim)}
                   className={`min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[#0B192C] text-white border-[#0B192C]'
-                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                      ? 'bg-brand text-white border-brand'
+                      : 'bg-surface-2 text-ink-muted border-line hover:bg-surface-3'
                   }`}
                 >
                   {active ? (
                     <CheckSquare className="w-3.5 h-3.5 text-emerald-400" />
                   ) : (
-                    <Square className="w-3.5 h-3.5 text-slate-400" />
+                    <Square className="w-3.5 h-3.5 text-ink-subtle" />
                   )}
                   <span>{t(DIMENSION_LABELS[dim], lang)}</span>
                 </MotionButton>
@@ -595,7 +596,7 @@ export const ComparePage: React.FC<ComparePageProps> = ({
         </div>
 
         {/* Save Comparison Snapshot Bar */}
-        <div className="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-2.5 items-center no-print">
+        <div className="pt-3 border-t border-line-soft grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-2.5 items-center no-print">
           <input
             type="text"
             maxLength={140}
@@ -605,7 +606,7 @@ export const ComparePage: React.FC<ComparePageProps> = ({
               setSnapshotTitle(e.target.value);
             }}
             placeholder={lang === 'ar' ? 'عنوان لقطة المقارنة' : 'Comparison snapshot title'}
-            className="sm:col-span-1 md:col-span-4 min-h-[44px] px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
+            className="sm:col-span-1 md:col-span-4 min-h-[44px] px-3 py-2 text-xs border border-line rounded-xl bg-surface-2 focus:bg-surface focus:outline-none focus:border-brand"
           />
           <select
             value={focusZone}
@@ -613,7 +614,7 @@ export const ComparePage: React.FC<ComparePageProps> = ({
               setFocusZone(e.target.value as 'sczone' | 'jafza' | 'balanced')
             }
             aria-label={lang === 'ar' ? 'تركيز المقارنة' : 'Comparison Focus'}
-            className="sm:col-span-1 md:col-span-2 min-h-[44px] px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
+            className="sm:col-span-1 md:col-span-2 min-h-[44px] px-3 py-2 text-xs border border-line rounded-xl bg-surface-2 focus:bg-surface focus:outline-none focus:border-brand"
           >
             <option value="balanced">
               {lang === 'ar' ? 'مقارنة متوازنة' : 'Balanced'}
@@ -633,7 +634,7 @@ export const ComparePage: React.FC<ComparePageProps> = ({
             placeholder={
               lang === 'ar' ? 'ملاحظات المستثمر (اختياري)...' : 'Investor notes (optional)...'
             }
-            className={`sm:col-span-2 ${loadedComparison && user ? 'md:col-span-3' : 'md:col-span-4'} min-h-[44px] px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]`}
+            className={`sm:col-span-2 ${loadedComparison && user ? 'md:col-span-3' : 'md:col-span-4'} min-h-[44px] px-3 py-2 text-xs border border-line rounded-xl bg-surface-2 focus:bg-surface focus:outline-none focus:border-brand`}
           />
           {loadedComparison && user ? (
             <div className="sm:col-span-2 md:col-span-3 flex gap-2">
@@ -641,7 +642,7 @@ export const ComparePage: React.FC<ComparePageProps> = ({
                 type="button"
                 disabled={saving}
                 onClick={() => void handleSaveSnapshot('update')}
-                className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#0B192C] hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-brand hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
                 <Save className="w-3.5 h-3.5 text-emerald-400" />
                 <span>{lang === 'ar' ? 'تحديث' : 'Update'}</span>
@@ -685,13 +686,13 @@ export const ComparePage: React.FC<ComparePageProps> = ({
 
       {/* 9-Axis Radar & Priority Progress Indicators */}
       <section className="grid lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-6 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-3">
-          <h3 className="text-sm font-bold text-[#0B192C]">
+        <div className="lg:col-span-6 bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-3">
+          <h3 className="text-sm font-bold text-ink">
             {lang === 'ar'
               ? 'خريطة الرادار المرجّحة عبر المحاور التسعة'
               : '9-Dimension Weighted Alignment Radar'}
           </h3>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-ink-subtle">
             {lang === 'ar'
               ? 'تمثيل بصري مقارن لأداء المنطقتين عبر الأبعاد الضريبية والجمركية واللوجستية والتشريعية.'
               : 'Visual comparison across tax, customs, financial, legal, cost, geography, infrastructure, logistics, and market access.'}
@@ -711,8 +712,8 @@ export const ComparePage: React.FC<ComparePageProps> = ({
           </div>
         </div>
 
-        <div className="lg:col-span-6 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-3.5">
-          <h3 className="text-sm font-bold text-[#0B192C]">
+        <div className="lg:col-span-6 bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-3.5">
+          <h3 className="text-sm font-bold text-ink">
             {lang === 'ar'
               ? 'مؤشرات التقدم والنسبة المئوية لكل بُعد'
               : 'Per-Dimension Percentage Fit Indicators'}
@@ -724,16 +725,16 @@ export const ComparePage: React.FC<ComparePageProps> = ({
               return (
                 <div key={d.key} className="space-y-1 text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-[#0B192C]">{t(d.label, lang)}</span>
-                    <span className="font-mono-num text-[11px] text-slate-500">
+                    <span className="font-semibold text-ink">{t(d.label, lang)}</span>
+                    <span className="font-mono-num text-[11px] text-ink-subtle">
                       {lang === 'ar' ? `الوزن ${d.weight}/5` : `Wt ${d.weight}/5`} · SCZ {sczPct}% / JAF {jafPct}%
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
-                    <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                      <div className="h-full bg-[#0B192C] rounded-full" style={{ width: `${sczPct}%` }} />
+                    <div className="h-2 bg-surface-3 rounded-full overflow-hidden">
+                      <div className="h-full bg-brand rounded-full" style={{ width: `${sczPct}%` }} />
                     </div>
-                    <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div className="h-2 bg-surface-3 rounded-full overflow-hidden">
                       <div className="h-full bg-emerald-600 rounded-full" style={{ width: `${jafPct}%` }} />
                     </div>
                   </div>
@@ -746,35 +747,35 @@ export const ComparePage: React.FC<ComparePageProps> = ({
 
       {/* Pros & Cons Summary Cards per Zone */}
       <section className="grid md:grid-cols-2 gap-6">
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-3">
-          <h3 className="text-sm font-bold text-[#0B192C] border-b border-slate-100 pb-2.5">
+        <div className="bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-3">
+          <h3 className="text-sm font-bold text-ink border-b border-line-soft pb-2.5">
             {lang === 'ar' ? 'ملخص المزايا والتحديات — SCZone (مصر)' : 'SCZone (Egypt) — Pros & Constraints'}
           </h3>
           <div className="space-y-2 text-xs">
-            <p className="font-semibold text-emerald-700">{lang === 'ar' ? 'نقاط القوة:' : 'Strengths:'}</p>
-            <ul className="space-y-1 text-slate-700">
+            <p className="font-semibold text-success">{lang === 'ar' ? 'نقاط القوة:' : 'Strengths:'}</p>
+            <ul className="space-y-1 text-ink-muted">
               <li>• {lang === 'ar' ? 'حافز استثماري بخصم 50% من التكلفة الاستثمارية للقطاعات المؤهلة (قانون 72/2017).' : 'Up to 50% CAPEX tax deduction for qualifying sectors (Law 72/2017).'}</li>
               <li>• {lang === 'ar' ? 'تكلفة أراضٍ صناعية بحق انتفاع طويل الأجل وميزة تنافسية في العمالة والتصنيع للتصدير إلى أوروبا وأفريقيا.' : 'Long-term industrial land usufruct & competitive export access to EU/COMESA FTAs.'}</li>
             </ul>
-            <p className="font-semibold text-amber-700 pt-1">{lang === 'ar' ? 'قيود ونواقص الإفصاح:' : 'Constraints & Data Gaps:'}</p>
-            <ul className="space-y-1 text-slate-600">
+            <p className="font-semibold text-warn pt-1">{lang === 'ar' ? 'قيود ونواقص الإفصاح:' : 'Constraints & Data Gaps:'}</p>
+            <ul className="space-y-1 text-ink-muted">
               <li>• {lang === 'ar' ? 'تعريفات المرافق والتسعير القطاعي التفصيلي غير منشورة بجدول موحد عام (لا تتوفر بيانات كافية).' : 'Detailed itemized utility & land tariff schedules vary by sub-zone (Insufficient Data publicly).'}</li>
             </ul>
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-3">
-          <h3 className="text-sm font-bold text-[#0B192C] border-b border-slate-100 pb-2.5">
+        <div className="bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-3">
+          <h3 className="text-sm font-bold text-ink border-b border-line-soft pb-2.5">
             {lang === 'ar' ? 'ملخص المزايا والتحديات — JAFZA (دبي)' : 'JAFZA (Dubai, UAE) — Pros & Constraints'}
           </h3>
           <div className="space-y-2 text-xs">
-            <p className="font-semibold text-emerald-700">{lang === 'ar' ? 'نقاط القوة:' : 'Strengths:'}</p>
-            <ul className="space-y-1 text-slate-700">
+            <p className="font-semibold text-success">{lang === 'ar' ? 'نقاط القوة:' : 'Strengths:'}</p>
+            <ul className="space-y-1 text-ink-muted">
               <li>• {lang === 'ar' ? '0% ضريبة شركات على الدخل المؤهل في المنطقة الحرة و100% ملكية أجنبية وتحويل كامل للأرباح.' : '0% UAE corporate tax on Qualifying Income, 100% foreign ownership & unrestricted repatriation.'}</li>
               <li>• {lang === 'ar' ? 'أعلى تكامل بحري-جوي في المنطقة (ميناء جبل علي + مطار آل مكتوم) مع جمارك ميدانية فورية.' : 'Premier Sea-Air Multimodal Corridor with Onsite Customs clearance speed.'}</li>
             </ul>
-            <p className="font-semibold text-amber-700 pt-1">{lang === 'ar' ? 'قيود ونواقص الإفصاح:' : 'Constraints & Data Gaps:'}</p>
-            <ul className="space-y-1 text-slate-600">
+            <p className="font-semibold text-warn pt-1">{lang === 'ar' ? 'قيود ونواقص الإفصاح:' : 'Constraints & Data Gaps:'}</p>
+            <ul className="space-y-1 text-ink-muted">
               <li>• {lang === 'ar' ? 'المبيعات المباشرة لداخل السوق الإماراتي (Mainland) تخضع لرسوم جمركية وتصنيف ضريبي غير مؤهل (9%).' : 'Direct UAE mainland sales trigger customs duties and standard 9% corporate tax rules above threshold.'}</li>
             </ul>
           </div>
@@ -783,13 +784,13 @@ export const ComparePage: React.FC<ComparePageProps> = ({
 
       {/* Visual Benchmark Cards + Chart */}
       <StaggerSection className="grid lg:grid-cols-2 gap-6">
-        <StaggerCard className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-3">
-          <h3 className="text-sm font-bold text-[#0B192C]">
+        <StaggerCard className="bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-3">
+          <h3 className="text-sm font-bold text-ink">
             {lang === 'ar'
               ? 'مقارنة عدد الشركات المسجلة/العاملة (تراكمي حسب آخر بيان)'
               : 'Company Base Comparison (Latest Published Headline Figures)'}
           </h3>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-ink-subtle">
             {lang === 'ar'
               ? 'SCZone: 457 شركة مؤسسة (ديسمبر 2025) · JAFZA: أكثر من 11,000 شركة (منذ 1985).'
               : 'SCZone: 457 established firms (Dec 2025) · JAFZA: 11,000+ companies (since 1985).'}
@@ -820,13 +821,13 @@ export const ComparePage: React.FC<ComparePageProps> = ({
           </div>
         </StaggerCard>
 
-        <StaggerCard className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-3">
-          <h3 className="text-sm font-bold text-[#0B192C]">
+        <StaggerCard className="bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-3">
+          <h3 className="text-sm font-bold text-ink">
             {lang === 'ar'
               ? 'مقارنة فرص العمل المعلنة (بالألف — مع مراعاة اختلاف التعريف)'
               : 'Published Employment Figures (Thousands — Distinct Definitions)'}
           </h3>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-ink-subtle">
             {lang === 'ar'
               ? 'SCZone: ~121.5 ألف متوقعة من عقود 2025 · JAFZA: أكثر من 130 ألف قائمة.'
               : 'SCZone: ~121.5k expected (Dec 2025 contracts) · JAFZA: 130,000+ active jobs.'}
@@ -860,11 +861,11 @@ export const ComparePage: React.FC<ComparePageProps> = ({
 
       {/* Comparison Content (Table or Cards) */}
       {viewMode === 'table' ? (
-        <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+        <div className="bg-surface border border-line rounded-2xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="bg-[#0B192C] text-white text-xs">
+                <tr className="bg-brand text-white text-xs">
                   <th className="py-3.5 px-4 text-start font-semibold w-52">
                     {lang === 'ar' ? 'محور المقارنة والأولوية' : 'Criterion & Priority'}
                   </th>
@@ -879,42 +880,42 @@ export const ComparePage: React.FC<ComparePageProps> = ({
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
+              <tbody className="divide-y divide-line">
                 {visibleRows.map((row) => {
                   const rowWeight = getRowPriorityWeight(row);
                   const isHighPriority = rowWeight >= 4;
                   return (
                     <tr
                       key={row.id}
-                      className={`align-top ${isHighPriority ? 'bg-emerald-50/25 hover:bg-emerald-50/40' : 'hover:bg-slate-50/70'}`}
+                      className={`align-top ${isHighPriority ? 'bg-success-soft/25 hover:bg-success-soft/40' : 'hover:bg-surface-2/70'}`}
                     >
-                      <td className="py-4 px-4 font-bold text-[#0B192C]">
+                      <td className="py-4 px-4 font-bold text-ink">
                         <p>{t(row.criterion, lang)}</p>
-                        <p className="text-[11px] font-normal text-slate-500 mt-1">
+                        <p className="text-[11px] font-normal text-ink-subtle mt-1">
                           {t(DIMENSION_LABELS[row.dimension], lang)} ·{' '}
-                          <span className={isHighPriority ? 'font-bold text-emerald-700' : ''}>
+                          <span className={isHighPriority ? 'font-bold text-success' : ''}>
                             {lang === 'ar' ? `أولوية ${rowWeight}/5` : `Priority ${rowWeight}/5`}
                           </span>
                         </p>
                       </td>
-                      <td className="py-4 px-4 text-slate-700 leading-relaxed">
+                      <td className="py-4 px-4 text-ink-muted leading-relaxed">
                         {t(row.sczoneValue, lang)}
                       </td>
-                      <td className="py-4 px-4 text-slate-700 leading-relaxed">
+                      <td className="py-4 px-4 text-ink-muted leading-relaxed">
                         {t(row.jafzaValue, lang)}
                       </td>
-                      <td className="py-4 px-4 text-slate-600 text-xs leading-relaxed space-y-2">
+                      <td className="py-4 px-4 text-ink-muted text-xs leading-relaxed space-y-2">
                         <p>{t(row.analyticalNote, lang)}</p>
                         {row.dataGapNote && (
-                          <p className="text-[11px] text-amber-800 bg-amber-50/70 border border-amber-200 rounded-lg px-2.5 py-1.5 flex items-start gap-1.5">
-                            <AlertTriangle className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" />
+                          <p className="text-[11px] text-warn-ink bg-warn-soft/70 border border-warn-line rounded-lg px-2.5 py-1.5 flex items-start gap-1.5">
+                            <AlertTriangle className="w-3.5 h-3.5 text-warn shrink-0 mt-0.5" />
                             <span>
                               <strong className="font-semibold me-1">[{t(UI_TEXT.common.insufficientData, lang)}]</strong>
                               {t(row.dataGapNote, lang)}
                             </span>
                           </p>
                         )}
-                        <p className="text-[11px] text-slate-400">
+                        <p className="text-[11px] text-ink-subtle">
                           {row.sourceIds
                             .map((id) => sources[id]?.name[lang])
                             .filter(Boolean)
@@ -936,44 +937,44 @@ export const ComparePage: React.FC<ComparePageProps> = ({
             return (
               <StaggerCard
                 key={row.id}
-                className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4"
+                className="bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-4"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                  <h3 className="text-base font-bold text-[#0B192C]">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft pb-3">
+                  <h3 className="text-base font-bold text-ink">
                     {t(row.criterion, lang)}
                   </h3>
-                  <span className="text-xs font-medium text-slate-500">
+                  <span className="text-xs font-medium text-ink-subtle">
                     {t(DIMENSION_LABELS[row.dimension], lang)} ·{' '}
-                    <span className={isHighPriority ? 'font-bold text-emerald-700' : ''}>
+                    <span className={isHighPriority ? 'font-bold text-success' : ''}>
                       {lang === 'ar' ? `أولوية ${rowWeight}/5` : `Priority ${rowWeight}/5`}
                     </span>
                   </span>
                 </div>
                 <div className="grid md:grid-cols-2 gap-5">
-                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                    <p className="text-xs font-bold text-[#0B192C]">
+                  <div className="p-4 rounded-xl bg-surface-2 border border-line space-y-1.5">
+                    <p className="text-xs font-bold text-ink">
                       {t(UI_TEXT.common.sczoneShort, lang)}
                     </p>
-                    <p className="text-sm text-slate-700 leading-relaxed">
+                    <p className="text-sm text-ink-muted leading-relaxed">
                       {t(row.sczoneValue, lang)}
                     </p>
                   </div>
-                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                    <p className="text-xs font-bold text-[#0B192C]">
+                  <div className="p-4 rounded-xl bg-surface-2 border border-line space-y-1.5">
+                    <p className="text-xs font-bold text-ink">
                       {t(UI_TEXT.common.jafzaShort, lang)}
                     </p>
-                    <p className="text-sm text-slate-700 leading-relaxed">
+                    <p className="text-sm text-ink-muted leading-relaxed">
                       {t(row.jafzaValue, lang)}
                     </p>
                   </div>
                 </div>
-                <div className="flex items-start gap-2 text-xs text-slate-600 pt-1">
-                  <Info className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                <div className="flex items-start gap-2 text-xs text-ink-muted pt-1">
+                  <Info className="w-4 h-4 text-success shrink-0 mt-0.5" />
                   <p>{t(row.analyticalNote, lang)}</p>
                 </div>
                 {row.dataGapNote && (
-                  <p className="text-xs text-amber-800 bg-amber-50/70 border border-amber-200 rounded-xl px-3 py-2 flex items-start gap-2">
-                    <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                  <p className="text-xs text-warn-ink bg-warn-soft/70 border border-warn-line rounded-xl px-3 py-2 flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 text-warn shrink-0 mt-0.5" />
                     <span>{t(row.dataGapNote, lang)}</span>
                   </p>
                 )}
@@ -984,15 +985,15 @@ export const ComparePage: React.FC<ComparePageProps> = ({
       )}
 
       {/* Investment Cost & Facility Rules Comparison */}
-      <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+      <section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line-soft pb-4">
           <div className="space-y-1">
-            <h3 className="text-base font-bold text-[#0B192C]">
+            <h3 className="text-base font-bold text-ink">
               {lang === 'ar'
                 ? 'مقارنة التكاليف المرتبطة بالاستثمار والتسهيلات التشغيلية'
                 : 'Investment-Related Costs & Operational Facility Rules'}
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-ink-subtle">
               {lang === 'ar'
                 ? 'تشمل الأراضي، الضرائب، الجمارك، المرافق والتدريب، وإجراءات التأسيس وتحويل الأرباح وفق النصوص الموثقة.'
                 : 'Covers land usufruct, tax reliefs, customs friction, utility/training subsidies, and repatriation rules.'}
@@ -1012,10 +1013,10 @@ export const ComparePage: React.FC<ComparePageProps> = ({
 
         <div className="space-y-3">
           {COST_FACTORS_DATA.map((cost) => (
-            <div key={cost.id} className="border border-slate-200 rounded-xl p-4 space-y-3">
+            <div key={cost.id} className="border border-line rounded-xl p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-sm font-bold text-[#0B192C]">{t(cost.category, lang)}</h4>
-                <span className="text-[11px] text-slate-400">
+                <h4 className="text-sm font-bold text-ink">{t(cost.category, lang)}</h4>
+                <span className="text-[11px] text-ink-subtle">
                   {cost.sourceIds
                     .map((id) => sources[id]?.name[lang])
                     .filter(Boolean)
@@ -1023,24 +1024,24 @@ export const ComparePage: React.FC<ComparePageProps> = ({
                 </span>
               </div>
               <div className="grid md:grid-cols-2 gap-3 text-xs">
-                <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-1">
-                  <p className="font-bold text-[#0B192C]">{t(UI_TEXT.common.sczoneShort, lang)}</p>
-                  <p className="text-slate-700 leading-relaxed">{t(cost.sczoneRule, lang)}</p>
+                <div className="bg-surface-2 border border-line rounded-lg p-3 space-y-1">
+                  <p className="font-bold text-ink">{t(UI_TEXT.common.sczoneShort, lang)}</p>
+                  <p className="text-ink-muted leading-relaxed">{t(cost.sczoneRule, lang)}</p>
                 </div>
-                <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-1">
-                  <p className="font-bold text-emerald-800">{t(UI_TEXT.common.jafzaShort, lang)}</p>
-                  <p className="text-slate-700 leading-relaxed">{t(cost.jafzaRule, lang)}</p>
+                <div className="bg-surface-2 border border-line rounded-lg p-3 space-y-1">
+                  <p className="font-bold text-success-ink">{t(UI_TEXT.common.jafzaShort, lang)}</p>
+                  <p className="text-ink-muted leading-relaxed">{t(cost.jafzaRule, lang)}</p>
                 </div>
               </div>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                <span className="font-semibold text-[#0B192C]">
+              <p className="text-xs text-ink-muted leading-relaxed">
+                <span className="font-semibold text-ink">
                   {lang === 'ar' ? 'الدلالة الاستثمارية: ' : 'Investor Takeaway: '}
                 </span>
                 {t(cost.investorImplication, lang)}
               </p>
               {cost.dataGapNote && (
-                <p className="text-[11px] text-amber-800 bg-amber-50/70 border border-amber-200 rounded-lg px-3 py-2 flex items-start gap-1.5">
-                  <AlertTriangle className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" />
+                <p className="text-[11px] text-warn-ink bg-warn-soft/70 border border-warn-line rounded-lg px-3 py-2 flex items-start gap-1.5">
+                  <AlertTriangle className="w-3.5 h-3.5 text-warn shrink-0 mt-0.5" />
                   <span>{t(cost.dataGapNote, lang)}</span>
                 </p>
               )}
@@ -1050,10 +1051,10 @@ export const ComparePage: React.FC<ComparePageProps> = ({
       </section>
 
       {/* Target Markets & Trade Agreements Comparison */}
-      <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
-        <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-          <Globe2 className="w-5 h-5 text-emerald-700" />
-          <h3 className="text-base font-bold text-[#0B192C]">
+      <section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-4">
+        <div className="flex items-center gap-2 border-b border-line-soft pb-3">
+          <Globe2 className="w-5 h-5 text-success" />
+          <h3 className="text-base font-bold text-ink">
             {lang === 'ar'
               ? 'مقارنة النفاذ إلى الأسواق المستهدفة واتفاقيات التجارة'
               : 'Target Market Access & Trade Agreement Comparison'}
@@ -1061,10 +1062,10 @@ export const ComparePage: React.FC<ComparePageProps> = ({
         </div>
         <div className="grid md:grid-cols-2 gap-4">
           {TARGET_MARKETS_DATA.map((mkt) => (
-            <div key={mkt.id} className="border border-slate-200 rounded-xl p-4 space-y-2.5">
+            <div key={mkt.id} className="border border-line rounded-xl p-4 space-y-2.5">
               <div className="flex items-start justify-between gap-2">
-                <h4 className="text-sm font-bold text-[#0B192C]">{t(mkt.label, lang)}</h4>
-                <span className="text-[11px] font-semibold text-emerald-800 shrink-0">
+                <h4 className="text-sm font-bold text-ink">{t(mkt.label, lang)}</h4>
+                <span className="text-[11px] font-semibold text-success-ink shrink-0">
                   {mkt.advantageZone === 'sczone'
                     ? lang === 'ar'
                       ? 'أفضلية SCZone'
@@ -1078,21 +1079,23 @@ export const ComparePage: React.FC<ComparePageProps> = ({
                         : 'Balanced'}
                 </span>
               </div>
-              <p className="text-xs text-slate-600 leading-relaxed">{t(mkt.description, lang)}</p>
+              <p className="text-xs text-ink-muted leading-relaxed">{t(mkt.description, lang)}</p>
               <div className="space-y-2 text-xs">
-                <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
-                  <span className="font-bold text-[#0B192C]">SCZone: </span>
-                  <span className="text-slate-700">{t(mkt.sczoneAccess, lang)}</span>
+                <div className="bg-surface-2 border border-line rounded-lg p-2.5">
+                  <span className="font-bold text-ink">SCZone: </span>
+                  <span className="text-ink-muted">{t(mkt.sczoneAccess, lang)}</span>
                 </div>
-                <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
-                  <span className="font-bold text-emerald-800">JAFZA: </span>
-                  <span className="text-slate-700">{t(mkt.jafzaAccess, lang)}</span>
+                <div className="bg-surface-2 border border-line rounded-lg p-2.5">
+                  <span className="font-bold text-success-ink">JAFZA: </span>
+                  <span className="text-ink-muted">{t(mkt.jafzaAccess, lang)}</span>
                 </div>
               </div>
             </div>
           ))}
         </div>
       </section>
+
+      <MicroChannelsComparison lang={lang} />
     </div>
   );
 };

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useExplainSnapshot } from '../context/ExplainContext';
 import { useInvestorProfile } from '../context/InvestorProfileContext';
 import { EGYPT_JOINT_STOCK_REQUIREMENT, evaluateCapitalGate } from '../data/capitalRequirements';
-import { FX_FROM_USD, formatMoney } from '../utils/money';
+import { FX_FROM_USD, formatMoney, toUsd } from '../utils/money';
 import {
   AlertTriangle,
   BookOpen,
@@ -48,6 +48,39 @@ import {
   StaggerCard,
   StaggerSection,
 } from '../components/MotionPrimitives';
+
+/** Published-floor notice: shown in both the simple and the advanced results. */
+const PublishedFloorNotice: React.FC<{ lang: Language; enteredEgp: number; currency: CurrencyCode }> = ({
+  lang,
+  enteredEgp,
+  currency,
+}) => {
+  const floorEgp = EGYPT_JOINT_STOCK_REQUIREMENT.amountLocal ?? 0;
+  if (!Number.isFinite(enteredEgp) || enteredEgp <= 0 || enteredEgp >= floorEgp) return null;
+  return (
+    <div className="bg-warn-soft border border-warn-line rounded-2xl p-4 space-y-1.5 text-xs text-warn-ink">
+      <p className="font-bold">
+        {lang === 'ar'
+          ? `تنبيه: المبلغ اللي كتبته (${formatMoney(enteredEgp / FX_FROM_USD.EGP, currency, lang)}) أقل من الحد المنشور لتأسيس شركة مساهمة (${formatMoney(floorEgp / FX_FROM_USD.EGP, currency, lang)})`
+          : `Note: the amount you entered (${formatMoney(enteredEgp / FX_FROM_USD.EGP, currency, lang)}) is below the published joint-stock company minimum (${formatMoney(floorEgp / FX_FROM_USD.EGP, currency, lang)})`}
+      </p>
+      <p className="leading-relaxed">
+        {lang === 'ar'
+          ? 'الحساب ده نموذج رياضي على أرقامك، مش دليل إن المشروع قابل للتأسيس أو الترخيص. المنطقتان مش بينشروا حد أدنى للنشاط، لكن الترخيص بيحتاج إثبات تمويل وخطة عمل.'
+          : 'This calculation is a mathematical model on your numbers, not proof the project can be incorporated or licensed. Neither zone publishes an activity minimum, but a licence needs evidence of funding and a business plan.'}
+      </p>
+      <a
+        href={EGYPT_JOINT_STOCK_REQUIREMENT.sourceUrl}
+        target="_blank"
+        rel="noreferrer"
+        className="underline"
+      >
+        {lang === 'ar' ? 'المصدر: ' : 'Source: '}
+        {EGYPT_JOINT_STOCK_REQUIREMENT.sourceName[lang]}
+      </a>
+    </div>
+  );
+};
 
 interface CalculatorPageProps {
   lang: Language;
@@ -792,12 +825,17 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     URL.revokeObjectURL(url);
   };
 
+  const enteredEgpValue = toUsd(Number(initialInvestment), currency) * FX_FROM_USD.EGP;
+  const publishedFloorEgp = EGYPT_JOINT_STOCK_REQUIREMENT.amountLocal ?? 0;
+  const belowPublishedFloor =
+    Number.isFinite(enteredEgpValue) && enteredEgpValue > 0 && enteredEgpValue < publishedFloorEgp;
+
   return (
     <div className="space-y-6">
       {/* Top Mode Toggle & Print Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-4 no-print">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-surface border border-line rounded-2xl p-4 no-print">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex p-1 bg-amber-50 border border-amber-200 rounded-xl w-fit">
+          <div className="inline-flex p-1 bg-warn-soft border border-warn-line rounded-xl w-fit">
             <button
               type="button"
               onClick={() => {
@@ -806,8 +844,8 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
               }}
               className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                 simpleCalc && calcMode === 'single'
-                  ? 'bg-[#0B192C] text-amber-300 shadow-sm'
-                  : 'text-slate-700 hover:text-[#0B192C]'
+                  ? 'bg-brand text-amber-300 shadow-sm'
+                  : 'text-ink-muted hover:text-ink'
               }`}
             >
               {lang === 'ar' ? 'الوضع البسيط (للمبتدئين)' : 'Simple Calculator'}
@@ -817,8 +855,8 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
               onClick={() => toggleSimpleCalc(false)}
               className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                 !simpleCalc
-                  ? 'bg-[#0B192C] text-amber-300 shadow-sm'
-                  : 'text-slate-700 hover:text-[#0B192C]'
+                  ? 'bg-brand text-amber-300 shadow-sm'
+                  : 'text-ink-muted hover:text-ink'
               }`}
             >
               {lang === 'ar' ? 'الحسابات المتقدمة (NPV · IRR)' : 'Advanced (NPV · IRR)'}
@@ -826,14 +864,14 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
           </div>
 
           {!simpleCalc && (
-            <div className="inline-flex p-1 bg-slate-100 rounded-xl w-fit">
+            <div className="inline-flex p-1 bg-surface-3 rounded-xl w-fit">
               <button
                 type="button"
                 onClick={() => setCalcMode('single')}
                 className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                   calcMode === 'single'
-                    ? 'bg-[#0B192C] text-white shadow-sm'
-                    : 'text-slate-600 hover:text-[#0B192C]'
+                    ? 'bg-brand text-white shadow-sm'
+                    : 'text-ink-muted hover:text-ink'
                 }`}
               >
                 {lang === 'ar' ? 'نموذج منطقة واحدة' : 'Single Zone Model'}
@@ -844,7 +882,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 className={`min-h-[36px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                   calcMode === 'compare_hubs'
                     ? 'bg-emerald-700 text-white shadow-sm'
-                    : 'text-slate-600 hover:text-[#0B192C]'
+                    : 'text-ink-muted hover:text-ink'
                 }`}
               >
                 <GitCompareArrows className="w-3.5 h-3.5" />
@@ -857,9 +895,9 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
         <MotionButton
           type="button"
           onClick={() => window.print()}
-          className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-[#0B192C] text-xs font-semibold cursor-pointer whitespace-nowrap"
+          className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-line hover:bg-surface-2 text-ink text-xs font-semibold cursor-pointer whitespace-nowrap"
         >
-          <Printer className="w-3.5 h-3.5 text-emerald-700" />
+          <Printer className="w-3.5 h-3.5 text-success" />
           <span>{lang === 'ar' ? 'طباعة / حفظ PDF' : 'Print / Save PDF'}</span>
         </MotionButton>
       </div>
@@ -868,9 +906,9 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       <motion.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-amber-50/80 border border-amber-200 rounded-xl p-4 flex items-start gap-3 text-xs sm:text-sm text-amber-950"
+        className="bg-warn-soft/80 border border-warn-line rounded-xl p-4 flex items-start gap-3 text-xs sm:text-sm text-warn-ink"
       >
-        <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+        <AlertTriangle className="w-4 h-4 text-warn shrink-0 mt-0.5" />
         <p className="leading-relaxed">
           {lang === 'ar'
             ? 'تنبيه هام: كافة النتائج الصادرة عن الحاسبة تقديرية وتعتمد كليًا على افتراضات المستثمر المدخلة، ولا تمثل ضمانًا للأرباح. يُحظر خلط العملات داخل الحساب الواحد؛ لذا يجب إدخال كافة التدفقات والتكاليف بالعملة المختارة نفسها.'
@@ -899,15 +937,15 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
         <motion.div
           initial={{ opacity: 0, y: -6 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 flex items-center gap-2.5 text-xs sm:text-sm text-emerald-900 no-print"
+          className="bg-success-soft border border-success-line rounded-xl p-3.5 flex items-center gap-2.5 text-xs sm:text-sm text-success-ink no-print"
         >
-          <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+          <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
           <span>{saveNotice}</span>
         </motion.div>
       )}
 
       {saveError && (
-        <div className="bg-red-50 border border-red-200 rounded-xl p-3.5 text-xs sm:text-sm text-red-900 no-print">
+        <div className="bg-danger-soft border border-danger-line rounded-xl p-3.5 text-xs sm:text-sm text-danger-ink no-print">
           {saveError}
         </div>
       )}
@@ -918,21 +956,21 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.28 }}
-          className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5"
+          className="lg:col-span-5 bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-5"
         >
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div className="flex items-center justify-between border-b border-line-soft pb-3">
             <div className="flex items-center gap-2">
-              <AnimatedIconBadge className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700">
+              <AnimatedIconBadge className="w-8 h-8 rounded-lg bg-success-soft text-success">
                 <Calculator className="w-4 h-4" />
               </AnimatedIconBadge>
-              <h2 className="text-base font-bold text-[#0B192C]">
+              <h2 className="text-base font-bold text-ink">
                 {lang === 'ar' ? 'مدخلات المشروع والافتراضات' : 'Project Inputs & Assumptions'}
               </h2>
             </div>
             <MotionButton
               type="button"
               onClick={resetDefaults}
-              className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-[#0B192C] cursor-pointer no-print"
+              className="inline-flex items-center gap-1 text-xs font-medium text-ink-subtle hover:text-ink cursor-pointer no-print"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>{lang === 'ar' ? 'افتراضي' : 'Reset'}</span>
@@ -941,7 +979,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
 
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
+              <label className="block text-xs font-semibold text-ink-muted mb-1">
                 {lang === 'ar' ? 'اسم المشروع الافتراضي' : 'Project Name'}
               </label>
               <input
@@ -952,26 +990,26 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   setNameDirty(true);
                   setProjectName(e.target.value);
                 }}
-                className="w-full min-h-[44px] px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B192C]"
+                className="w-full min-h-[44px] px-3 py-2 text-sm border border-line rounded-lg focus:outline-none focus:border-brand"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                <label className="block text-xs font-semibold text-ink-muted mb-1">
                   {lang === 'ar' ? 'المنطقة المستهدفة' : 'Target Zone'}
                 </label>
                 <select
                   value={zoneId}
                   onChange={(e) => handleZoneChange(e.target.value as ZoneId)}
-                  className="w-full min-h-[44px] px-3 py-2 text-sm border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
+                  className="w-full min-h-[44px] px-3 py-2 text-sm border border-line rounded-lg bg-surface-2 focus:bg-surface focus:outline-none focus:border-brand"
                 >
                   <option value="sczone">SCZone (Egypt)</option>
                   <option value="jafza">JAFZA (Dubai, UAE)</option>
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                <label className="block text-xs font-semibold text-ink-muted mb-1">
                   {lang === 'ar' ? 'القطاع الاستثماري' : 'Target Sector'}
                 </label>
                 <input
@@ -982,20 +1020,20 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                     setSectorDirty(true);
                     setSector(e.target.value);
                   }}
-                  className="w-full min-h-[44px] px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B192C]"
+                  className="w-full min-h-[44px] px-3 py-2 text-sm border border-line rounded-lg focus:outline-none focus:border-brand"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                <label className="block text-xs font-semibold text-ink-muted mb-1">
                   {lang === 'ar' ? 'العملة الموحدة للحساب' : 'Unified Currency'}
                 </label>
                 <select
                   value={currency}
                   onChange={(e) => handleCurrencyChange(e.target.value as CurrencyCode)}
-                  className="w-full min-h-[44px] px-3 py-2 text-sm border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
+                  className="w-full min-h-[44px] px-3 py-2 text-sm border border-line rounded-lg bg-surface-2 focus:bg-surface focus:outline-none focus:border-brand"
                 >
                   <option value="USD">USD ($)</option>
                   <option value="EGP">EGP (ج.م)</option>
@@ -1003,7 +1041,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                <label className="block text-xs font-semibold text-ink-muted mb-1">
                   {lang === 'ar' ? 'مدة المشروع (1–25 سنة)' : 'Duration (1–25 yrs)'}
                 </label>
                 <input
@@ -1013,57 +1051,21 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   max={25}
                   value={durationYears}
                   onChange={(e) => setDurationYears(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 text-sm font-mono-num border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B192C]"
+                  className="w-full min-h-[44px] px-3 py-2 text-sm font-mono-num border border-line rounded-lg focus:outline-none focus:border-brand"
                 />
               </div>
             </div>
 
-            <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-lg p-2.5 leading-relaxed">
+            <p className="text-[11px] text-ink-subtle bg-surface-2 border border-line rounded-lg p-2.5 leading-relaxed">
               {lang === 'ar'
                 ? 'الحاسبة مش بتفترض مبيعاتك ولا مصاريفك. الأرقام اللي هتكتبها هنا هي اللي بتتحسب، والنتيجة بتتغيّر معاها.'
                 : 'The calculator does not assume your sales or costs. Only the numbers you type here are used, and the result moves with them.'}
             </p>
 
-            {(() => {
-              const entered = Number(initialInvestment);
-              if (!Number.isFinite(entered) || entered <= 0) return null;
-              const enteredEgp = entered * FX_FROM_USD[currency];
-              if (enteredEgp >= (EGYPT_JOINT_STOCK_REQUIREMENT.amountLocal ?? 0)) return null;
-              return (
-                <div className="bg-amber-50 border border-amber-300 rounded-lg p-2.5 space-y-1 text-[11px] text-amber-950">
-                  <p className="font-bold">
-                    {lang === 'ar'
-                      ? `المبلغ ده أقل من الحد المنشور لتأسيس شركة مساهمة (${formatMoney(
-                          (EGYPT_JOINT_STOCK_REQUIREMENT.amountLocal ?? 0) / FX_FROM_USD.EGP,
-                          currency,
-                          lang
-                        )})`
-                      : `This amount is below the published joint-stock company minimum (${formatMoney(
-                          (EGYPT_JOINT_STOCK_REQUIREMENT.amountLocal ?? 0) / FX_FROM_USD.EGP,
-                          currency,
-                          lang
-                        )})`}
-                  </p>
-                  <p className="leading-relaxed">
-                    {lang === 'ar'
-                      ? 'الحساب اللي تحت نموذج رياضي على أرقامك، مش دليل إن المشروع قابل للتأسيس أو الترخيص. المنطقتان مش بينشروا حد أدنى للنشاط، لكن الترخيص بيحتاج إثبات تمويل وخطة عمل.'
-                      : 'The calculation below is a mathematical model on your numbers, not proof the project can be incorporated or licensed. Neither zone publishes an activity minimum, but a licence needs evidence of funding and a business plan.'}
-                  </p>
-                  <a
-                    href={EGYPT_JOINT_STOCK_REQUIREMENT.sourceUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline"
-                  >
-                    {lang === 'ar' ? 'المصدر: ' : 'Source: '}
-                    {EGYPT_JOINT_STOCK_REQUIREMENT.sourceName[lang]}
-                  </a>
-                </div>
-              );
-            })()}
+
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
+              <label className="block text-xs font-semibold text-ink-muted mb-1">
                 {simpleCalc
                   ? lang === 'ar'
                     ? `رأس المال اللي هتبدأ بيه (${currency})`
@@ -1079,13 +1081,13 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 value={initialInvestment}
                 placeholder={lang === 'ar' ? 'اكتب المبلغ' : 'Enter amount'}
                 onChange={(e) => setInitialInvestment(e.target.value)}
-                className="w-full min-h-[44px] px-3 py-2 text-sm font-mono-num border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B192C]"
+                className="w-full min-h-[44px] px-3 py-2 text-sm font-mono-num border border-line rounded-lg focus:outline-none focus:border-brand"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                <label className="block text-xs font-semibold text-ink-muted mb-1">
                   {simpleCalc
                     ? lang === 'ar'
                       ? `المبيعات المتوقعة في السنة (${currency})`
@@ -1101,11 +1103,11 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   value={annualRevenue}
                   placeholder={lang === 'ar' ? 'مبيعاتك المتوقعة' : 'Your expected sales'}
                   onChange={(e) => setAnnualRevenue(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 text-sm font-mono-num border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B192C]"
+                  className="w-full min-h-[44px] px-3 py-2 text-sm font-mono-num border border-line rounded-lg focus:outline-none focus:border-brand"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                <label className="block text-xs font-semibold text-ink-muted mb-1">
                   {simpleCalc
                     ? lang === 'ar'
                       ? `المصاريف السنوية المتوقعة (${currency})`
@@ -1121,7 +1123,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   value={annualOpex}
                   placeholder={lang === 'ar' ? 'مصاريفك المتوقعة' : 'Your expected costs'}
                   onChange={(e) => setAnnualOpex(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 text-sm font-mono-num border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B192C]"
+                  className="w-full min-h-[44px] px-3 py-2 text-sm font-mono-num border border-line rounded-lg focus:outline-none focus:border-brand"
                 />
               </div>
             </div>
@@ -1131,7 +1133,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                <label className="block text-xs font-semibold text-ink-muted mb-1">
                   {lang === 'ar' ? 'نمو الإيرادات السنوي (%)' : 'Revenue Growth (%)'}
                 </label>
                 <input
@@ -1140,11 +1142,11 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   step="0.5"
                   value={revenueGrowthPct}
                   onChange={(e) => setRevenueGrowthPct(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 text-sm font-mono-num border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B192C]"
+                  className="w-full min-h-[44px] px-3 py-2 text-sm font-mono-num border border-line rounded-lg focus:outline-none focus:border-brand"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                <label className="block text-xs font-semibold text-ink-muted mb-1">
                   {lang === 'ar' ? 'نمو التشغيل السنوي (%)' : 'OpEx Growth (%)'}
                 </label>
                 <input
@@ -1153,14 +1155,14 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   step="0.5"
                   value={opexGrowthPct}
                   onChange={(e) => setOpexGrowthPct(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 text-sm font-mono-num border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B192C]"
+                  className="w-full min-h-[44px] px-3 py-2 text-sm font-mono-num border border-line rounded-lg focus:outline-none focus:border-brand"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                <label className="block text-xs font-semibold text-ink-muted mb-1">
                   {lang === 'ar' ? 'معدل الخصم (%)' : 'Discount Rate (%)'}
                 </label>
                 <input
@@ -1171,11 +1173,11 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   max={100}
                   value={discountRatePct}
                   onChange={(e) => setDiscountRatePct(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 text-sm font-mono-num border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B192C]"
+                  className="w-full min-h-[44px] px-3 py-2 text-sm font-mono-num border border-line rounded-lg focus:outline-none focus:border-brand"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                <label className="block text-xs font-semibold text-ink-muted mb-1">
                   {lang === 'ar' ? 'الضريبة الاسمية المفترضة (%)' : 'Statutory Tax Rate (%)'}
                 </label>
                 <input
@@ -1186,7 +1188,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   max={60}
                   value={taxRatePct}
                   onChange={(e) => setTaxRatePct(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 text-sm font-mono-num border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B192C]"
+                  className="w-full min-h-[44px] px-3 py-2 text-sm font-mono-num border border-line rounded-lg focus:outline-none focus:border-brand"
                 />
               </div>
             </div>
@@ -1194,7 +1196,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
             {/* Optional Straight-Line D&A Tax Shield + Law 72/2017 Sector A */}
             <div className="pt-1 space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                <label className="block text-xs font-semibold text-ink-muted mb-1">
                   {lang === 'ar'
                     ? 'فترة الإهلاك المحاسبي D&A (سنوات — 0 لتعطيل الإهلاك)'
                     : 'Straight-Line D&A Horizon (yrs — 0 to omit D&A)'}
@@ -1206,9 +1208,9 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   max={30}
                   value={depreciationYears}
                   onChange={(e) => setDepreciationYears(e.target.value)}
-                  className="w-full min-h-[42px] px-3 py-2 text-sm font-mono-num border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B192C]"
+                  className="w-full min-h-[42px] px-3 py-2 text-sm font-mono-num border border-line rounded-lg focus:outline-none focus:border-brand"
                 />
-                <p className="text-[11px] text-slate-500 mt-1">
+                <p className="text-[11px] text-ink-subtle mt-1">
                   {lang === 'ar'
                     ? 'الإهلاك لا يُخصم من التدفق النقدي الحر بل يخفض الوعاء الضريبي مع ترحيل الخسائر تلقائيًا حتى 5 سنوات.'
                     : 'Depreciation reduces taxable income without deducting operating cash flow; losses auto-carry forward up to 5 years.'}
@@ -1216,7 +1218,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
               </div>
 
               {zoneId === 'sczone' && (
-                <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-3">
+                <div className="p-3.5 rounded-xl bg-success-soft/70 border border-success-line space-y-3">
                   <label className="flex items-start gap-3 cursor-pointer">
                     <input
                       type="checkbox"
@@ -1230,7 +1232,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                           ? 'تطبيق درع خصم 50% CAPEX (القطاع أ — قانون 72/2017)'
                           : 'Apply Law 72/2017 Sector A 50% CAPEX Tax Shield'}
                       </span>
-                      <span className="block text-[11px] text-emerald-800 leading-relaxed">
+                      <span className="block text-[11px] text-success-ink leading-relaxed">
                         {lang === 'ar'
                           ? 'يخصم حتى 50% من التكلفة الاستثمارية من صافي الأرباح (22.5%) خلال السنوات 1–7 بحد أقصى 80% من رأس المال المدفوع.'
                           : 'Deducts up to 50% of CAPEX against taxable profits (22.5%) across Years 1–7, capped at 80% of paid-up capital.'}
@@ -1239,7 +1241,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   </label>
 
                   {sectorAShieldEnabled && (
-                    <div className="pt-2 border-t border-emerald-200/80 grid grid-cols-1 sm:grid-cols-2 gap-2 items-center">
+                    <div className="pt-2 border-t border-success-line/80 grid grid-cols-1 sm:grid-cols-2 gap-2 items-center">
                       <div>
                         <label className="block text-[11px] font-semibold text-emerald-950 mb-1">
                           {lang === 'ar'
@@ -1254,11 +1256,11 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                           step={5}
                           value={paidUpCapitalPct}
                           onChange={(e) => setPaidUpCapitalPct(e.target.value)}
-                          className="w-full min-h-[38px] px-2.5 py-1.5 text-xs font-mono-num bg-white border border-emerald-300 rounded-lg focus:outline-none focus:border-emerald-700"
+                          className="w-full min-h-[38px] px-2.5 py-1.5 text-xs font-mono-num bg-surface border border-success-line rounded-lg focus:outline-none focus:border-emerald-700"
                         />
                       </div>
-                      <div className="text-[11px] text-emerald-900 font-mono-num bg-white/80 rounded-lg px-2.5 py-2 border border-emerald-200/80">
-                        <span className="block text-[10px] text-emerald-700">
+                      <div className="text-[11px] text-success-ink font-mono-num bg-surface/80 rounded-lg px-2.5 py-2 border border-success-line/80">
+                        <span className="block text-[10px] text-success">
                           {lang === 'ar' ? 'السقف الفعلي للدرع الضريبي:' : 'Effective Shield Ceiling:'}
                         </span>
                         <strong>
@@ -1275,8 +1277,8 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
             </div>
 
             {/* Tax Assumption Presets */}
-            <div className="pt-2 border-t border-slate-100 space-y-2 no-print">
-              <p className="text-[11px] font-semibold text-slate-500">
+            <div className="pt-2 border-t border-line-soft space-y-2 no-print">
+              <p className="text-[11px] font-semibold text-ink-subtle">
                 {lang === 'ar'
                   ? 'اختبار سيناريو ضريبي سريع:'
                   : 'Quick Tax Regime Preset:'}
@@ -1320,8 +1322,8 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                       zoneId === preset.zone &&
                       taxRatePct === preset.rate &&
                       sectorAShieldEnabled === preset.shield
-                        ? 'bg-[#0B192C] text-white border-[#0B192C]'
-                        : 'bg-slate-50 text-slate-700 border-slate-200'
+                        ? 'bg-brand text-white border-brand'
+                        : 'bg-surface-2 text-ink-muted border-line'
                     }`}
                   >
                     {preset.label}
@@ -1333,14 +1335,14 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
             )}
 
             {/* Save & Export Actions */}
-            <div className="pt-2 border-t border-slate-100 space-y-2.5 no-print">
+            <div className="pt-2 border-t border-line-soft space-y-2.5 no-print">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {canUpdateInPlace && user ? (
                   <MotionButton
                     type="button"
                     disabled={saving || !parsed.isValid}
                     onClick={() => void handleSaveScenario('update')}
-                    className="min-h-[44px] inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-[#0B192C] hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                    className="min-h-[44px] inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-brand hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                   >
                     <Save className="w-4 h-4 text-emerald-400" />
                     <span>
@@ -1381,9 +1383,9 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   type="button"
                   disabled={!parsed.isValid}
                   onClick={handleExportScheduleCsv}
-                  className="min-h-[44px] inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-[#0B192C] text-xs font-semibold cursor-pointer disabled:opacity-50"
+                  className="min-h-[44px] inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl border border-line hover:bg-surface-2 text-ink text-xs font-semibold cursor-pointer disabled:opacity-50"
                 >
-                  <Download className="w-4 h-4 text-emerald-700" />
+                  <Download className="w-4 h-4 text-success" />
                   <span>{lang === 'ar' ? 'تصدير CSV' : 'Export CSV'}</span>
                 </MotionButton>
               </div>
@@ -1393,9 +1395,9 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   type="button"
                   disabled={saving || !parsed.isValid}
                   onClick={() => void handleSaveScenario('new')}
-                  className="w-full min-h-[38px] inline-flex items-center justify-center gap-2 px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-50 text-emerald-900 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                  className="w-full min-h-[38px] inline-flex items-center justify-center gap-2 px-3 py-1.5 rounded-lg border border-success-line bg-success-soft/70 hover:bg-success-soft text-success-ink text-xs font-semibold cursor-pointer disabled:opacity-50"
                 >
-                  <BookmarkPlus className="w-3.5 h-3.5 text-emerald-700" />
+                  <BookmarkPlus className="w-3.5 h-3.5 text-success" />
                   <span>{lang === 'ar' ? 'حفظ كنسخة جديدة منفصلة' : 'Save as New Copy'}</span>
                 </MotionButton>
               )}
@@ -1404,7 +1406,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
             <MotionButton
               type="button"
               onClick={() => setShowEquations((v) => !v)}
-              className="w-full min-h-[40px] flex items-center justify-center gap-2 py-2 px-3 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-[#0B192C] cursor-pointer no-print"
+              className="w-full min-h-[40px] flex items-center justify-center gap-2 py-2 px-3 rounded-lg border border-line hover:bg-surface-2 text-xs font-semibold text-ink cursor-pointer no-print"
             >
               <BookOpen className="w-3.5 h-3.5" />
               <span>
@@ -1422,15 +1424,31 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
 
         {/* Results Panel */}
         <div className="lg:col-span-7 space-y-6">
-          {!parsed.isValid ? (
-            <div className="bg-white border border-red-200 rounded-2xl p-8 text-center space-y-2">
-              <AlertTriangle className="w-6 h-6 text-red-600 mx-auto" />
-              <p className="text-sm font-bold text-red-800">
+          {belowPublishedFloor ? (
+            <div className="space-y-4">
+              <PublishedFloorNotice lang={lang} enteredEgp={enteredEgpValue} currency={currency} />
+              <div className="bg-surface border border-line rounded-2xl p-6 text-center space-y-2">
+                <p className="text-sm font-bold text-ink">
+                  {lang === 'ar'
+                    ? 'مفيش نتائج معروضة تحت الحد المنشور'
+                    : 'No results are shown below the published requirement'}
+                </p>
+                <p className="text-xs text-ink-muted leading-relaxed">
+                  {lang === 'ar'
+                    ? 'المنصة مش هتحسب أرباح أو فترة استرداد لمبلغ أقل من الحد المنشور الوحيد المتاح، لأن أي رقم تحتيه هيكون تخمينًا مش نموذجًا. زوّد المبلغ أو راجع المتطلبات المنشورة قبل أي قرار.'
+                    : 'The platform will not compute profit or payback below the only published requirement, because any figure under it would be a guess rather than a model. Raise the amount or review the published requirements first.'}
+                </p>
+              </div>
+            </div>
+          ) : !parsed.isValid ? (
+            <div className="bg-surface border border-danger-line rounded-2xl p-8 text-center space-y-2">
+              <AlertTriangle className="w-6 h-6 text-danger mx-auto" />
+              <p className="text-sm font-bold text-danger-ink">
                 {lang === 'ar'
                   ? 'البيانات غير كافية أو غير صالحة للحساب'
                   : 'Insufficient or Invalid Data for Calculation'}
               </p>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-ink-muted">
                 {lang === 'ar'
                   ? 'تأكد من أن رأس المال الاستثماري أكبر من الصفر وأن مدة المشروع بين 1 و25 سنة.'
                   : 'Ensure Initial CAPEX > 0 and project duration is between 1 and 25 years.'}
@@ -1439,28 +1457,28 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
           ) : calcMode === 'compare_hubs' && dualHubComparison ? (
             <>
               {/* Dual-Hub Side-by-Side Comparison */}
-              <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div className="bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line-soft pb-4">
                   <div>
-                    <h3 className="text-base font-bold text-[#0B192C]">
+                    <h3 className="text-base font-bold text-ink">
                       {lang === 'ar'
                         ? 'المقارنة المالية المؤسسية: SCZone مقابل JAFZA'
                         : 'Institutional Dual-Hub Financial Modeling: SCZone vs JAFZA'}
                     </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs text-ink-subtle mt-0.5">
                       {lang === 'ar'
                         ? 'قارن المنطقتين مع التحكم المستقل في معدل الخصم (WACC) لكل دولة وفارق التكلفة التشغيلية.'
                         : 'Compare both corridors with independent country WACC discount rates, Sector A cap, and optional OpEx differential.'}
                     </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-lg text-[11px] font-semibold shrink-0 no-print">
+                  <div className="flex flex-wrap items-center gap-1.5 bg-surface-3 p-1 rounded-lg text-[11px] font-semibold shrink-0 no-print">
                     <button
                       type="button"
                       onClick={() => setJafzaCompareRatePct('0')}
                       className={`px-2.5 py-1 rounded-md cursor-pointer ${
                         jafzaCompareRatePct === '0'
-                          ? 'bg-[#0B192C] text-white'
-                          : 'text-slate-600'
+                          ? 'bg-brand text-white'
+                          : 'text-ink-muted'
                       }`}
                     >
                       {lang === 'ar' ? 'جافزا 0% مؤهل' : 'JAFZA 0%'}
@@ -1470,8 +1488,8 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                       onClick={() => setJafzaCompareRatePct('9')}
                       className={`px-2.5 py-1 rounded-md cursor-pointer ${
                         jafzaCompareRatePct === '9'
-                          ? 'bg-[#0B192C] text-white'
-                          : 'text-slate-600'
+                          ? 'bg-brand text-white'
+                          : 'text-ink-muted'
                       }`}
                     >
                       {lang === 'ar' ? 'جافزا 9% غير مؤهل' : 'JAFZA 9%'}
@@ -1482,7 +1500,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                       className={`px-2.5 py-1 rounded-md cursor-pointer ${
                         duelSczoneShield
                           ? 'bg-emerald-700 text-white'
-                          : 'text-slate-600'
+                          : 'text-ink-muted'
                       }`}
                     >
                       {duelSczoneShield
@@ -1497,9 +1515,9 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 </div>
 
                 {/* Institutional Differential Risk & Cost Controls */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs no-print">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-surface-2 border border-line rounded-xl p-3.5 text-xs no-print">
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    <label className="block text-[11px] font-semibold text-ink-muted mb-1">
                       {lang === 'ar' ? 'معدل خصم WACC — SCZone (%)' : 'SCZone WACC Discount (%)'}
                     </label>
                     <input
@@ -1509,11 +1527,11 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                       max={100}
                       value={duelSczoneWaccPct}
                       onChange={(e) => setDuelSczoneWaccPct(e.target.value)}
-                      className="w-full min-h-[38px] px-2.5 py-1.5 font-mono-num bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B192C]"
+                      className="w-full min-h-[38px] px-2.5 py-1.5 font-mono-num bg-surface border border-line rounded-lg focus:outline-none focus:border-brand"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    <label className="block text-[11px] font-semibold text-ink-muted mb-1">
                       {lang === 'ar' ? 'معدل خصم WACC — JAFZA (%)' : 'JAFZA WACC Discount (%)'}
                     </label>
                     <input
@@ -1523,11 +1541,11 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                       max={100}
                       value={duelJafzaWaccPct}
                       onChange={(e) => setDuelJafzaWaccPct(e.target.value)}
-                      className="w-full min-h-[38px] px-2.5 py-1.5 font-mono-num bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B192C]"
+                      className="w-full min-h-[38px] px-2.5 py-1.5 font-mono-num bg-surface border border-line rounded-lg focus:outline-none focus:border-brand"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    <label className="block text-[11px] font-semibold text-ink-muted mb-1">
                       {lang === 'ar' ? 'فارق تشغيل JAFZA عن SCZone (%)' : 'JAFZA vs SCZone OpEx Delta (%)'}
                     </label>
                     <input
@@ -1537,17 +1555,17 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                       max={300}
                       value={duelJafzaOpexDeltaPct}
                       onChange={(e) => setDuelJafzaOpexDeltaPct(e.target.value)}
-                      className="w-full min-h-[38px] px-2.5 py-1.5 font-mono-num bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B192C]"
+                      className="w-full min-h-[38px] px-2.5 py-1.5 font-mono-num bg-surface border border-line rounded-lg focus:outline-none focus:border-brand"
                     />
                   </div>
                 </div>
 
                 <div className="grid sm:grid-cols-2 gap-4">
                   {/* SCZone Card */}
-                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-3">
+                  <div className="rounded-xl border border-success-line bg-success-soft/40 p-4 space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-bold text-[#0B192C]">SCZone (Egypt)</span>
-                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-900">
+                      <span className="text-sm font-bold text-ink">SCZone (Egypt)</span>
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-100 text-success-ink">
                         {duelSczoneShield
                           ? lang === 'ar'
                             ? '22.5% + درع أ'
@@ -1557,32 +1575,32 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                     </div>
                     <div className="space-y-2 text-xs">
                       <div className="flex justify-between">
-                        <span className="text-slate-600">{lang === 'ar' ? 'صافي القيمة الحالية (NPV)' : 'NPV'}</span>
-                        <span className={`font-bold font-mono-num ${dualHubComparison.scz.npv >= 0 ? 'text-emerald-700' : 'text-red-700'}`}>
+                        <span className="text-ink-muted">{lang === 'ar' ? 'صافي القيمة الحالية (NPV)' : 'NPV'}</span>
+                        <span className={`font-bold font-mono-num ${dualHubComparison.scz.npv >= 0 ? 'text-success' : 'text-danger'}`}>
                           {fmtMoney(dualHubComparison.scz.npv)}
                         </span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-slate-600">{lang === 'ar' ? 'مؤشر الربحية (PI)' : 'Profitability Index (PI)'}</span>
-                        <span className="font-bold font-mono-num text-[#0B192C]">
+                        <span className="text-ink-muted">{lang === 'ar' ? 'مؤشر الربحية (PI)' : 'Profitability Index (PI)'}</span>
+                        <span className="font-bold font-mono-num text-ink">
                           {dualHubComparison.scz.profitabilityIndex.toFixed(2)}x
                         </span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-slate-600">{lang === 'ar' ? 'معدل العائد الداخلي (IRR)' : 'IRR'}</span>
-                        <span className="font-bold font-mono-num text-[#0B192C]">
+                        <span className="text-ink-muted">{lang === 'ar' ? 'معدل العائد الداخلي (IRR)' : 'IRR'}</span>
+                        <span className="font-bold font-mono-num text-ink">
                           {dualHubComparison.scz.irrPct !== null ? `${dualHubComparison.scz.irrPct.toFixed(2)}%` : '—'}
                         </span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-slate-600">{lang === 'ar' ? 'العائد الإجمالي (ROI)' : 'Total ROI'}</span>
-                        <span className="font-bold font-mono-num text-[#0B192C]">
+                        <span className="text-ink-muted">{lang === 'ar' ? 'العائد الإجمالي (ROI)' : 'Total ROI'}</span>
+                        <span className="font-bold font-mono-num text-ink">
                           {dualHubComparison.scz.roiPct.toFixed(1)}%
                         </span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-slate-600">{lang === 'ar' ? 'فترة الاسترداد (البسيط / المخصوم)' : 'Payback (Simple / Disc.)'}</span>
-                        <span className="font-mono-num font-semibold text-[#0B192C]">
+                        <span className="text-ink-muted">{lang === 'ar' ? 'فترة الاسترداد (البسيط / المخصوم)' : 'Payback (Simple / Disc.)'}</span>
+                        <span className="font-mono-num font-semibold text-ink">
                           {dualHubComparison.scz.simplePayback !== null
                             ? `${dualHubComparison.scz.simplePayback.toFixed(1)}`
                             : '—'}
@@ -1594,9 +1612,9 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                               : 'Beyond'}
                         </span>
                       </div>
-                      <div className="flex justify-between border-t border-emerald-200/80 pt-2">
-                        <span className="text-slate-600">{lang === 'ar' ? 'الضريبة الفعلية / الوفورات' : 'Eff. Tax / Shield Saved'}</span>
-                        <span className="font-mono-num font-semibold text-emerald-800">
+                      <div className="flex justify-between border-t border-success-line/80 pt-2">
+                        <span className="text-ink-muted">{lang === 'ar' ? 'الضريبة الفعلية / الوفورات' : 'Eff. Tax / Shield Saved'}</span>
+                        <span className="font-mono-num font-semibold text-success-ink">
                           {dualHubComparison.scz.effectiveTaxRatePct.toFixed(1)}% / +{fmtMoney(dualHubComparison.scz.totalTaxSaved)}
                         </span>
                       </div>
@@ -1604,10 +1622,10 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   </div>
 
                   {/* JAFZA Card */}
-                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                  <div className="rounded-xl border border-line bg-surface-2/70 p-4 space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-bold text-[#0B192C]">JAFZA (Dubai, UAE)</span>
-                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-200 text-[#0B192C]">
+                      <span className="text-sm font-bold text-ink">JAFZA (Dubai, UAE)</span>
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-surface-3 text-ink">
                         {jafzaCompareRatePct === '0'
                           ? lang === 'ar'
                             ? '0% دخل مؤهل'
@@ -1619,32 +1637,32 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                     </div>
                     <div className="space-y-2 text-xs">
                       <div className="flex justify-between">
-                        <span className="text-slate-600">{lang === 'ar' ? 'صافي القيمة الحالية (NPV)' : 'NPV'}</span>
-                        <span className={`font-bold font-mono-num ${dualHubComparison.jaf.npv >= 0 ? 'text-emerald-700' : 'text-red-700'}`}>
+                        <span className="text-ink-muted">{lang === 'ar' ? 'صافي القيمة الحالية (NPV)' : 'NPV'}</span>
+                        <span className={`font-bold font-mono-num ${dualHubComparison.jaf.npv >= 0 ? 'text-success' : 'text-danger'}`}>
                           {fmtMoney(dualHubComparison.jaf.npv)}
                         </span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-slate-600">{lang === 'ar' ? 'مؤشر الربحية (PI)' : 'Profitability Index (PI)'}</span>
-                        <span className="font-bold font-mono-num text-[#0B192C]">
+                        <span className="text-ink-muted">{lang === 'ar' ? 'مؤشر الربحية (PI)' : 'Profitability Index (PI)'}</span>
+                        <span className="font-bold font-mono-num text-ink">
                           {dualHubComparison.jaf.profitabilityIndex.toFixed(2)}x
                         </span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-slate-600">{lang === 'ar' ? 'معدل العائد الداخلي (IRR)' : 'IRR'}</span>
-                        <span className="font-bold font-mono-num text-[#0B192C]">
+                        <span className="text-ink-muted">{lang === 'ar' ? 'معدل العائد الداخلي (IRR)' : 'IRR'}</span>
+                        <span className="font-bold font-mono-num text-ink">
                           {dualHubComparison.jaf.irrPct !== null ? `${dualHubComparison.jaf.irrPct.toFixed(2)}%` : '—'}
                         </span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-slate-600">{lang === 'ar' ? 'العائد الإجمالي (ROI)' : 'Total ROI'}</span>
-                        <span className="font-bold font-mono-num text-[#0B192C]">
+                        <span className="text-ink-muted">{lang === 'ar' ? 'العائد الإجمالي (ROI)' : 'Total ROI'}</span>
+                        <span className="font-bold font-mono-num text-ink">
                           {dualHubComparison.jaf.roiPct.toFixed(1)}%
                         </span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-slate-600">{lang === 'ar' ? 'فترة الاسترداد (البسيط / المخصوم)' : 'Payback (Simple / Disc.)'}</span>
-                        <span className="font-mono-num font-semibold text-[#0B192C]">
+                        <span className="text-ink-muted">{lang === 'ar' ? 'فترة الاسترداد (البسيط / المخصوم)' : 'Payback (Simple / Disc.)'}</span>
+                        <span className="font-mono-num font-semibold text-ink">
                           {dualHubComparison.jaf.simplePayback !== null
                             ? `${dualHubComparison.jaf.simplePayback.toFixed(1)}`
                             : '—'}
@@ -1656,9 +1674,9 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                               : 'Beyond'}
                         </span>
                       </div>
-                      <div className="flex justify-between border-t border-slate-200 pt-2">
-                        <span className="text-slate-600">{lang === 'ar' ? 'الضريبة الفعلية / المسددة' : 'Eff. Tax / Tax Paid'}</span>
-                        <span className="font-mono-num font-semibold text-[#0B192C]">
+                      <div className="flex justify-between border-t border-line pt-2">
+                        <span className="text-ink-muted">{lang === 'ar' ? 'الضريبة الفعلية / المسددة' : 'Eff. Tax / Tax Paid'}</span>
+                        <span className="font-mono-num font-semibold text-ink">
                           {dualHubComparison.jaf.effectiveTaxRatePct.toFixed(1)}% / {fmtMoney(dualHubComparison.jaf.totalTaxPaid)}
                         </span>
                       </div>
@@ -1711,12 +1729,17 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
             </>
           ) : simpleCalc ? (
             <div className="space-y-5">
-              <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5">
-                <div className="space-y-1 border-b border-slate-100 pb-3">
-                  <p className="text-xs font-bold text-emerald-700">
+              <PublishedFloorNotice
+                lang={lang}
+                enteredEgp={toUsd(Number(initialInvestment), currency) * FX_FROM_USD.EGP}
+                currency={currency}
+              />
+              <div className="bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-5">
+                <div className="space-y-1 border-b border-line-soft pb-3">
+                  <p className="text-xs font-bold text-success">
                     {lang === 'ar' ? 'النتائج المالية بلغة بسيطة' : 'Your Profit & Payback in Plain Language'}
                   </p>
-                  <h3 className="text-base sm:text-lg font-bold text-[#0B192C]">
+                  <h3 className="text-base sm:text-lg font-bold text-ink">
                     {zoneId === 'sczone'
                       ? lang === 'ar'
                         ? 'تقدير الأرباح لو فتحت في قناة السويس — مصر'
@@ -1728,70 +1751,70 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 </div>
 
                 <div className="grid sm:grid-cols-2 gap-4">
-                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-1">
-                    <p className="text-xs text-slate-500">
+                  <div className="rounded-xl bg-surface-2 border border-line p-4 space-y-1">
+                    <p className="text-xs text-ink-subtle">
                       {lang === 'ar' ? 'صافي الربح في السنة الأولى (بعد الضريبة)' : 'Year 1 Net Profit (After Tax)'}
                     </p>
                     <p
                       className={`text-2xl font-bold font-mono-num ${
-                        (parsed.schedule[0]?.netCashFlow ?? 0) >= 0 ? 'text-emerald-700' : 'text-red-700'
+                        (parsed.schedule[0]?.netCashFlow ?? 0) >= 0 ? 'text-success' : 'text-danger'
                       }`}
                     >
                       {fmtMoney(parsed.schedule[0]?.netCashFlow ?? 0)}
                     </p>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-[11px] text-ink-subtle">
                       {lang === 'ar'
                         ? 'المبيعات ناقص المصاريف والضرائب التقديرية'
                         : 'Sales minus operating expenses & estimated tax'}
                     </p>
                   </div>
 
-                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-1">
-                    <p className="text-xs text-slate-500">
+                  <div className="rounded-xl bg-surface-2 border border-line p-4 space-y-1">
+                    <p className="text-xs text-ink-subtle">
                       {lang === 'ar' ? 'هترجع فلوسك بعد كام سنة؟' : 'When Do You Recover Your Budget?'}
                     </p>
-                    <p className="text-2xl font-bold font-mono-num text-[#0B192C]">
+                    <p className="text-2xl font-bold font-mono-num text-ink">
                       {parsed.simplePayback !== null
                         ? `${parsed.simplePayback.toFixed(1)} ${lang === 'ar' ? 'سنة' : 'yrs'}`
                         : lang === 'ar'
                           ? 'أكثر من مدة المشروع'
                           : 'Beyond project horizon'}
                     </p>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-[11px] text-ink-subtle">
                       {lang === 'ar'
                         ? 'الوقت التقريبي لاسترداد رأس المال المدفوع'
                         : 'Approximate time to break even on initial capital'}
                     </p>
                   </div>
 
-                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-1">
-                    <p className="text-xs text-slate-500">
+                  <div className="rounded-xl bg-surface-2 border border-line p-4 space-y-1">
+                    <p className="text-xs text-ink-subtle">
                       {lang === 'ar'
                         ? `إجمالي التدفقات الصافية خلال ${numericInputs.years} سنوات`
                         : `Total Net Cash Over ${numericInputs.years} Years`}
                     </p>
-                    <p className="text-2xl font-bold font-mono-num text-[#0B192C]">
+                    <p className="text-2xl font-bold font-mono-num text-ink">
                       {fmtMoney(parsed.totalNetCashInflows)}
                     </p>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-[11px] text-ink-subtle">
                       {lang === 'ar'
                         ? `صافي المكسب بعد استرداد رأس المال: ${fmtMoney(parsed.totalNetCashInflows - parsed.capex)}`
                         : `Net gain above initial capital: ${fmtMoney(parsed.totalNetCashInflows - parsed.capex)}`}
                     </p>
                   </div>
 
-                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-1">
-                    <p className="text-xs text-slate-500">
+                  <div className="rounded-xl bg-surface-2 border border-line p-4 space-y-1">
+                    <p className="text-xs text-ink-subtle">
                       {lang === 'ar' ? 'نسبة الربح الإجمالي على رأس المال' : 'Total Return on Budget'}
                     </p>
                     <p
                       className={`text-2xl font-bold font-mono-num ${
-                        parsed.roiPct >= 0 ? 'text-emerald-700' : 'text-red-700'
+                        parsed.roiPct >= 0 ? 'text-success' : 'text-danger'
                       }`}
                     >
                       {parsed.roiPct.toFixed(1)}%
                     </p>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-[11px] text-ink-subtle">
                       {lang === 'ar'
                         ? `معدل الضريبة الفعلي: ${parsed.effectiveTaxRatePct.toFixed(1)}%`
                         : `Effective tax rate: ${parsed.effectiveTaxRatePct.toFixed(1)}%`}
@@ -1799,7 +1822,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   </div>
                 </div>
 
-                <div className="rounded-xl bg-[#0B192C] text-white p-4 space-y-2">
+                <div className="rounded-xl bg-brand text-white p-4 space-y-2">
                   <p className="text-xs font-bold text-amber-300">
                     {lang === 'ar' ? 'خلاصة بسيطة للأرقام:' : 'What This Means in Plain Terms:'}
                   </p>
@@ -1818,11 +1841,11 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-line-soft">
                   <button
                     type="button"
                     onClick={() => toggleSimpleCalc(false)}
-                    className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-[#0B192C] cursor-pointer"
+                    className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-300 bg-surface-2 hover:bg-surface-3 text-xs font-bold text-ink cursor-pointer"
                   >
                     {lang === 'ar'
                       ? 'عرض التفاصيل المتقدمة (NPV · IRR · جدول السنوات)'
@@ -1844,25 +1867,30 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
             </div>
           ) : (
             <>
+              <PublishedFloorNotice
+                lang={lang}
+                enteredEgp={toUsd(Number(initialInvestment), currency) * FX_FROM_USD.EGP}
+                currency={currency}
+              />
               {/* 4 Financial KPI Result Cards */}
               <StaggerSection className="grid sm:grid-cols-2 gap-4">
-                <StaggerCard className="bg-white border border-slate-200 rounded-2xl p-5 space-y-1">
-                  <p className="text-xs text-slate-500">
+                <StaggerCard className="bg-surface border border-line rounded-2xl p-5 space-y-1">
+                  <p className="text-xs text-ink-subtle">
                     {lang === 'ar' ? 'صافي القيمة الحالية (NPV)' : 'Net Present Value (NPV)'}
                   </p>
-                  <p className="text-[10px] text-slate-400 leading-snug">
+                  <p className="text-[10px] text-ink-subtle leading-snug">
                     {lang === 'ar'
                       ? 'قيمة المشروع بعملة النهارده بعد خصم الفايدة'
                       : 'What the project is worth today, after discounting'}
                   </p>
                   <p
                     className={`text-2xl font-bold font-mono-num ${
-                      parsed.npv >= 0 ? 'text-emerald-700' : 'text-red-700'
+                      parsed.npv >= 0 ? 'text-success' : 'text-danger'
                     }`}
                   >
                     <AnimatedNumber value={parsed.npv} format={(v) => fmtMoney(v)} durationMs={440} />
                   </p>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-ink-subtle">
                     {parsed.npv >= 0
                       ? lang === 'ar'
                         ? 'موجب وفق معدل الخصم المفترض'
@@ -1873,16 +1901,16 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   </p>
                 </StaggerCard>
 
-                <StaggerCard className="bg-white border border-slate-200 rounded-2xl p-5 space-y-1">
-                  <p className="text-xs text-slate-500">
+                <StaggerCard className="bg-surface border border-line rounded-2xl p-5 space-y-1">
+                  <p className="text-xs text-ink-subtle">
                     {lang === 'ar' ? 'معدل العائد الداخلي (IRR)' : 'Internal Rate of Return (IRR)'}
                   </p>
-                  <p className="text-[10px] text-slate-400 leading-snug">
+                  <p className="text-[10px] text-ink-subtle leading-snug">
                     {lang === 'ar'
                       ? 'العائد السنوي اللي المشروع بيحققه فعليًا'
                       : 'The yearly return the project actually earns'}
                   </p>
-                  <p className="text-2xl font-bold text-[#0B192C] font-mono-num">
+                  <p className="text-2xl font-bold text-ink font-mono-num">
                     {parsed.irrPct !== null ? (
                       <AnimatedNumber
                         value={parsed.irrPct}
@@ -1895,7 +1923,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                       'Not Calculable'
                     )}
                   </p>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-ink-subtle">
                     {parsed.irrPct !== null
                       ? parsed.irrPct > Number(discountRatePct)
                         ? lang === 'ar'
@@ -1910,20 +1938,20 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   </p>
                 </StaggerCard>
 
-                <StaggerCard className="bg-white border border-slate-200 rounded-2xl p-5 space-y-1">
-                  <p className="text-xs text-slate-500">
+                <StaggerCard className="bg-surface border border-line rounded-2xl p-5 space-y-1">
+                  <p className="text-xs text-ink-subtle">
                     {lang === 'ar'
                       ? 'العائد الإجمالي على الاستثمار (ROI)'
                       : 'Total Return on Investment (ROI)'}
                   </p>
-                  <p className="text-[10px] text-slate-400 leading-snug">
+                  <p className="text-[10px] text-ink-subtle leading-snug">
                     {lang === 'ar'
                       ? 'كل ١٠٠ جنيه تحطها، ترجع كام جنيه مكسب'
                       : 'For every 100 you put in, how much comes back as profit'}
                   </p>
                   <p
                     className={`text-2xl font-bold font-mono-num ${
-                      parsed.roiPct >= 0 ? 'text-emerald-700' : 'text-red-700'
+                      parsed.roiPct >= 0 ? 'text-success' : 'text-danger'
                     }`}
                   >
                     <AnimatedNumber
@@ -1932,23 +1960,23 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                       durationMs={440}
                     />
                   </p>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-ink-subtle">
                     {lang === 'ar'
                       ? `إجمالي التدفقات الصافية: ${fmtMoney(parsed.totalNetCashInflows)}`
                       : `Total Net Inflows: ${fmtMoney(parsed.totalNetCashInflows)}`}
                   </p>
                 </StaggerCard>
 
-                <StaggerCard className="bg-white border border-slate-200 rounded-2xl p-5 space-y-1">
-                  <p className="text-xs text-slate-500">
+                <StaggerCard className="bg-surface border border-line rounded-2xl p-5 space-y-1">
+                  <p className="text-xs text-ink-subtle">
                     {lang === 'ar' ? 'فترة استرداد رأس المال' : 'Payback Period'}
                   </p>
-                  <p className="text-[10px] text-slate-400 leading-snug">
+                  <p className="text-[10px] text-ink-subtle leading-snug">
                     {lang === 'ar'
                       ? 'بعد كام سنة ترجع فلوسك اللي حطيتها'
                       : 'How many years until your money comes back'}
                   </p>
-                  <p className="text-2xl font-bold text-[#0B192C] font-mono-num">
+                  <p className="text-2xl font-bold text-ink font-mono-num">
                     {parsed.simplePayback !== null ? (
                       <>
                         <AnimatedNumber
@@ -1964,7 +1992,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                       'Beyond Horizon'
                     )}
                   </p>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-ink-subtle">
                     {lang === 'ar' ? 'الاسترداد المخصوم: ' : 'Discounted Payback: '}
                     <span className="font-mono-num">
                       {parsed.discountedPayback !== null
@@ -1980,37 +2008,37 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
               </StaggerSection>
 
               {/* Tax Shield, Profitability Index & Effective Tax Strip */}
-              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="bg-surface-2 border border-line rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div className="flex flex-wrap items-center gap-3">
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#0B192C]">
-                    <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
+                    <ShieldCheck className="w-4 h-4 text-success shrink-0" />
                     {lang === 'ar' ? 'المعدل الضريبي الفعلي:' : 'Effective Tax:'}{' '}
-                    <span className="font-mono-num text-emerald-700">
+                    <span className="font-mono-num text-success">
                       {parsed.effectiveTaxRatePct.toFixed(2)}%
                     </span>
                   </span>
                   <span className="text-slate-300">|</span>
-                  <span className="font-semibold text-[#0B192C]">
+                  <span className="font-semibold text-ink">
                     {lang === 'ar' ? 'مؤشر الربحية (PI):' : 'Profitability Index (PI):'}{' '}
-                    <span className="font-mono-num text-[#0B192C]">
+                    <span className="font-mono-num text-ink">
                       {parsed.profitabilityIndex.toFixed(2)}x
                     </span>
                   </span>
                   <span className="text-slate-300">|</span>
-                  <span className="font-semibold text-[#0B192C]">
+                  <span className="font-semibold text-ink">
                     {lang === 'ar' ? 'هامش EBITDA (سنة 1):' : 'Yr-1 EBITDA Margin:'}{' '}
-                    <span className="font-mono-num text-[#0B192C]">
+                    <span className="font-mono-num text-ink">
                       {parsed.ebitdaMarginYr1Pct.toFixed(1)}%
                     </span>
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-4 font-mono-num">
-                  <span className="text-slate-600">
+                  <span className="text-ink-muted">
                     {lang === 'ar' ? 'الضرائب المسددة:' : 'Tax Paid:'}{' '}
-                    <strong className="text-[#0B192C]">{fmtMoney(parsed.totalTaxPaid)}</strong>
+                    <strong className="text-ink">{fmtMoney(parsed.totalTaxPaid)}</strong>
                   </span>
                   {parsed.totalTaxSaved > 0 && (
-                    <span className="text-emerald-700 font-bold">
+                    <span className="text-success font-bold">
                       {lang === 'ar' ? 'وفورات درع القطاع (أ):' : 'Sector A Shield Saved:'}{' '}
                       +{fmtMoney(parsed.totalTaxSaved)}
                     </span>
@@ -2020,19 +2048,19 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
 
               {/* 3-Scenario Stress Test Sensitivity Table */}
               {sensitivityMatrix && (
-                <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-                  <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-[#0B192C]">
+                <div className="bg-surface border border-line rounded-2xl overflow-hidden">
+                  <div className="px-5 py-3 border-b border-line flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-ink">
                       {lang === 'ar'
                         ? 'اختبار الحساسية الاستثمارية (سيناريوهات الضغط والنمو)'
                         : 'Institutional Sensitivity Stress Matrix (Bear / Base / Bull)'}
                     </h3>
-                    <span className="text-[11px] font-mono-num text-slate-500">{currency}</span>
+                    <span className="text-[11px] font-mono-num text-ink-subtle">{currency}</span>
                   </div>
                   <div className="overflow-x-auto">
                     <table className="w-full text-xs">
                       <thead>
-                        <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                        <tr className="bg-surface-2 border-b border-line text-ink-muted">
                           <th className="py-2 px-3.5 text-start font-semibold">
                             {lang === 'ar' ? 'السيناريو' : 'Scenario'}
                           </th>
@@ -2044,29 +2072,29 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                           </th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 font-mono-num">
+                      <tbody className="divide-y divide-line-soft font-mono-num">
                         {sensitivityMatrix.map((row) => (
                           <tr
                             key={row.id}
-                            className={row.id === 'base' ? 'bg-emerald-50/40 font-semibold' : ''}
+                            className={row.id === 'base' ? 'bg-success-soft/40 font-semibold' : ''}
                           >
-                            <td className="py-2.5 px-3.5 font-sans text-slate-800">
+                            <td className="py-2.5 px-3.5 font-sans text-ink">
                               {row.label[lang]}
                             </td>
                             <td
                               className={`py-2.5 px-3.5 text-end font-bold ${
-                                row.res.npv >= 0 ? 'text-emerald-700' : 'text-red-700'
+                                row.res.npv >= 0 ? 'text-success' : 'text-danger'
                               }`}
                             >
                               {fmtMoney(row.res.npv)}
                             </td>
-                            <td className="py-2.5 px-3.5 text-end text-[#0B192C]">
+                            <td className="py-2.5 px-3.5 text-end text-ink">
                               {row.res.profitabilityIndex.toFixed(2)}x
                             </td>
-                            <td className="py-2.5 px-3.5 text-end text-[#0B192C]">
+                            <td className="py-2.5 px-3.5 text-end text-ink">
                               {row.res.irrPct !== null ? `${row.res.irrPct.toFixed(1)}%` : '—'}
                             </td>
-                            <td className="py-2.5 px-3.5 text-end text-slate-600">
+                            <td className="py-2.5 px-3.5 text-end text-ink-muted">
                               {row.res.simplePayback !== null
                                 ? `${row.res.simplePayback.toFixed(1)} ${lang === 'ar' ? 'س' : 'y'}`
                                 : '—'}
@@ -2094,7 +2122,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                     <li>• NPV = Σ [Net CF_t / (1 + r)^t] − CAPEX · PI = (NPV + CAPEX) / CAPEX</li>
                     <li>• IRR: Rate r* where NPV(r*) = 0 · ROI (%) = [(Σ Net CF_t − CAPEX) / CAPEX] × 100</li>
                   </ul>
-                  <p className="text-slate-400">
+                  <p className="text-ink-subtle">
                     {lang === 'ar'
                       ? 'الافتراضات: يبدأ التشغيل من السنة 1، وتُرحَّل الخسائر الضريبية تلقائيًا حتى 5 سنوات، ويُحتسب درع القطاع (أ) بحد أقصى 50% من التكلفة الاستثمارية وبما لا يجاوز 80% من رأس المال المدفوع خلال السنوات 1–7.'
                       : 'Assumptions: Operating cash flows start at t=1; operating losses auto-carry forward up to 5 years; Sector A deducts up to 50% of CAPEX capped at 80% of Paid-Up Capital over Years 1–7.'}
@@ -2103,8 +2131,8 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
               </SmoothCollapse>
 
               {/* Cash Flow Charts */}
-              <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
-                <h3 className="text-sm font-bold text-[#0B192C]">
+              <div className="bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-4">
+                <h3 className="text-sm font-bold text-ink">
                   {lang === 'ar'
                     ? `التدفقات النقدية السنوية والتراكمية — ${projectName} (${currency})`
                     : `Annual & Cumulative Cash Flows — ${projectName} (${currency})`}
@@ -2155,17 +2183,17 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
               </div>
 
               {/* Annual Cash Flow Table */}
-              <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-                <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-[#0B192C]">
+              <div className="bg-surface border border-line rounded-2xl overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-line flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-ink">
                     {lang === 'ar' ? 'جدول التدفقات النقدية السنوية' : 'Annual Cash Flow Schedule'}
                   </h3>
-                  <span className="text-xs font-mono-num text-slate-500">{currency}</span>
+                  <span className="text-xs font-mono-num text-ink-subtle">{currency}</span>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs sm:text-sm">
                     <thead>
-                      <tr className="bg-slate-50 border-b border-slate-200 text-xs text-slate-600">
+                      <tr className="bg-surface-2 border-b border-line text-xs text-ink-muted">
                         <th className="py-2.5 px-3 text-start font-semibold">
                           {lang === 'ar' ? 'السنة' : 'Yr'}
                         </th>
@@ -2186,32 +2214,32 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 font-mono-num">
+                    <tbody className="divide-y divide-line-soft font-mono-num">
                       {parsed.schedule.map((row) => (
-                        <tr key={row.year} className="hover:bg-slate-50/70">
-                          <td className="py-2.5 px-3 font-semibold text-[#0B192C]">
+                        <tr key={row.year} className="hover:bg-surface-2/70">
+                          <td className="py-2.5 px-3 font-semibold text-ink">
                             {row.year}
                           </td>
-                          <td className="py-2.5 px-3 text-end text-slate-700">
+                          <td className="py-2.5 px-3 text-end text-ink-muted">
                             {row.revenue.toLocaleString('en-US', { maximumFractionDigits: 0 })}
                           </td>
-                          <td className="py-2.5 px-3 text-end text-slate-700">
+                          <td className="py-2.5 px-3 text-end text-ink-muted">
                             {row.opex.toLocaleString('en-US', { maximumFractionDigits: 0 })}
                           </td>
-                          <td className="py-2.5 px-3 text-end text-slate-600">
+                          <td className="py-2.5 px-3 text-end text-ink-muted">
                             {row.tax.toLocaleString('en-US', { maximumFractionDigits: 0 })}
                             {row.taxSaved > 0 && (
-                              <span className="block text-[10px] text-emerald-700">
+                              <span className="block text-[10px] text-success">
                                 (-{row.taxSaved.toLocaleString('en-US', { maximumFractionDigits: 0 })})
                               </span>
                             )}
                           </td>
-                          <td className="py-2.5 px-3 text-end font-semibold text-[#0B192C]">
+                          <td className="py-2.5 px-3 text-end font-semibold text-ink">
                             {row.netCashFlow.toLocaleString('en-US', { maximumFractionDigits: 0 })}
                           </td>
                           <td
                             className={`py-2.5 px-3 text-end font-semibold ${
-                              row.cumulativeCashFlow >= 0 ? 'text-emerald-700' : 'text-slate-700'
+                              row.cumulativeCashFlow >= 0 ? 'text-success' : 'text-ink-muted'
                             }`}
                           >
                             {row.cumulativeCashFlow.toLocaleString('en-US', {

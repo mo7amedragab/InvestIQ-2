@@ -13,6 +13,7 @@ export type PageId =
   | 'calculator'
   | 'assistant'
   | 'account'
+  | 'glossary'
   | 'settings'
   | 'admin';
 
@@ -282,6 +283,11 @@ export interface PriorityDimensionScore {
   jafzaRawScore: number;
   sczoneWeightedScore: number;
   jafzaWeightedScore: number;
+  /** False when no published fact exists for this dimension. */
+  computed?: boolean;
+  sczoneFact?: import('../data/scoringFacts').ZoneFact;
+  jafzaFact?: import('../data/scoringFacts').ZoneFact;
+  gapReason?: LocalizedText;
 }
 
 export interface DataGapItem {
@@ -317,6 +323,10 @@ export interface ZoneRecommendationResult {
   alternativeRoleNote: LocalizedText;
   criteriaBreakdown: CriterionScoreBreakdown[];
   weightedDimensions: PriorityDimensionScore[];
+  /** How many of the nine dimensions are computed from a published fact. */
+  scoringCoverage?: { computed: number; total: number };
+  /** True when too few dimensions carry a published fact to name a winner. */
+  partialComparison?: boolean;
   dataCompletenessPct: number;
   profileGaps: LocalizedText[];
   missingDataGaps: DataGapItem[];
@@ -408,4 +418,29 @@ export interface FactSplitPayload {
   analyticalInterpretations?: string[];
   estimates?: string[];
   missingData?: string[];
+}
+
+/* Micro-investor scaffolding (ported from the AI Studio commit).
+   Types only: no figure is attached to them here. */
+export type InvestorTier = 'micro_retail' | 'enterprise_zone';
+
+export type MicroGoalId =
+  | 'capital_preservation_income'
+  | 'balanced_growth'
+  | 'inflation_hedge'
+  | 'micro_business_launch';
+
+export type MicroLiquidityId = 'anytime' | 'short_6_12m' | 'long_3y_plus';
+
+export type MicroRiskTolerance = 'low' | 'moderate' | 'high';
+
+export interface MicroInvestorInput {
+  investorName: string;
+  budgetAmount: number;
+  currency: 'EGP' | 'USD' | 'AED';
+  goal: MicroGoalId;
+  liquidityNeed: MicroLiquidityId;
+  riskTolerance: MicroRiskTolerance;
+  businessIdea: string;
+  wantsIslamicSharia: boolean;
 }
