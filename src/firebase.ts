@@ -875,10 +875,10 @@ export async function fetchUserAssessments(uid: string): Promise<SavedAssessment
           ? data.primaryGoal
           : 'industrial_localization',
         targetMarkets: rawMarkets.length > 0 ? rawMarkets.slice(0, 5) : ['eu_africa_fta'],
-        capexUsd: Number(data.capexUsd ?? 0),
+        capexUsd: Number(data.capexUsd ?? 5000000),
         currency: VALID_CURRENCIES.has(data.currency) ? data.currency : 'USD',
         projectScale: VALID_SCALES.has(data.projectScale) ? data.projectScale : 'large',
-        expectedJobs: Math.round(Number(data.expectedJobs ?? 0)),
+        expectedJobs: Math.round(Number(data.expectedJobs ?? 50)),
         productsServices: typeof data.productsServices === 'string' ? data.productsServices : '',
         infrastructureNeed:
           typeof data.infrastructureNeed === 'string'

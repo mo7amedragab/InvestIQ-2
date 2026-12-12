@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Globe,
+  ExternalLink,
+
   AlertCircle,
   AlertTriangle,
   ArrowUpLeft,
@@ -10,7 +13,6 @@ import {
   CheckCircle2,
   Compass,
   Copy,
-  ExternalLink,
   FileText,
   History,
   Lightbulb,
@@ -20,6 +22,7 @@ import {
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
+import { SmartAICopilotCard } from '../components/SmartAICopilotCard';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AI_FOCUS_MODES,
@@ -28,7 +31,6 @@ import {
   useAIChat,
 } from '../context/AIChatContext';
 import { useAuth } from '../context/AuthContext';
-import { useInvestorProfile } from '../context/InvestorProfileContext';
 import { deleteUserAIConversation, saveUserAIConversation } from '../firebase';
 import { Language, PageId } from '../types';
 import {
@@ -52,7 +54,7 @@ function renderFormattedLines(text: string) {
     .filter((l) => l.length > 0);
 
   return (
-    <div className="space-y-2.5 text-sm text-slate-700 leading-relaxed">
+    <div className="space-y-2.5 text-sm text-ink-muted leading-relaxed">
       {lines.map((line, i) => {
         const cleanBold = line.replace(/\*\*(.*?)\*\*/g, '$1');
         const isBullet =
@@ -73,7 +75,7 @@ function renderFormattedLines(text: string) {
         const isHeading = cleanBold.endsWith(':') && cleanBold.length < 75;
         if (isHeading) {
           return (
-            <p key={i} className="font-bold text-[#0B192C] pt-1">
+            <p key={i} className="font-bold text-ink pt-1">
               {cleanBold}
             </p>
           );
@@ -105,7 +107,6 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
   } = useAIChat();
 
   const { user, emailVerified, aiConversations, refreshWorkspaceData, recordActivity } = useAuth();
-  const { investorTier } = useInvestorProfile();
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [savingThread, setSavingThread] = useState(false);
   const [threadSavedMsg, setThreadSavedMsg] = useState<string | null>(null);
@@ -188,16 +189,18 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
 
   return (
     <div className="space-y-4 sm:space-y-6">
+      {/* Answers only from the published fact store, above the open chat. */}
+      <SmartAICopilotCard lang={lang} />
       {/* Executive Copilot Top Workspace Header */}
       <motion.section
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.26, ease: EASE_EXPO }}
-        className="bg-[#0B192C] text-white rounded-2xl p-4 sm:p-6 border border-slate-800 space-y-4"
+        className="bg-brand text-white rounded-2xl p-4 sm:p-6 border border-slate-800 space-y-4"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <AnimatedIconBadge className="w-11 h-11 rounded-full bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 shrink-0">
+            <AnimatedIconBadge className="w-11 h-11 rounded-full bg-success-soft0/20 border border-emerald-400/35 text-emerald-300 shrink-0">
               <BotMessageSquare className="w-5 h-5" />
             </AnimatedIconBadge>
             <div className="min-w-0">
@@ -211,13 +214,9 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
                 </span>
               </div>
               <h2 className="text-base sm:text-xl font-bold text-white truncate">
-                {investorTier === 'micro_retail'
-                  ? lang === 'ar'
-                    ? 'مساعد المستثمر المبتدئ ورأس المال الصغير (بمصادر رسمية)'
-                    : 'Small & Beginner Investor Grounded Advisor'
-                  : lang === 'ar'
-                    ? 'إرشاد شامل ومقارن بين SCZone وJAFZA في كافة الجوانب'
-                    : 'Comprehensive Comparative Advisory Across SCZone & JAFZA'}
+                {lang === 'ar'
+                  ? 'إرشاد شامل ومقارن بين SCZone وJAFZA في كافة الجوانب'
+                  : 'Comprehensive Comparative Advisory Across SCZone & JAFZA'}
               </h2>
             </div>
           </div>
@@ -242,7 +241,7 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
                 type="button"
                 disabled={savingThread || isLoading}
                 onClick={() => void handleSaveThread()}
-                className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-xs font-semibold text-amber-200 transition-colors whitespace-nowrap cursor-pointer disabled:opacity-45"
+                className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-warn-soft0/20 hover:bg-warn-soft0/30 border border-amber-400/40 text-xs font-semibold text-amber-200 transition-colors whitespace-nowrap cursor-pointer disabled:opacity-45"
               >
                 <Bookmark className="w-3.5 h-3.5 text-amber-300" />
                 <span>{lang === 'ar' ? 'حفظ الجلسة' : 'Save Session'}</span>
@@ -273,7 +272,7 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
                 type="button"
                 onClick={() => setFocusMode(mode.id)}
                 className={`relative min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  active ? 'text-[#0B192C]' : 'text-slate-200 hover:bg-white/10'
+                  active ? 'text-ink' : 'text-slate-200 hover:bg-white/10'
                 }`}
               >
                 {active && (
@@ -290,21 +289,21 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
       </motion.section>
 
       {historyOpen && user && emailVerified && (
-        <section className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-xs">
+        <section className="bg-surface border border-line rounded-2xl p-4 space-y-3 shadow-xs">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-[#0B192C]">
+            <h3 className="text-sm font-bold text-ink">
               {lang === 'ar' ? 'المحادثات الاستثمارية المحفوظة' : 'Saved AI Consultations'}
             </h3>
             <button
               type="button"
               onClick={() => setHistoryOpen(false)}
-              className="text-xs font-semibold text-slate-500 hover:text-[#0B192C] cursor-pointer"
+              className="text-xs font-semibold text-ink-subtle hover:text-ink cursor-pointer"
             >
               {lang === 'ar' ? 'إغلاق' : 'Close'}
             </button>
           </div>
           {aiConversations.length === 0 ? (
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-ink-subtle">
               {lang === 'ar'
                 ? 'لا توجد محادثات محفوظة بعد. استخدم زر "حفظ الجلسة" لحفظ استشاراتك.'
                 : 'No saved threads yet. Use "Save Session" above to store consultations in your account.'}
@@ -314,7 +313,7 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
               {aiConversations.map((conv) => (
                 <div
                   key={conv.id}
-                  className="rounded-xl border border-slate-200 bg-slate-50 p-3 flex items-start justify-between gap-2"
+                  className="rounded-xl border border-line bg-surface-2 p-3 flex items-start justify-between gap-2"
                 >
                   <button
                     type="button"
@@ -330,8 +329,8 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
                     }}
                     className="text-start flex-1 min-w-0 cursor-pointer"
                   >
-                    <p className="text-xs font-bold text-[#0B192C] truncate">{conv.title}</p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
+                    <p className="text-xs font-bold text-ink truncate">{conv.title}</p>
+                    <p className="text-[11px] text-ink-subtle mt-0.5">
                       {conv.messageCount}{' '}
                       {lang === 'ar' ? 'رسائل' : 'messages'}
                     </p>
@@ -342,7 +341,7 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
                       await deleteUserAIConversation(user.uid, conv.id);
                       await refreshWorkspaceData();
                     }}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                    className="p-1.5 rounded-lg text-ink-subtle hover:text-danger hover:bg-danger-soft cursor-pointer"
                     aria-label={lang === 'ar' ? 'حذف المحادثة' : 'Delete thread'}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -355,59 +354,19 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
       )}
 
       {/* Clean Full-Width Conversation Canvas */}
-      <div className="flex flex-col bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+      <div className="flex flex-col bg-surface border border-line rounded-2xl overflow-hidden shadow-xs">
         {/* Messages Stream */}
         <div className="flex-1 p-3.5 sm:p-6 space-y-5 min-h-[360px] lg:min-h-[480px] lg:max-h-[65vh] overflow-y-auto">
           {messages.length === 0 && !isLoading && (
-            <div className="h-full min-h-[280px] lg:min-h-[380px] flex flex-col items-center justify-center text-center px-4 space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-slate-100 text-[#0B192C] inline-flex items-center justify-center">
-                <BotMessageSquare className="w-6 h-6 text-emerald-700" />
+            <div className="h-full min-h-[280px] lg:min-h-[380px] flex flex-col items-center justify-center text-center px-4">
+              <div className="w-12 h-12 rounded-2xl bg-surface-3 text-ink inline-flex items-center justify-center mb-3">
+                <BotMessageSquare className="w-6 h-6 text-success" />
               </div>
-              <div className="space-y-1 max-w-lg">
-                <p className="text-sm font-semibold text-[#0B192C]">
-                  {lang === 'ar'
-                    ? 'المحادثة جاهزة — اسأل وسنجيبك بمصادر رسمية حية دون أي افتراضات مختلقة'
-                    : 'Chat is ready — ask anything for verified, source-backed guidance'}
-                </p>
-                <p className="text-xs text-slate-500">
-                  {investorTier === 'micro_retail'
-                    ? lang === 'ar'
-                      ? 'الوضع النشط: المستثمر الصغير والمبتدئ (10,000 ج.م فأكثر — شهادات بنكية، صناديق، أذون خزانة، مشروعات صغيرة).'
-                      : 'Active Track: Small & Beginner Investor (regulated retail & micro-enterprise vehicles).'
-                    : lang === 'ar'
-                      ? 'الوضع النشط: الشركات والمصانع الكبرى (SCZone مقابل JAFZA).'
-                      : 'Active Track: Enterprise & Industrial Zones (SCZone vs JAFZA).'}
-                </p>
-              </div>
-              <div className="grid sm:grid-cols-2 gap-2.5 max-w-2xl w-full text-start">
-                {(investorTier === 'micro_retail'
-                  ? [
-                      lang === 'ar'
-                        ? 'معي 10,000 جنيه مصري، إيه الخيارات الرسمية المتاحة لي قانونًا اليوم؟'
-                        : 'I have 10,000 EGP—what official regulated vehicles fit me today?',
-                      lang === 'ar'
-                        ? 'ما أحدث عائد رسمي لشهادات البنوك الحكومية وأذون الخزانة وكم الضريبة؟'
-                        : 'What are the latest published Egyptian Bank CD & T-Bill rates and withholding tax?',
-                    ]
-                  : [
-                      lang === 'ar'
-                        ? 'اشرح لي شروط الاستفادة من حافز الـ 50% في قانون 72/2017 داخل SCZone'
-                        : 'Explain eligibility for SCZone Law 72 50% CAPEX tax deduction',
-                      lang === 'ar'
-                        ? 'قارن بين ضريبة 0% في JAFZA و22.5% في مصر لمشروع تصدير دولي'
-                        : 'Compare JAFZA 0% QFZP tax vs Egypt 22.5% CIT for an export hub',
-                    ]
-                ).map((promptText, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => void submitQuery(promptText)}
-                    className="p-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-[#0B192C] hover:text-white text-xs font-medium text-slate-700 transition-colors text-start cursor-pointer"
-                  >
-                    {promptText}
-                  </button>
-                ))}
-              </div>
+              <p className="text-sm font-semibold text-ink">
+                {lang === 'ar'
+                  ? 'المحادثة جاهزة — اكتب سؤالك أو تفاصيل مشروعك للتحليل'
+                  : 'Chat is ready — type your question or project details for analysis'}
+              </p>
             </div>
           )}
           <AnimatePresence initial={false}>
@@ -420,12 +379,12 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
                   className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
                 >
                   {msg.role === 'user' ? (
-                    <div className="max-w-[90%] sm:max-w-[78%] rounded-2xl rounded-ee-md px-4 py-3 bg-[#0B192C] text-white text-sm leading-relaxed shadow-xs">
+                    <div className="max-w-[90%] sm:max-w-[78%] rounded-2xl rounded-ee-md px-4 py-3 bg-brand text-white text-sm leading-relaxed shadow-xs">
                       {msg.text}
                     </div>
                   ) : msg.isError ? (
-                    <div className="w-full rounded-2xl p-4 sm:p-5 bg-red-50 border border-red-200 text-red-900 space-y-2.5">
-                      <div className="flex items-center gap-2 font-bold text-xs text-red-700">
+                    <div className="w-full rounded-2xl p-4 sm:p-5 bg-danger-soft border border-danger-line text-danger-ink space-y-2.5">
+                      <div className="flex items-center gap-2 font-bold text-xs text-danger">
                         <AlertCircle className="w-4 h-4 shrink-0" />
                         <span>{lang === 'ar' ? 'تعذر إتمام الاستشارة' : 'Request Error'}</span>
                       </div>
@@ -434,7 +393,7 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
                         <button
                           type="button"
                           onClick={() => void submitQuery(lastFailedQuery)}
-                          className="min-h-[36px] inline-flex items-center gap-1.5 text-xs font-semibold text-red-800 hover:underline cursor-pointer"
+                          className="min-h-[36px] inline-flex items-center gap-1.5 text-xs font-semibold text-danger-ink hover:underline cursor-pointer"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
                           <span>{lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}</span>
@@ -458,12 +417,12 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
 
                     if (isConversational || !hasExecutiveChrome) {
                       return (
-                        <div className="max-w-[92%] sm:max-w-[82%] rounded-2xl rounded-es-md border border-slate-200 bg-slate-50/90 px-4 py-3 space-y-2.5 shadow-2xs">
+                        <div className="max-w-[92%] sm:max-w-[82%] rounded-2xl rounded-es-md border border-line bg-surface-2/90 px-4 py-3 space-y-2.5 shadow-2xs">
                           <div className="flex items-start justify-between gap-3">
                             <div className="flex-1 min-w-0">
                               {renderFormattedLines(msg.text)}
                               {msg.fallbackNote && (
-                                <p className="mt-1.5 text-[10px] leading-snug text-amber-700/90">
+                                <p className="mt-1.5 text-[10px] leading-snug text-warn/90">
                                   {msg.fallbackNote}
                                 </p>
                               )}
@@ -471,7 +430,7 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
                             <button
                               type="button"
                               onClick={() => void handleCopy(msg)}
-                              className="min-h-[28px] min-w-[28px] inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-[#0B192C] hover:bg-slate-200/70 transition-colors shrink-0 cursor-pointer"
+                              className="min-h-[28px] min-w-[28px] inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-ink hover:bg-surface-3/70 transition-colors shrink-0 cursor-pointer"
                               aria-label={lang === 'ar' ? 'نسخ الإجابة' : 'Copy answer'}
                             >
                               {copiedId === msg.id ? (
@@ -483,16 +442,16 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
                           </div>
 
                           {msg.dataGapDisclosure && (
-                            <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 space-y-1 text-amber-950">
-                              <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900">
-                                <AlertTriangle className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                            <div className="rounded-xl bg-warn-soft border border-warn-line p-3 space-y-1 text-warn-ink">
+                              <div className="flex items-center gap-1.5 text-xs font-bold text-warn-ink">
+                                <AlertTriangle className="w-3.5 h-3.5 text-warn shrink-0" />
                                 <span>
                                   {lang === 'ar'
                                     ? 'إفصاح نقص البيانات'
                                     : 'Data-Gap Notice'}
                                 </span>
                               </div>
-                              <p className="text-xs leading-relaxed text-amber-900">
+                              <p className="text-xs leading-relaxed text-warn-ink">
                                 {msg.dataGapDisclosure}
                               </p>
                             </div>
@@ -503,7 +462,7 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
                               <MotionButton
                                 type="button"
                                 onClick={() => onNavigate(msg.recommendedAction!.pageId)}
-                                className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors cursor-pointer"
+                                className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-600 hover:bg-success-soft0 text-white text-xs font-bold transition-colors cursor-pointer"
                               >
                                 <span>{msg.recommendedAction.label}</span>
                                 <FollowUpArrow className="w-3.5 h-3.5 shrink-0" />
@@ -512,14 +471,14 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
                           )}
 
                           {msg.followUps && msg.followUps.length > 0 && (
-                            <div className="pt-2 border-t border-slate-200/70 flex flex-wrap gap-1.5">
+                            <div className="pt-2 border-t border-line/70 flex flex-wrap gap-1.5">
                               {msg.followUps.map((fq, idx) => (
                                 <MotionButton
                                   key={idx}
                                   type="button"
                                   disabled={isLoading}
                                   onClick={() => void submitQuery(fq)}
-                                  className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-[#0B192C] text-[#0B192C] hover:text-white border border-slate-200 text-xs font-medium transition-colors text-start cursor-pointer disabled:opacity-50"
+                                  className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface hover:bg-brand text-ink hover:text-white border border-line text-xs font-medium transition-colors text-start cursor-pointer disabled:opacity-50"
                                 >
                                   <span>{fq}</span>
                                   <FollowUpArrow className="w-3 h-3 shrink-0 opacity-75" />
@@ -528,36 +487,35 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
                             </div>
                           )}
 
-                          {((msg.sources && msg.sources.length > 0) ||
-                            (msg.webSources && msg.webSources.length > 0)) && (
-                            <div className="pt-2 border-t border-slate-200/70 space-y-2 text-[11px] text-slate-500">
-                              {msg.sources && msg.sources.length > 0 && (
-                                <div className="flex items-start gap-1.5">
-                                  <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
-                                  <p className="leading-relaxed">
-                                    <span className="font-semibold text-slate-700">
-                                      {lang === 'ar' ? 'المصدر: ' : 'Source: '}
-                                    </span>
-                                    {msg.sources.join(' · ')}
-                                  </p>
-                                </div>
-                              )}
-                              {msg.webSources && msg.webSources.length > 0 && (
-                                <div className="flex flex-wrap gap-1.5">
-                                  {msg.webSources.map((ws, idx) => (
-                                    <a
-                                      key={idx}
-                                      href={ws.uri}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-emerald-700 hover:underline font-medium"
-                                    >
-                                      <ExternalLink className="w-3 h-3 shrink-0" />
-                                      <span className="truncate max-w-[230px]">{ws.title}</span>
-                                    </a>
-                                  ))}
-                                </div>
-                              )}
+                          {msg.sources && msg.sources.length > 0 && (
+                            <div className="pt-2 border-t border-line/70 flex items-start gap-1.5 text-[11px] text-ink-subtle">
+                              <FileText className="w-3.5 h-3.5 text-ink-subtle shrink-0 mt-0.5" />
+                              <p className="leading-relaxed">
+                                <span className="font-semibold text-ink-muted">
+                                  {lang === 'ar' ? 'المصدر: ' : 'Source: '}
+                                </span>
+                                {msg.sources.join(' · ')}
+                              </p>
+                            </div>
+                          )}
+                          {msg.webSources && msg.webSources.length > 0 && (
+                            <div className="pt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+                              <Globe className="w-3.5 h-3.5 text-ink-subtle shrink-0" />
+                              <span className="font-semibold text-ink-muted">
+                                {lang === 'ar' ? 'روابط خارجية من البحث الحي:' : 'External links from live search:'}
+                              </span>
+                              {msg.webSources.map((ws, idx) => (
+                                <a
+                                  key={`${ws.uri}-${idx}`}
+                                  href={ws.uri}
+                                  target="_blank"
+                                  rel="noreferrer noopener"
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-line bg-surface-2 hover:bg-surface-3 text-ink-muted max-w-[260px] truncate"
+                                >
+                                  <ExternalLink className="w-3 h-3 shrink-0" />
+                                  <span className="truncate">{ws.title}</span>
+                                </a>
+                              ))}
                             </div>
                           )}
                         </div>
@@ -565,24 +523,24 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
                     }
 
                     return (
-                    <article className="w-full rounded-2xl border border-slate-200 bg-slate-50/60 overflow-hidden">
+                    <article className="w-full rounded-2xl border border-line bg-surface-2/60 overflow-hidden">
                       {/* Advisory Header */}
-                      <div className="px-4 sm:px-5 py-3 bg-white border-b border-slate-100 flex items-center justify-between gap-3">
+                      <div className="px-4 sm:px-5 py-3 bg-surface border-b border-line-soft flex items-center justify-between gap-3">
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="w-7 h-7 rounded-full bg-emerald-50 text-emerald-700 inline-flex items-center justify-center shrink-0">
+                          <span className="w-7 h-7 rounded-full bg-success-soft text-success inline-flex items-center justify-center shrink-0">
                             <Compass className="w-3.5 h-3.5" />
                           </span>
-                          <h3 className="text-sm font-bold text-[#0B192C] truncate">
+                          <h3 className="text-sm font-bold text-ink truncate">
                             {msg.headline || (lang === 'ar' ? 'تحليل ZERRONM Invest AI' : 'ZERRONM Invest AI Brief')}
                           </h3>
                           {msg.fallbackNote && (
-                            <span className="shrink-0 text-[10px] text-amber-700/90 max-w-[45%] truncate">
+                            <span className="shrink-0 text-[10px] text-warn/90 max-w-[45%] truncate">
                               {msg.fallbackNote}
                             </span>
                           )}
                           {msg.answerMode === 'local' && (
                             <span
-                              className="shrink-0 inline-flex items-center gap-1 rounded-full bg-slate-100 border border-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-600"
+                              className="shrink-0 inline-flex items-center gap-1 rounded-full bg-surface-3 border border-line px-2 py-0.5 text-[10px] font-semibold text-ink-muted"
                               title={
                                 lang === 'ar'
                                   ? 'إجابة من قاعدة المعرفة داخل التطبيق، بدون الموديل الخارجي'
@@ -598,13 +556,13 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
                         <button
                           type="button"
                           onClick={() => void handleCopy(msg)}
-                          className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium text-slate-600 hover:text-[#0B192C] hover:bg-slate-100 transition-colors shrink-0 cursor-pointer"
+                          className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium text-ink-muted hover:text-ink hover:bg-surface-3 transition-colors shrink-0 cursor-pointer"
                           aria-label={lang === 'ar' ? 'نسخ الإجابة' : 'Copy answer'}
                         >
                           {copiedId === msg.id ? (
                             <>
                               <Check className="w-3.5 h-3.5 text-emerald-600" />
-                              <span className="text-emerald-700">
+                              <span className="text-success">
                                 {lang === 'ar' ? 'تم النسخ' : 'Copied'}
                               </span>
                             </>
@@ -622,7 +580,7 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
                       <div className="p-4 sm:p-5 space-y-4">
                         {/* Executive Bottom-Line Summary */}
                         {msg.summary && (
-                          <p className="text-sm font-semibold text-[#0B192C] leading-relaxed bg-emerald-50/55 border border-emerald-200/70 rounded-xl p-3.5">
+                          <p className="text-sm font-semibold text-ink leading-relaxed bg-success-soft/55 border border-success-line/70 rounded-xl p-3.5">
                             {msg.summary}
                           </p>
                         )}
@@ -632,7 +590,7 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
 
                         {/* Practical Investor Guidance & Deep-Link Action */}
                         {msg.investorGuidance && (
-                          <div className="rounded-xl bg-[#0B192C] text-white p-4 space-y-2">
+                          <div className="rounded-xl bg-brand text-white p-4 space-y-2">
                             <div className="flex items-center gap-2 text-xs font-bold text-emerald-300">
                               <Lightbulb className="w-4 h-4 shrink-0" />
                               <span>
@@ -648,7 +606,7 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
                               <MotionButton
                                 type="button"
                                 onClick={() => onNavigate(msg.recommendedAction!.pageId)}
-                                className="mt-1 min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#0B192C] text-xs font-bold transition-colors cursor-pointer"
+                                className="mt-1 min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-success-soft0 hover:bg-emerald-400 text-ink text-xs font-bold transition-colors cursor-pointer"
                               >
                                 <span>{msg.recommendedAction.label}</span>
                                 <FollowUpArrow className="w-3.5 h-3.5 shrink-0" />
@@ -659,16 +617,16 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
 
                         {/* Explicit Data-Gap & Availability Disclosure */}
                         {msg.dataGapDisclosure && (
-                          <div className="rounded-xl bg-amber-50 border border-amber-200 p-3.5 space-y-1.5 text-amber-950">
-                            <div className="flex items-center gap-2 text-xs font-bold text-amber-900">
-                              <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
+                          <div className="rounded-xl bg-warn-soft border border-warn-line p-3.5 space-y-1.5 text-warn-ink">
+                            <div className="flex items-center gap-2 text-xs font-bold text-warn-ink">
+                              <AlertTriangle className="w-4 h-4 text-warn shrink-0" />
                               <span>
                                 {lang === 'ar'
                                   ? 'إفصاح نقص البيانات وعدم التوافر'
                                   : 'Data-Gap & Availability Disclosure'}
                               </span>
                             </div>
-                            <p className="text-xs leading-relaxed text-amber-900">
+                            <p className="text-xs leading-relaxed text-warn-ink">
                               {msg.dataGapDisclosure}
                             </p>
                           </div>
@@ -676,15 +634,15 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
 
                         {/* Key Highlights */}
                         {msg.keyHighlights && msg.keyHighlights.length > 0 && (
-                          <div className="pt-3 border-t border-slate-200/80 space-y-2">
-                            <p className="text-xs font-bold text-[#0B192C]">
+                          <div className="pt-3 border-t border-line/80 space-y-2">
+                            <p className="text-xs font-bold text-ink">
                               {lang === 'ar' ? 'الخلاصة التنفيذية للمستثمر:' : 'Key Investor Takeaways:'}
                             </p>
                             <div className="grid sm:grid-cols-2 gap-2">
                               {msg.keyHighlights.map((item, idx) => (
                                 <div
                                   key={idx}
-                                  className="flex items-start gap-2 bg-white border border-slate-200/80 rounded-xl p-2.5 text-xs text-slate-700 leading-relaxed"
+                                  className="flex items-start gap-2 bg-surface border border-line/80 rounded-xl p-2.5 text-xs text-ink-muted leading-relaxed"
                                 >
                                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
                                   <span>{item}</span>
@@ -696,8 +654,8 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
 
                         {/* Smart Follow-up Actions */}
                         {msg.followUps && msg.followUps.length > 0 && (
-                          <div className="pt-3 border-t border-slate-200/80 space-y-2">
-                            <p className="text-[11px] font-semibold text-slate-500">
+                          <div className="pt-3 border-t border-line/80 space-y-2">
+                            <p className="text-[11px] font-semibold text-ink-subtle">
                               {lang === 'ar' ? 'متابعة الاستشارة:' : 'Continue Exploring:'}
                             </p>
                             <div className="flex flex-wrap gap-2">
@@ -707,7 +665,7 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
                                   type="button"
                                   disabled={isLoading}
                                   onClick={() => void submitQuery(fq)}
-                                  className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-[#0B192C] text-[#0B192C] hover:text-white border border-slate-200 text-xs font-medium transition-colors text-start cursor-pointer disabled:opacity-50"
+                                  className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface hover:bg-brand text-ink hover:text-white border border-line text-xs font-medium transition-colors text-start cursor-pointer disabled:opacity-50"
                                 >
                                   <span>{fq}</span>
                                   <FollowUpArrow className="w-3.5 h-3.5 shrink-0 opacity-75" />
@@ -724,10 +682,10 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
                             (msg.factSplit.analyticalInterpretations?.length ?? 0) > 0 ||
                             (msg.factSplit.estimates?.length ?? 0) > 0 ||
                             (msg.factSplit.missingData?.length ?? 0) > 0) && (
-                            <div className="pt-3 border-t border-slate-200/80 grid sm:grid-cols-2 gap-2.5 text-xs">
+                            <div className="pt-3 border-t border-line/80 grid sm:grid-cols-2 gap-2.5 text-xs">
                               {(msg.factSplit.verifiedFacts?.length ?? 0) > 0 && (
-                                <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 p-2.5 space-y-1">
-                                  <p className="font-bold text-emerald-900">
+                                <div className="rounded-xl bg-success-soft/70 border border-success-line p-2.5 space-y-1">
+                                  <p className="font-bold text-success-ink">
                                     {lang === 'ar' ? 'حقائق موثقة رسميًا' : 'Verified Official Facts'}
                                   </p>
                                   <ul className="space-y-1 text-emerald-950 list-disc ps-4">
@@ -738,11 +696,11 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
                                 </div>
                               )}
                               {(msg.factSplit.analyticalInterpretations?.length ?? 0) > 0 && (
-                                <div className="rounded-xl bg-slate-100 border border-slate-200 p-2.5 space-y-1">
-                                  <p className="font-bold text-[#0B192C]">
+                                <div className="rounded-xl bg-surface-3 border border-line p-2.5 space-y-1">
+                                  <p className="font-bold text-ink">
                                     {lang === 'ar' ? 'تفسيرات واستنتاجات تحليلية' : 'Analytical Interpretations'}
                                   </p>
-                                  <ul className="space-y-1 text-slate-700 list-disc ps-4">
+                                  <ul className="space-y-1 text-ink-muted list-disc ps-4">
                                     {msg.factSplit.analyticalInterpretations!.map((f, i) => (
                                       <li key={i}>{f}</li>
                                     ))}
@@ -762,11 +720,11 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
                                 </div>
                               )}
                               {(msg.factSplit.missingData?.length ?? 0) > 0 && (
-                                <div className="rounded-xl bg-amber-50 border border-amber-200 p-2.5 space-y-1">
-                                  <p className="font-bold text-amber-900">
+                                <div className="rounded-xl bg-warn-soft border border-warn-line p-2.5 space-y-1">
+                                  <p className="font-bold text-warn-ink">
                                     {lang === 'ar' ? 'بيانات غير متاحة أو تتطلب تحققًا' : 'Missing / Unverified Data'}
                                   </p>
-                                  <ul className="space-y-1 text-amber-950 list-disc ps-4">
+                                  <ul className="space-y-1 text-warn-ink list-disc ps-4">
                                     {msg.factSplit.missingData!.map((f, i) => (
                                       <li key={i}>{f}</li>
                                     ))}
@@ -777,36 +735,35 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
                           )}
 
                         {/* Sources Footer */}
-                        {((msg.sources && msg.sources.length > 0) ||
-                          (msg.webSources && msg.webSources.length > 0)) && (
-                          <div className="pt-3 border-t border-slate-200/80 space-y-2 text-[11px] text-slate-500">
-                            {msg.sources && msg.sources.length > 0 && (
-                              <div className="flex items-start gap-2">
-                                <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
-                                <p className="leading-relaxed">
-                                  <span className="font-semibold text-slate-700">
-                                    {lang === 'ar' ? 'المصادر المرجعية: ' : 'Sources: '}
-                                  </span>
-                                  {msg.sources.join(' · ')}
-                                </p>
-                              </div>
-                            )}
-                            {msg.webSources && msg.webSources.length > 0 && (
-                              <div className="flex flex-wrap gap-1.5">
-                                {msg.webSources.map((ws, idx) => (
-                                  <a
-                                    key={idx}
-                                    href={ws.uri}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-emerald-700 hover:underline font-medium"
-                                  >
-                                    <ExternalLink className="w-3 h-3 shrink-0" />
-                                    <span className="truncate max-w-[260px]">{ws.title}</span>
-                                  </a>
-                                ))}
-                              </div>
-                            )}
+                        {msg.sources && msg.sources.length > 0 && (
+                          <div className="pt-3 border-t border-line/80 flex items-start gap-2 text-[11px] text-ink-subtle">
+                            <FileText className="w-3.5 h-3.5 text-ink-subtle shrink-0 mt-0.5" />
+                            <p className="leading-relaxed">
+                              <span className="font-semibold text-ink-muted">
+                                {lang === 'ar' ? 'المصادر المرجعية: ' : 'Sources: '}
+                              </span>
+                              {msg.sources.join(' · ')}
+                            </p>
+                          </div>
+                        )}
+                        {msg.webSources && msg.webSources.length > 0 && (
+                          <div className="pt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+                            <Globe className="w-3.5 h-3.5 text-ink-subtle shrink-0" />
+                            <span className="font-semibold text-ink-muted">
+                              {lang === 'ar' ? 'روابط خارجية من البحث الحي:' : 'External links from live search:'}
+                            </span>
+                            {msg.webSources.map((ws, idx) => (
+                              <a
+                                key={`${ws.uri}-${idx}`}
+                                href={ws.uri}
+                                target="_blank"
+                                rel="noreferrer noopener"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-line bg-surface-2 hover:bg-surface-3 text-ink-muted max-w-[260px] truncate"
+                              >
+                                <ExternalLink className="w-3 h-3 shrink-0" />
+                                <span className="truncate">{ws.title}</span>
+                              </a>
+                            ))}
                           </div>
                         )}
                       </div>
@@ -824,7 +781,7 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
                 transition={{ duration: 0.2 }}
                 className="flex justify-start"
               >
-                <div className="w-full sm:w-auto rounded-2xl px-4 py-3.5 bg-slate-50 border border-slate-200 flex items-center gap-3 text-xs font-medium text-slate-700">
+                <div className="w-full sm:w-auto rounded-2xl px-4 py-3.5 bg-surface-2 border border-line flex items-center gap-3 text-xs font-medium text-ink-muted">
                   <span className="inline-flex gap-1">
                     <motion.span
                       animate={{ opacity: [0.35, 1, 0.35] }}
@@ -859,7 +816,7 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
               e.preventDefault();
               void submitQuery(input);
             }}
-            className="p-3 sm:p-4 border-t border-slate-200 bg-white flex items-center gap-2"
+            className="p-3 sm:p-4 border-t border-line bg-surface flex items-center gap-2"
           >
             <input
               id="assistant-chat-input"
@@ -872,7 +829,7 @@ export const AssistantPage: React.FC<AssistantPageProps> = ({
                   ? 'اسأل عن أي موضوع: الحوافز، الأنشطة المؤهلة، التكاليف، الأسواق، أو الجدوى...'
                   : 'Ask anything: incentives, eligible sectors, costs, FTAs, or ROI...'
               }
-              className="flex-1 min-h-[46px] px-4 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C] disabled:opacity-60"
+              className="flex-1 min-h-[46px] px-4 py-2.5 text-sm border border-line rounded-xl bg-surface-2 focus:bg-surface focus:outline-none focus:border-brand disabled:opacity-60"
             />
             <MotionButton
               type="submit"

@@ -1,3 +1,9 @@
+/** A link the assistant actually retrieved from live web search, kept apart from the grounded sources. */
+export interface WebSourceLink {
+  title: string;
+  uri: string;
+}
+
 export type Language = 'ar' | 'en';
 
 export type PageId =
@@ -12,8 +18,8 @@ export type PageId =
   | 'indicators'
   | 'calculator'
   | 'assistant'
-  | 'glossary'
   | 'account'
+  | 'glossary'
   | 'settings'
   | 'admin';
 
@@ -70,6 +76,8 @@ export interface SourceRef {
   url?: string;
   lastVerified: string;
   supports: LocalizedText;
+  /** Verbatim sentence from the document that carries the figure, in the document's own language. */
+  quote?: { text: string; lang: 'ar' | 'en'; page?: string };
   verificationBadge?: VerificationBadge;
 }
 
@@ -283,6 +291,11 @@ export interface PriorityDimensionScore {
   jafzaRawScore: number;
   sczoneWeightedScore: number;
   jafzaWeightedScore: number;
+  /** False when no published fact exists for this dimension. */
+  computed?: boolean;
+  sczoneFact?: import('../data/scoringFacts').ZoneFact;
+  jafzaFact?: import('../data/scoringFacts').ZoneFact;
+  gapReason?: LocalizedText;
 }
 
 export interface DataGapItem {
@@ -318,7 +331,10 @@ export interface ZoneRecommendationResult {
   alternativeRoleNote: LocalizedText;
   criteriaBreakdown: CriterionScoreBreakdown[];
   weightedDimensions: PriorityDimensionScore[];
-  dataCompletenessPct: number;
+  /** How many of the nine dimensions are computed from a published fact. */
+  scoringCoverage?: { computed: number; total: number };
+  /** True when too few dimensions carry a published fact to name a winner. */
+  partialComparison?: boolean;
   profileGaps: LocalizedText[];
   missingDataGaps: DataGapItem[];
   isInconclusive: boolean;
@@ -411,6 +427,8 @@ export interface FactSplitPayload {
   missingData?: string[];
 }
 
+/* Micro-investor scaffolding (ported from the AI Studio commit).
+   Types only: no figure is attached to them here. */
 export type InvestorTier = 'micro_retail' | 'enterprise_zone';
 
 export type MicroGoalId =
@@ -432,41 +450,5 @@ export interface MicroInvestorInput {
   riskTolerance: MicroRiskTolerance;
   businessIdea: string;
   wantsIslamicSharia: boolean;
-}
-
-export interface MicroInvestmentChannel {
-  id:
-    | 'egypt_bank_cds'
-    | 'egypt_tbills'
-    | 'fra_mutual_funds'
-    | 'regulated_gold'
-    | 'msmeda_micro_enterprise'
-    | 'uae_retail_regulated';
-  name: LocalizedText;
-  regulator: LocalizedText;
-  officialUrl: string;
-  supportedCurrencies: ('EGP' | 'USD' | 'AED')[];
-  minAmountEgp: number;
-  minAmountNote: LocalizedText;
-  liquiditySummary: LocalizedText;
-  riskLevel: MicroRiskTolerance;
-  shariaOptionAvailable: boolean;
-  taxTreatment: LocalizedText;
-  whyRealAndVerified: LocalizedText;
-  officialLookupQuery: string;
-  sourceId: string;
-}
-
-export interface MicroChannelEvaluation {
-  channel: MicroInvestmentChannel;
-  eligibleForBudget: boolean;
-  fitScore: number;
-  eligibilityReason: LocalizedText;
-  keyCaution: LocalizedText;
-}
-
-export interface WebSourceLink {
-  title: string;
-  uri: string;
 }
 

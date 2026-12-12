@@ -1,9 +1,12 @@
-import React, { createContext, useCallback, useContext, useState } from 'react';
+import { formatMoney } from '../utils/money';
+import React, { createContext, useCallback, useContext, useState, useEffect } from 'react';
 import { ELIGIBLE_ACTIVITIES_DATA } from '../data/researchData';
 import { DEFAULT_PRIORITIES } from '../engine/decisionEngine';
 import { UI_TEXT } from '../i18n/translations';
+import { answerFromKnowledgeBase, navLabelFor } from '../engine/knowledgeAssistant';
 import { FactSplitPayload, InvestorPriorityKey, Language, PageId, WebSourceLink } from '../types';
 import { useInvestorProfile } from './InvestorProfileContext';
+import { useAuth } from './AuthContext';
 
 export type FocusModeId =
   | 'general'
@@ -32,9 +35,14 @@ export interface AIChatMessage {
   keyHighlights?: string[];
   followUps?: string[];
   sources?: string[];
+  /** External links returned by live web search; never mixed with the grounded sources. */
   webSources?: WebSourceLink[];
   factSplit?: FactSplitPayload;
   isError?: boolean;
+  /** 'local' means the answer came from the in-app verified knowledge base, not the hosted model. */
+  answerMode?: 'gemini' | 'local';
+  /** Short, visible reason the local engine answered instead of the hosted model. */
+  fallbackNote?: string;
 }
 
 export const AI_FOCUS_MODES: {
@@ -46,31 +54,31 @@ export const AI_FOCUS_MODES: {
     id: 'general',
     label: { ar: 'استشارة شاملة', en: 'Full Advisory' },
     lensInstruction:
-      'Comprehensive comparative executive guidance covering strategy, legality, costs, and official regulated instruments for the active investor track',
+      'Comprehensive comparative executive guidance covering strategy, legality, costs, markets, and operations across SCZone and JAFZA',
   },
   {
     id: 'tax_customs',
     label: { ar: 'الضرائب والجمارك', en: 'Tax & Customs' },
     lensInstruction:
-      'Detailed active vs historical tax, VAT, T-Bill withholding tax, customs exemptions, domestic component duties, and Qualifying Free Zone Person rules',
+      'Detailed active vs historical tax, VAT, customs exemptions, domestic component duties, and Qualifying Free Zone Person rules',
   },
   {
     id: 'feasibility',
-    label: { ar: 'الجدوى والعوائد', en: 'Feasibility & Yields' },
+    label: { ar: 'الجدوى والتكاليف', en: 'Feasibility & Costs' },
     lensInstruction:
-      'Practical financial modeling guidance (regulated yields, inflation impact, NPV, IRR, ROI, Payback, CAPEX/OpEx, land usufruct vs lease)',
+      'Practical financial modeling guidance (NPV, IRR, ROI, Payback, CAPEX/OpEx, land usufruct vs lease, Cabinet energy/utility relief)',
   },
   {
     id: 'markets_sectors',
-    label: { ar: 'الأسواق والأدوات', en: 'Markets & Channels' },
+    label: { ar: 'الأسواق والتوطين', en: 'Markets & Sectors' },
     lensInstruction:
-      'Official investment channels for small investors (CBE banks, FRA funds, MSMEDA) plus industrial localization across SCZone and JAFZA',
+      'Sector localization across the 8 activity profiles, 4 SCZone industrial sub-zones, JAFZA Sea-Air Corridor, and FTA market reach',
   },
   {
     id: 'indicators',
-    label: { ar: 'المؤشرات والمصادر', en: 'Verified Indicators' },
+    label: { ar: 'المؤشرات والأرقام', en: 'Economic Data' },
     lensInstruction:
-      'Verified economic indicators, live official search citations, strict metric separation, and transparent disclosure of unavailable data',
+      'Verified economic indicators, strict metric definition separation, cumulative sub-zone figures, and transparent disclosure of unavailable data',
   },
 ];
 
@@ -102,12 +110,34 @@ export const AIChatProvider: React.FC<{
   activePage: PageId;
   children: React.ReactNode;
 }> = ({ lang, activePage, children }) => {
-  const { investorTier, profile, microProfile } = useInvestorProfile();
+  const { profile } = useInvestorProfile();
+  const { user } = useAuth();
   const [focusMode, setFocusMode] = useState<FocusModeId>('general');
   const [messages, setMessages] = useState<AIChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [lastFailedQuery, setLastFailedQuery] = useState<string | null>(null);
+
+  // 'local' means no hosted model is configured, so questions are answered from
+  // the verified in-app knowledge base without a failing network call.
+  const [engineMode, setEngineMode] = useState<'unknown' | 'gemini' | 'local'>('unknown');
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/ai/status');
+        if (!res.ok) throw new Error('status unavailable');
+        const data = (await res.json()) as { geminiConfigured?: boolean };
+        if (!cancelled) setEngineMode(data.geminiConfigured ? 'gemini' : 'local');
+      } catch {
+        if (!cancelled) setEngineMode('local');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const toggleDrawer = useCallback(() => {
@@ -171,71 +201,89 @@ export const AIChatProvider: React.FC<{
         }));
 
       const selectedFocus = AI_FOCUS_MODES.find((f) => f.id === focusMode);
-
-      let investorProfileSummary = '';
-      if (investorTier === 'micro_retail') {
-        investorProfileSummary = [
-          `Track=Small/Beginner`,
-          microProfile.investorName.trim() ? `Name="${microProfile.investorName.trim()}"` : '',
-          microProfile.budgetAmount > 0
-            ? `Budget=${microProfile.budgetAmount.toLocaleString('en-US')} ${microProfile.currency}`
-            : 'Budget=Not entered yet',
-          `Goal=${microProfile.goal}`,
-          `Liquidity=${microProfile.liquidityNeed}`,
-          `Risk=${microProfile.riskTolerance}`,
-          `ShariaOnly=${microProfile.wantsIslamicSharia}`,
-          microProfile.businessIdea.trim()
-            ? `Idea="${microProfile.businessIdea.trim().slice(0, 120)}"`
-            : '',
-        ]
-          .filter(Boolean)
-          .join('; ')
-          .slice(0, 600);
-      } else {
-        const activityObj = ELIGIBLE_ACTIVITIES_DATA.find((a) => a.id === profile.activityId);
-        const priorityWeights = { ...DEFAULT_PRIORITIES, ...(profile.priorities ?? {}) };
-        const topPriorities = (Object.keys(priorityWeights) as InvestorPriorityKey[])
-          .filter((k) => priorityWeights[k] >= 4)
-          .map((k) => `${UI_TEXT.priorities[k]?.en ?? k} (${priorityWeights[k]}/5)`)
-          .join(', ');
-        investorProfileSummary = [
-          profile.projectName.trim() ? `Project="${profile.projectName.trim()}"` : '',
-          `Activity="${activityObj?.label.en ?? profile.activityId}"`,
-          profile.capexUsd > 0
-            ? `CAPEX=$${profile.capexUsd.toLocaleString('en-US')} (${profile.currency ?? 'USD'})`
-            : 'CAPEX=Not entered yet',
-          `Scale=${profile.projectScale ?? 'large'}`,
-          `Jobs=${profile.expectedJobs}`,
-          `Markets=[${profile.targetMarkets.join(', ')}]`,
-          profile.productsServices?.trim()
-            ? `Products="${profile.productsServices.trim().slice(0, 90)}"`
-            : '',
-          topPriorities ? `TopPriorities=[${topPriorities}]` : '',
-        ]
-          .filter(Boolean)
-          .join('; ')
-          .slice(0, 600);
-      }
+      const activityObj = ELIGIBLE_ACTIVITIES_DATA.find((a) => a.id === profile.activityId);
+      const priorityWeights = { ...DEFAULT_PRIORITIES, ...(profile.priorities ?? {}) };
+      const topPriorities = (Object.keys(priorityWeights) as InvestorPriorityKey[])
+        .filter((k) => priorityWeights[k] >= 4)
+        .map((k) => `${UI_TEXT.priorities[k]?.en ?? k} (${priorityWeights[k]}/5)`)
+        .join(', ');
+      const signedInName =
+        user?.displayName ||
+        user?.email?.split('@')[0] ||
+        (profile as { displayName?: string } | null)?.displayName ||
+        '';
+      const userName = signedInName.trim().split(' ')[0] || '';
+      const investorProfileSummary = [
+        profile.projectName.trim() ? `Project="${profile.projectName.trim()}"` : '',
+        `Activity="${activityObj?.label.en ?? profile.activityId}"`,
+        `CAPEX=${formatMoney(profile.capexUsd, profile.currency, 'en')}`,
+        `Scale=${profile.projectScale ?? 'large'}`,
+        `Jobs=${profile.expectedJobs}`,
+        `Markets=[${profile.targetMarkets.join(', ')}]`,
+        profile.productsServices?.trim()
+          ? `Products="${profile.productsServices.trim().slice(0, 90)}"`
+          : '',
+        topPriorities ? `TopPriorities=[${topPriorities}]` : '',
+      ]
+        .filter(Boolean)
+        .join('; ')
+        .slice(0, 600);
 
       setMessages((prev) => [...prev, userMsg]);
       setInput('');
+
+      if (engineMode === 'local') {
+        const local = answerFromKnowledgeBase(trimmed, lang);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `kb-${Date.now()}`,
+            role: 'assistant',
+            headline: local.headline,
+            summary: local.summary,
+            text: local.text,
+            dataGapDisclosure: local.dataGapDisclosure,
+            recommendedAction: local.recommendedPage
+              ? { pageId: local.recommendedPage, label: navLabelFor(local.recommendedPage, lang) }
+              : undefined,
+            keyHighlights: local.keyHighlights,
+            followUps: local.followUps,
+            sources: local.sources,
+            answerMode: 'local',
+            fallbackNote:
+              lang === 'ar'
+                ? 'الإجابة من قاعدة المعرفة داخل التطبيق (مفيش مفتاح موديل مفعّل).'
+                : 'Answered from the in-app knowledge base (no model key configured).',
+            replyStyle: local.replyStyle,
+          },
+        ]);
+        setLastFailedQuery(null);
+        return;
+      }
+
       setIsLoading(true);
 
       try {
+        // Never leave the investor watching a spinner: if the hosted model has not
+        // answered in 15s, abandon it and answer from the verified knowledge base.
+        const controller = new AbortController();
+        const clientTimer = setTimeout(() => controller.abort(), 28000);
         const response = await fetch('/api/ai/chat', {
+          signal: controller.signal,
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             query: trimmed,
             lang,
             currentPage: activePage,
-            investorTier,
             focusArea: selectedFocus?.lensInstruction || '',
             investorProfileSummary,
+            userName,
             history: historySnapshot,
           }),
         });
 
+        clearTimeout(clientTimer);
         const data = (await response.json()) as {
           replyStyle?: ReplyStyle;
           headline?: string;
@@ -253,19 +301,37 @@ export const AIChatProvider: React.FC<{
         };
 
         if (!response.ok) {
-          const errText =
-            data.message ||
-            (lang === 'ar'
-              ? 'تعذر الاتصال بخدمة الذكاء الاصطناعي حاليًا.'
-              : 'Unable to reach Gemini AI service right now.');
-          setLastFailedQuery(trimmed);
+          // Hosted model unavailable: log exactly why, then answer locally.
+          console.warn(
+            '[assistant] hosted model failed',
+            response.status,
+            data.message || '(no message)',
+            (data as { diagnostics?: unknown }).diagnostics
+          );
+          const reason = `${response.status}${data.message ? ` · ${data.message}` : ''}`;
+          const local = answerFromKnowledgeBase(trimmed, lang);
+          setLastFailedQuery(null);
           setMessages((prev) => [
             ...prev,
             {
-              id: `err-${Date.now()}`,
+              id: `kb-${Date.now()}`,
               role: 'assistant',
-              text: errText,
-              isError: true,
+              headline: local.headline,
+              summary: local.summary,
+              text: local.text,
+              dataGapDisclosure: local.dataGapDisclosure,
+              recommendedAction: local.recommendedPage
+                ? { pageId: local.recommendedPage, label: navLabelFor(local.recommendedPage, lang) }
+                : undefined,
+              keyHighlights: local.keyHighlights,
+              followUps: local.followUps,
+              sources: local.sources,
+              answerMode: 'local',
+              fallbackNote:
+                lang === 'ar'
+                  ? `الإجابة من قاعدة المعرفة — الموديل مردّش (${reason}).`
+                  : `Answered from the knowledge base; the model did not answer (${reason}).`,
+              replyStyle: local.replyStyle,
             },
           ]);
           return;
@@ -287,32 +353,49 @@ export const AIChatProvider: React.FC<{
             keyHighlights: Array.isArray(data.keyHighlights) ? data.keyHighlights : [],
             followUps: Array.isArray(data.followUps) ? data.followUps : [],
             sources: Array.isArray(data.sources) ? data.sources : [],
-            webSources: Array.isArray(data.webSources) ? data.webSources : [],
+            webSources: Array.isArray(data.webSources)
+              ? data.webSources.filter((item) => item && typeof item.uri === 'string' && item.uri.trim())
+              : [],
             factSplit: data.factSplit,
           },
         ]);
       } catch (error) {
-        const msg =
-          error instanceof Error
-            ? error.message
-            : lang === 'ar'
-              ? 'حدث خطأ في الشبكة أثناء الاتصال بالخادم.'
-              : 'Network error while contacting server.';
-        setLastFailedQuery(trimmed);
+        const aborted = error instanceof Error && error.name === 'AbortError';
+        console.warn('[assistant] hosted call failed', aborted ? 'aborted after 28s' : String(error));
+        const local = answerFromKnowledgeBase(trimmed, lang);
+        setLastFailedQuery(null);
         setMessages((prev) => [
           ...prev,
           {
-            id: `err-${Date.now()}`,
+            id: `kb-${Date.now()}`,
             role: 'assistant',
-            text: msg,
-            isError: true,
+            headline: local.headline,
+            summary: local.summary,
+            text: local.text,
+            dataGapDisclosure: local.dataGapDisclosure,
+            recommendedAction: local.recommendedPage
+              ? { pageId: local.recommendedPage, label: navLabelFor(local.recommendedPage, lang) }
+              : undefined,
+            keyHighlights: local.keyHighlights,
+            followUps: local.followUps,
+            sources: local.sources,
+            answerMode: 'local',
+            fallbackNote:
+              lang === 'ar'
+                ? aborted
+                  ? 'الإجابة من قاعدة المعرفة — الموديل اتأخر أكتر من ٢٨ ثانية.'
+                  : 'الإجابة من قاعدة المعرفة — تعذر الوصول للموديل.'
+                : aborted
+                  ? 'Answered from the knowledge base; the model took longer than 28s.'
+                  : 'Answered from the knowledge base; the model was unreachable.',
+            replyStyle: local.replyStyle,
           },
         ]);
       } finally {
         setIsLoading(false);
       }
     },
-    [activePage, focusMode, investorTier, isLoading, lang, messages, microProfile, profile]
+    [activePage, engineMode, focusMode, isLoading, lang, messages, profile]
   );
 
   return (

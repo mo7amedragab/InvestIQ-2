@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
+import { useExplainSnapshot } from '../context/ExplainContext';
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
   BadgePercent,
-  BookOpen,
   Building2,
   Calculator,
   CalendarClock,
@@ -15,6 +16,7 @@ import {
   LogIn,
   Scale,
   SlidersHorizontal,
+  Trash2,
   TrendingUp,
   UserCheck,
   Wallet,
@@ -34,14 +36,15 @@ import { useCatalog } from '../context/CatalogContext';
 import { useInvestorProfile } from '../context/InvestorProfileContext';
 import {
   COMPARISON_ROWS,
+  DEMO_USER_PROJECTS,
   ELIGIBLE_ACTIVITIES_DATA,
   INDICATOR_OBSERVATIONS,
 } from '../data/researchData';
-import {
-  analyzeProjectFit,
-  DEFAULT_PRIORITIES,
-  evaluateMicroInvestorOptions,
-} from '../engine/decisionEngine';
+import { formatMoney } from '../utils/money';
+import { evaluateCapitalGate } from '../data/capitalRequirements';
+import { ResultGateCard } from '../components/ResultGateCard';
+import { analyzeProjectFit, DEFAULT_PRIORITIES, deriveProjectScale } from '../engine/decisionEngine';
+import { evaluateMicroInvestorOptions } from '../engine/microChannels';
 import {
   type SavedAssessmentRecord,
   type SavedComparisonRecord,
@@ -50,11 +53,11 @@ import {
 import { UI_TEXT, t } from '../i18n/translations';
 import {
   CalculatorSeedConfig,
+  DemoProjectSummary,
   InvestorPriorityKey,
   Language,
   PageId,
 } from '../types';
-import { SmartAICopilotCard } from '../components/SmartAICopilotCard';
 import {
   AnimatedIconBadge,
   AnimatedNumber,
@@ -86,7 +89,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 }) => {
   const { user, profile: userProfile, projects, comparisons, assessments, simulations, reports } = useAuth();
   const { zones, incentives, scoringConfig, sources, regulations } = useCatalog();
-  const { investorTier, setInvestorTier, profile, microProfile } = useInvestorProfile();
+  const { profile, microProfile } = useInvestorProfile();
+  const microEvaluations =
+    microProfile.budgetAmount === null
+      ? []
+      : evaluateMicroInvestorOptions({
+          budgetAmount: microProfile.budgetAmount,
+          currency: microProfile.currency,
+        });
+  const [demoProjects, setDemoProjects] = useState<DemoProjectSummary[]>(DEMO_USER_PROJECTS);
   const [simpleMode, setSimpleMode] = useState<boolean>(() => {
     try {
       const saved = window.localStorage.getItem('zerronm_simple_mode');
@@ -109,11 +120,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     () => analyzeProjectFit(profile, { incentives, scoringConfig, sources }),
     [profile, incentives, scoringConfig, sources]
   );
-  const microEvaluations = useMemo(
-    () => evaluateMicroInvestorOptions(microProfile),
-    [microProfile]
-  );
-  const eligibleMicroCount = microEvaluations.filter((e) => e.eligibleForBudget).length;
   const activeActivity =
     ELIGIBLE_ACTIVITIES_DATA.find((a) => a.id === profile.activityId) ??
     ELIGIBLE_ACTIVITIES_DATA[0];
@@ -121,6 +127,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const topPriorityKey = (Object.keys(mergedWeights) as InvestorPriorityKey[]).reduce((best, k) =>
     mergedWeights[k] > mergedWeights[best] ? k : best
   , 'tax' as InvestorPriorityKey);
+
+  useExplainSnapshot('dashboard', {
+    screen: 'Investor dashboard overview',
+    projectName: profile.projectName,
+    capitalUsd: profile.capexUsd,
+    recommendedZone: activeFit.recommendedZone,
+    sczoneScore: activeFit.sczoneTotalScore,
+    jafzaScore: activeFit.jafzaTotalScore,
+  });
 
   const sczoneBillionSeries = INDICATOR_OBSERVATIONS.filter(
     (o) =>
@@ -154,19 +169,84 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     }
   };
 
+  const capitalGate = evaluateCapitalGate(profile, lang);
+  const answersOk = (() => {
+    try {
+      const raw = window.localStorage.getItem('zerronm_wizard_answers_v1');
+      if (!raw) return false;
+      const parsed = JSON.parse(raw) as { sector?: boolean; budget?: boolean };
+      return Boolean(parsed?.sector && parsed?.budget);
+    } catch {
+      return false;
+    }
+  })();
+  const showScores = answersOk && capitalGate.ok;
+  const nextStep = !capitalGate.ok
+    ? {
+        ar: `ميزانيتك (${formatMoney(profile.capexUsd, profile.currency, lang)}) أقل من الحد المنشور الوحيد المتاح (${capitalGate.thresholdText}). اقرأ المتطلبات المنشورة للمنطقتين والبدائل العملية قبل أي قرار.`,
+        en: `Your budget (${formatMoney(profile.capexUsd, profile.currency, lang)}) is below the only published requirement available (${capitalGate.thresholdText}). Read the zones' published requirements and the realistic options before deciding.`,
+        cta: { ar: 'شوف البدائل', en: 'See the options' },
+        page: 'advisor' as const,
+      }
+    : !answersOk || !profile.projectName.trim()
+      ? {
+          ar: 'لسه مفيش مشروع متسجل. ابدأ من «ابدأ مشروعك» واكتب فكرتك وميزانيتك، وبعدها كل حاجة هنا هتبقى مبنية على مشروعك.',
+          en: 'No project yet. Start from "Start your project", enter your idea and budget, and everything here becomes based on your project.',
+          cta: { ar: 'ابدأ مشروعك', en: 'Start your project' },
+          page: 'advisor' as const,
+        }
+      : reports.length === 0
+        ? {
+            ar: 'النتيجة جاهزة لكن مفيش تقرير محفوظ. احفظ تقرير القرار عشان ترجع له أو تطبعه أو تشاركه.',
+            en: 'The result is ready but no report is saved. Save the decision report so you can return to it, print it or share it.',
+            cta: { ar: 'افتح تقرير القرار', en: 'Open the decision report' },
+            page: 'reports' as const,
+          }
+        : simulations.length === 0
+          ? {
+              ar: 'عندك تقرير محفوظ. جرّب تغيّر رقم واحد (الميزانية أو العمالة) في محاكي القرار وشوف النتيجة بتتغيّر إزاي.',
+              en: 'You have a saved report. Change one number (budget or jobs) in the decision simulator and see how the result moves.',
+              cta: { ar: 'افتح محاكي القرار', en: 'Open the simulator' },
+              page: 'simulator' as const,
+            }
+          : {
+              ar: 'كل حاجة محفوظة. الخطوة اللي بعدها: نمذجة الأرباح في حاسبة الأرباح بأرقام مبيعاتك ومصاريفك الحقيقية.',
+              en: 'Everything is saved. Next: model profitability in the profit calculator with your real sales and cost numbers.',
+              cta: { ar: 'افتح حاسبة الأرباح', en: 'Open the calculator' },
+              page: 'calculator' as const,
+            };
+
   return (
     <div className="space-y-6">
+      {/* Next step */}
+      <div className="bg-warn-soft border border-warn-line rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-1">
+          <p className="text-xs font-bold text-warn-ink">
+            {lang === 'ar' ? 'الخطوة اللي بعدها' : 'Your next step'}
+          </p>
+          <p className="text-xs sm:text-sm text-warn-ink leading-relaxed">{nextStep[lang]}</p>
+        </div>
+        <MotionButton
+          type="button"
+          onClick={() => onNavigate(nextStep.page)}
+          className="shrink-0 min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand hover:bg-[#16294a] text-xs font-bold text-amber-300 cursor-pointer"
+        >
+          <span>{nextStep.cta[lang]}</span>
+          <ArrowIcon className="w-3.5 h-3.5" />
+        </MotionButton>
+      </div>
+
       {/* Executive Welcome Hero Matching PDF Dashboard (Page 12-13) */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-[#0B192C] text-white border border-slate-800 rounded-2xl p-5 sm:p-7 space-y-5"
+        className="bg-brand text-white border border-slate-800 rounded-2xl p-5 sm:p-7 space-y-5"
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-amber-300">
               <span>ZERRONM Invest</span>
-              <span aria-hidden="true" className="text-slate-500">·</span>
+              <span aria-hidden="true" className="text-ink-subtle">·</span>
               <span className="text-emerald-300">
                 {lang === 'ar'
                   ? 'شريكك الاستثماري الذكي'
@@ -191,51 +271,23 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <div className="inline-flex items-center p-1 rounded-xl bg-white/10 border border-white/15 text-[11px] font-semibold">
               <button
                 type="button"
-                onClick={() => setInvestorTier('micro_retail')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                  investorTier === 'micro_retail'
-                    ? 'bg-emerald-500 text-white'
-                    : 'text-slate-200 hover:text-white'
+                onClick={() => toggleSimpleMode(true)}
+                className={`px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                  simpleMode ? 'bg-amber-400 text-ink' : 'text-slate-200 hover:text-white'
                 }`}
               >
-                <Wallet className="w-3.5 h-3.5" />
-                <span>{lang === 'ar' ? 'مبتدئ (10,000+)' : 'Small (10K+)'}</span>
+                {lang === 'ar' ? 'الوضع السهل' : 'Simple View'}
               </button>
               <button
                 type="button"
-                onClick={() => setInvestorTier('enterprise_zone')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                  investorTier === 'enterprise_zone'
-                    ? 'bg-amber-400 text-[#0B192C]'
-                    : 'text-slate-200 hover:text-white'
+                onClick={() => toggleSimpleMode(false)}
+                className={`px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                  !simpleMode ? 'bg-amber-400 text-ink' : 'text-slate-200 hover:text-white'
                 }`}
               >
-                <Building2 className="w-3.5 h-3.5" />
-                <span>{lang === 'ar' ? 'شركات ومصانع' : 'Enterprise'}</span>
+                {lang === 'ar' ? 'تحليل متقدم' : 'Full Analytics'}
               </button>
             </div>
-            {investorTier === 'enterprise_zone' && (
-              <div className="inline-flex items-center p-1 rounded-xl bg-white/10 border border-white/15 text-[11px] font-semibold">
-                <button
-                  type="button"
-                  onClick={() => toggleSimpleMode(true)}
-                  className={`px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                    simpleMode ? 'bg-amber-400 text-[#0B192C]' : 'text-slate-200 hover:text-white'
-                  }`}
-                >
-                  {lang === 'ar' ? 'الوضع السهل' : 'Simple View'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => toggleSimpleMode(false)}
-                  className={`px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                    !simpleMode ? 'bg-amber-400 text-[#0B192C]' : 'text-slate-200 hover:text-white'
-                  }`}
-                >
-                  {lang === 'ar' ? 'تحليل متقدم' : 'Full Analytics'}
-                </button>
-              </div>
-            )}
             {!user && (
               <MotionButton
                 type="button"
@@ -249,85 +301,49 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <MotionButton
               type="button"
               onClick={() => openAdvisorTab('analysis')}
-              className="min-h-[40px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#0B192C] text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[40px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-warn-soft0 hover:bg-amber-400 text-ink text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Compass className="w-4 h-4" />
-              <span>
-                {investorTier === 'micro_retail'
-                  ? lang === 'ar'
-                    ? 'افتح مستشار الـ 10,000 ج.م+'
-                    : 'Open Small Investor Advisor'
-                  : lang === 'ar'
-                    ? 'ابدأ مشروعك الآن'
-                    : 'Start Your Analysis'}
-              </span>
+              <span>{lang === 'ar' ? 'ابدأ مشروعك الآن' : 'Start Your Analysis'}</span>
             </MotionButton>
           </div>
         </div>
 
         {/* 4-Step Investment Journey Stepper (PDF Page 13 Dashboard Layout) */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 pt-4 border-t border-white/10">
-          {(investorTier === 'micro_retail'
-            ? [
-                {
-                  step: '01',
-                  label: { ar: 'تحديد الميزانية', en: 'Budget Setup' },
-                  sub: { ar: 'ابدأ من 10,000 ج.م فأكثر', en: 'Start from 10,000 EGP+' },
-                  onClick: () => openAdvisorTab('analysis'),
-                },
-                {
-                  step: '02',
-                  label: { ar: 'مقارنة الأوعية', en: 'Compare Vehicles' },
-                  sub: { ar: 'شهادات، صناديق، ذهب، تمويل', en: 'CDs, Funds, Gold, MSMEDA' },
-                  onClick: () => onNavigate('compare'),
-                },
-                {
-                  step: '03',
-                  label: { ar: 'حاسبة العائد والتضخم', en: 'Yield & Inflation' },
-                  sub: { ar: 'استعلام عائد رسمي حي', en: 'Live Official Rate Check' },
-                  onClick: () => onNavigate('calculator'),
-                },
-                {
-                  step: '04',
-                  label: { ar: 'تقرير المستثمر الصغير', en: 'Beginner Report' },
-                  sub: { ar: 'توصية + ضرائب + مصادر', en: 'Action Plan & Official Links' },
-                  onClick: () => onNavigate('reports'),
-                },
-              ]
-            : [
-                {
-                  step: '01',
-                  label: { ar: 'الملف الاستثماري', en: 'Profile' },
-                  sub: { ar: 'بيانات المشروع والأولويات', en: 'Project & Priorities' },
-                  onClick: () => openAdvisorTab('analysis'),
-                },
-                {
-                  step: '02',
-                  label: { ar: 'المقارنة والتحليل', en: 'Analysis' },
-                  sub: { ar: 'SCZone مقابل JAFZA', en: 'Priority-Weighted Matrix' },
-                  onClick: () => onNavigate('compare'),
-                },
-                {
-                  step: '03',
-                  label: { ar: 'المحاكاة والنتائج', en: 'Results' },
-                  sub: { ar: 'اختبار سيناريوهات «ماذا لو؟»', en: 'What-If Simulator' },
-                  onClick: () => onNavigate('simulator'),
-                },
-                {
-                  step: '04',
-                  label: { ar: 'التقرير المخصص', en: 'Report' },
-                  sub: { ar: 'تقرير من 11 قسمًا ومصادر', en: '11-Section Decision Brief' },
-                  onClick: () => onNavigate('reports'),
-                },
-              ]
-          ).map((st) => (
+          {[
+            {
+              step: '01',
+              label: { ar: 'الملف الاستثماري', en: 'Profile' },
+              sub: { ar: 'بيانات المشروع والأولويات', en: 'Project & Priorities' },
+              onClick: () => openAdvisorTab('analysis'),
+            },
+            {
+              step: '02',
+              label: { ar: 'المقارنة والتحليل', en: 'Analysis' },
+              sub: { ar: 'SCZone مقابل JAFZA', en: 'Priority-Weighted Matrix' },
+              onClick: () => onNavigate('compare'),
+            },
+            {
+              step: '03',
+              label: { ar: 'المحاكاة والنتائج', en: 'Results' },
+              sub: { ar: 'اختبار سيناريوهات «ماذا لو؟»', en: 'What-If Simulator' },
+              onClick: () => onNavigate('simulator'),
+            },
+            {
+              step: '04',
+              label: { ar: 'التقرير المخصص', en: 'Report' },
+              sub: { ar: 'تقرير من 11 قسمًا ومصادر', en: '11-Section Decision Brief' },
+              onClick: () => onNavigate('reports'),
+            },
+          ].map((st) => (
             <button
               key={st.step}
               type="button"
               onClick={st.onClick}
               className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white/8 hover:bg-white/14 border border-white/10 text-start transition-colors cursor-pointer"
             >
-              <span className="w-7 h-7 rounded-full bg-amber-400 text-[#0B192C] text-[11px] font-mono-num font-bold inline-flex items-center justify-center shrink-0">
+              <span className="w-7 h-7 rounded-full bg-amber-400 text-ink text-[11px] font-mono-num font-bold inline-flex items-center justify-center shrink-0">
                 {st.step}
               </span>
               <div className="min-w-0">
@@ -339,202 +355,31 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </div>
       </motion.div>
 
-      {investorTier === 'micro_retail' ? (
-        <div className="space-y-6">
-          {/* Small & Beginner Investor Live Summary */}
-          <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
-              <div className="space-y-1">
-                <p className="text-xs font-bold text-emerald-700">
-                  {lang === 'ar'
-                    ? 'لوحة المستثمر المبتدئ ورأس المال الصغير'
-                    : 'Beginner & Small-Capital Command Center'}
-                </p>
-                <h3 className="text-lg sm:text-xl font-bold text-[#0B192C]">
-                  {microProfile.budgetAmount > 0
-                    ? lang === 'ar'
-                      ? `رأس مالك المُدخل: ${microProfile.budgetAmount.toLocaleString('en-US')} ${microProfile.currency} — ${eligibleMicroCount} أوعية رسمية مؤهلة`
-                      : `Your Budget: ${microProfile.budgetAmount.toLocaleString('en-US')} ${microProfile.currency} — ${eligibleMicroCount} Regulated Vehicles Eligible`
-                    : lang === 'ar'
-                      ? 'أدخل رأس مالك الفعلي (مثلاً 10,000 ج.م) لتظهر الأوعية المؤهلة لك'
-                      : 'Enter Your Exact Capital (e.g., 10,000 EGP) to Match Regulated Channels'}
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                  {lang === 'ar'
-                    ? 'لا نضع أرقامًا محفوظة أو عوائد وهمية — جميع الحدود الدنيا والضرائب مأخوذة من البنك المركزي وهيئة الرقابة المالية وجهاز تنمية المشروعات، مع استعلام حي عن أحدث الأسعار.'
-                    : 'Zero pre-filled projections or guessed returns—entry thresholds and taxes follow CBE, FRA, and MSMEDA regulations with live official yield lookups.'}
-                </p>
-              </div>
-              <div className="flex items-center gap-3 shrink-0">
-                <div className="px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-center">
-                  <p className="text-[11px] text-emerald-800">{lang === 'ar' ? 'مؤهلة لميزانيتك' : 'Eligible Now'}</p>
-                  <p className="text-lg font-bold font-mono-num text-emerald-700">
-                    {microProfile.budgetAmount > 0 ? `${eligibleMicroCount}/${microEvaluations.length}` : '—'}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
-              <span>
-                {lang === 'ar' ? 'المبلغ الحالي:' : 'Current Capital:'}{' '}
-                <strong className="text-[#0B192C] font-mono-num">
-                  {microProfile.budgetAmount > 0
-                    ? `${microProfile.budgetAmount.toLocaleString('en-US')} ${microProfile.currency}`
-                    : lang === 'ar'
-                      ? 'لم يُدخل بعد'
-                      : 'Not entered yet'}
-                </strong>
-              </span>
-              <button
-                type="button"
-                onClick={() => openAdvisorTab('analysis')}
-                className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B192C] hover:bg-[#13294B] text-white font-semibold cursor-pointer"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5 text-amber-300" />
-                <span>{lang === 'ar' ? 'إدخال/تعديل ميزانيتي' : 'Set My Small Capital'}</span>
-              </button>
-            </div>
-          </section>
-
-          <div className="grid sm:grid-cols-2 gap-4">
-            {[
-              {
-                icon: Wallet,
-                title: { ar: '1. مستشار الاستثمار الصغير (10,000 ج.م+)', en: '1. Small Investor Advisor (10,000 EGP+)' },
-                desc: {
-                  ar: 'أدخل مبلغك واختر هدفك والسيولة المطلوبة لتعرف أي قنوات تقبل ميزانيتك (وما هي القنوات التي تتطلب حدًا أعلى مثل أذون الخزانة 25,000 ج.م).',
-                  en: 'Enter your exact budget, goal, and liquidity window to check official eligibility across 6 regulated channels.',
-                },
-                cta: { ar: 'افتح مستشار المبتدئين', en: 'Open Small Advisor' },
-                onClick: () => openAdvisorTab('analysis'),
-              },
-              {
-                icon: Calculator,
-                title: { ar: '2. حاسبة العائد والتضخم والضرائب', en: '2. Live Yield & Inflation Calculator' },
-                desc: {
-                  ar: 'استعلم عبر الذكاء الاصطناعي عن أحدث فائدة منشورة من البنك المركزي أو صناديق النقد، ثم احسب صافي ربحك بعد الضريبة والتضخم بدقة.',
-                  en: 'Fetch latest official CBE/bank rates via Search Grounding and calculate exact net yield after tax and inflation.',
-                },
-                cta: { ar: 'افتح حاسبة العائد', en: 'Open Yield Calculator' },
-                onClick: () => onNavigate('calculator'),
-              },
-              {
-                icon: Scale,
-                title: { ar: '3. مقارنة القنوات الاستثمارية الموثقة', en: '3. Regulated Channels Comparison' },
-                desc: {
-                  ar: 'قارن الشهادات البنكية، صناديق الاستثمار، الذهب المدموغ، مشروع قانون 152/2020، والسندات الوطنية من حيث الحد الأدنى والضرائب.',
-                  en: 'Compare bank CDs, FRA funds, hallmarked gold, MSMEDA Law 152/2020 micro-business, and UAE retail bonds side by side.',
-                },
-                cta: { ar: 'قارن الأوعية الرسمية', en: 'Compare Channels' },
-                onClick: () => onNavigate('compare'),
-              },
-              {
-                icon: FileText,
-                title: { ar: '4. تقرير قرار المستثمر الصغير + دليل المصطلحات', en: '4. Small Investor Report & Glossary' },
-                desc: {
-                  ar: 'اطبع تقريرًا منظمًا بميزانيتك ومصادرك الرسمية أو تصفح دليل المصطلحات السهل (ROI، العائد الحقيقي، التضخم) بالعامية والفصحى.',
-                  en: 'Export your tailored small-investor decision brief or browse plain-language definitions in the Beginner Guide.',
-                },
-                cta: { ar: 'افتح تقرير المستثمر الصغير', en: 'Open Decision Report' },
-                onClick: () => onNavigate('reports'),
-              },
-            ].map((card) => {
-              const Icon = card.icon;
-              return (
-                <div
-                  key={card.cta.en}
-                  className="bg-white border border-slate-200 hover:border-emerald-300 rounded-2xl p-5 flex flex-col justify-between space-y-4 transition-colors"
-                >
-                  <div className="space-y-2.5">
-                    <div className="w-10 h-10 rounded-xl bg-[#0B192C] text-amber-300 flex items-center justify-center">
-                      <Icon className="w-5 h-5" />
-                    </div>
-                    <h3 className="text-base font-bold text-[#0B192C]">{t(card.title, lang)}</h3>
-                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{t(card.desc, lang)}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={card.onClick}
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:text-[#0B192C] cursor-pointer"
-                  >
-                    <span>{t(card.cta, lang)}</span>
-                    <ArrowIcon className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="bg-slate-100 border border-slate-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <p className="text-xs text-slate-600">
-              {lang === 'ar'
-                ? 'هل تريد التخطيط لمشروع صناعي أو تجاري أكبر في قناة السويس أو جبل علي؟ يمكنك التبديل لوضع الشركات في أي وقت.'
-                : 'Planning a larger industrial or trading project in SCZone or JAFZA? Switch to Corporate Zone track anytime.'}
-            </p>
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => onNavigate('glossary')}
-                className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 hover:bg-amber-100/80 text-xs font-bold text-[#0B192C] whitespace-nowrap cursor-pointer"
-              >
-                <BookOpen className="w-3.5 h-3.5 text-amber-700" />
-                <span>{lang === 'ar' ? 'دليل المستثمر المبتدئ' : 'Beginner Terms Guide'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setInvestorTier('enterprise_zone')}
-                className="min-h-[38px] px-4 py-2 rounded-xl bg-[#0B192C] text-amber-300 text-xs font-bold whitespace-nowrap cursor-pointer"
-              >
-                {lang === 'ar' ? 'التبديل لوضع الشركات والمصانع' : 'Switch to Enterprise Track'}
-              </button>
-            </div>
-          </div>
-
-          <SmartAICopilotCard
-            lang={lang}
-            moduleContext="dashboard_micro"
-            titleAr="المحلل الذكي للمستثمر المبتدئ"
-            titleEn="AI Copilot for Small & Beginner Investors"
-            subtitleAr="اسأل عن كيفية توزيع مبلغك أو تحقق مباشرة من أحدث أسعار الشهادات والأذون الرسمية."
-            subtitleEn="Ask how to structure your budget or query latest official central-bank yields."
-            userInputsSummary={
-              microProfile.budgetAmount > 0
-                ? `Budget: ${microProfile.budgetAmount} ${microProfile.currency}, Goal: ${microProfile.goal}, Liquidity: ${microProfile.liquidityNeed}, Risk: ${microProfile.riskTolerance}, Sharia: ${microProfile.wantsIslamicSharia}`
-                : 'No budget entered yet in Small Investor track.'
-            }
-            officialLookupTopics={[
-              {
-                labelAr: 'أحدث شهادات الادخار المصرية',
-                labelEn: 'Latest Egyptian Bank CDs',
-                topic: 'أحدث أسعار فائدة شهادات الادخار البنك الأهلي المصري وبنك مصر 2025 2026',
-              },
-              {
-                labelAr: 'شروط أذون الخزانة (25,000 ج.م)',
-                labelEn: 'T-Bills Minimum & Tax',
-                topic: 'الحد الأدنى أذون الخزانة المصرية 25000 جنيه وضريبة 20% البنك المركزي',
-              },
-            ]}
-            quickPrompts={[
-              {
-                ar: 'معايا 10,000 ج.م، ما الفرق بين وضعها في شهادة بنكية أو صندوق نقد أو ذهب؟',
-                en: 'With 10,000 EGP, how do Bank CDs, Money Market Funds, and Gold compare?',
-                verifyWithSearch: true,
-              },
-            ]}
-          />
-        </div>
-      ) : simpleMode ? (
+      {simpleMode ? (
         <div className="space-y-6">
           {/* Plain-Language Current Project Recommendation */}
-          <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+          <section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-4">
+            {!showScores && (
+              <ResultGateCard
+                lang={lang}
+                variant={answersOk ? 'capital' : 'empty'}
+                gate={capitalGate}
+                onStart={() => onNavigate('advisor')}
+              />
+            )}
+            <div
+              className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-line-soft pb-4 ${showScores ? '' : 'hidden'}`}
+            >
               <div className="space-y-1">
-                <p className="text-xs font-bold text-emerald-700">
+                <p className="text-xs font-bold text-success">
                   {lang === 'ar' ? 'النتيجة السريعة لمشروعك الحالي' : 'Quick Summary for Your Project'}
                 </p>
-                <h3 className="text-lg sm:text-xl font-bold text-[#0B192C]">
-                  {activeFit.recommendedZone === 'sczone'
+                <h3 className="text-lg sm:text-xl font-bold text-ink">
+                  {activeFit.partialComparison
+                    ? lang === 'ar'
+                      ? `النتيجة المحسوبة: ${activeFit.scoringCoverage?.computed ?? 0} من ${activeFit.scoringCoverage?.total ?? 9} أبعاد — مفيش ترتيب بين المنطقتين`
+                      : `Computed result: ${activeFit.scoringCoverage?.computed ?? 0} of ${activeFit.scoringCoverage?.total ?? 9} dimensions — no ranking between the zones`
+                    : activeFit.recommendedZone === 'sczone'
                     ? lang === 'ar'
                       ? 'الأنسب حاليًا: قناة السويس — مصر (SCZone)'
                       : 'Best Fit Right Now: SCZone (Egypt)'
@@ -542,48 +387,46 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                       ? lang === 'ar'
                         ? 'الأنسب حاليًا: جبل علي — دبي (JAFZA)'
                         : 'Best Fit Right Now: JAFZA (Dubai, UAE)'
-                      : lang === 'ar'
-                        ? 'النتيجة متقاربة جدًا بين مصر ودبي'
-                        : 'Close Match Between Egypt (SCZone) & Dubai (JAFZA)'}
+                        : lang === 'ar'
+                          ? 'النتيجة متقاربة جدًا بين مصر ودبي'
+                          : 'Close Match Between Egypt (SCZone) & Dubai (JAFZA)'}
                 </h3>
-                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                <p className="text-xs sm:text-sm text-ink-muted leading-relaxed">
                   {t(activeFit.executiveSummary, lang)}
                 </p>
               </div>
               <div className="flex items-center gap-3 shrink-0">
-                <div className="px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-center">
-                  <p className="text-[11px] text-slate-500">{lang === 'ar' ? 'مصر (SCZone)' : 'SCZone'}</p>
-                  <p className="text-lg font-bold font-mono-num text-emerald-700">
+                <div className="px-4 py-2.5 rounded-xl bg-surface-2 border border-line text-center">
+                  <p className="text-[11px] text-ink-subtle">{lang === 'ar' ? 'مصر (SCZone)' : 'SCZone'}</p>
+                  <p className="text-lg font-bold font-mono-num text-success">
                     {activeFit.sczoneTotalScore}/100
                   </p>
                 </div>
-                <div className="px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-center">
-                  <p className="text-[11px] text-slate-500">{lang === 'ar' ? 'دبي (JAFZA)' : 'JAFZA'}</p>
-                  <p className="text-lg font-bold font-mono-num text-amber-700">
+                <div className="px-4 py-2.5 rounded-xl bg-surface-2 border border-line text-center">
+                  <p className="text-[11px] text-ink-subtle">{lang === 'ar' ? 'دبي (JAFZA)' : 'JAFZA'}</p>
+                  <p className="text-lg font-bold font-mono-num text-warn">
                     {activeFit.jafzaTotalScore}/100
                   </p>
                 </div>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+            <div
+              className={`flex flex-wrap items-center justify-between gap-3 text-xs text-ink-muted ${showScores ? '' : 'hidden'}`}
+            >
               <span>
                 {lang === 'ar' ? 'النشاط:' : 'Business:'}{' '}
-                <strong className="text-[#0B192C]">{t(activeActivity.label, lang)}</strong>
+                <strong className="text-ink">{t(activeActivity.label, lang)}</strong>
                 {' · '}
                 {lang === 'ar' ? 'الميزانية:' : 'Budget:'}{' '}
-                <strong className="text-[#0B192C] font-mono-num">
-                  {profile.capexUsd > 0
-                    ? `$${profile.capexUsd.toLocaleString('en-US')}`
-                    : lang === 'ar'
-                      ? 'لم يُدخل رأس المال بعد'
-                      : 'Not entered yet'}
+                <strong className="text-ink font-mono-num">
+                  {formatMoney(profile.capexUsd, profile.currency, lang)}
                 </strong>
               </span>
               <button
                 type="button"
                 onClick={() => openAdvisorTab('analysis')}
-                className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B192C] hover:bg-[#13294B] text-white font-semibold cursor-pointer"
+                className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand hover:bg-brand-3 text-white font-semibold cursor-pointer"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5 text-amber-300" />
                 <span>{lang === 'ar' ? 'تعديل بيانات مشروعي ببساطة' : 'Edit My Project Simply'}</span>
@@ -639,21 +482,21 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               return (
                 <div
                   key={card.cta.en}
-                  className="bg-white border border-slate-200 hover:border-amber-300 rounded-2xl p-5 flex flex-col justify-between space-y-4 transition-colors"
+                  className="bg-surface border border-line hover:border-warn-line rounded-2xl p-5 flex flex-col justify-between space-y-4 transition-colors"
                 >
                   <div className="space-y-2.5">
-                    <div className="w-10 h-10 rounded-xl bg-[#0B192C] text-amber-300 flex items-center justify-center">
+                    <div className="w-10 h-10 rounded-xl bg-brand text-amber-300 flex items-center justify-center">
                       <Icon className="w-5 h-5" />
                     </div>
-                    <h3 className="text-base font-bold text-[#0B192C]">{t(card.title, lang)}</h3>
-                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    <h3 className="text-base font-bold text-ink">{t(card.title, lang)}</h3>
+                    <p className="text-xs sm:text-sm text-ink-muted leading-relaxed">
                       {t(card.desc, lang)}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={card.onClick}
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:text-[#0B192C] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-success hover:text-ink cursor-pointer"
                   >
                     <span>{t(card.cta, lang)}</span>
                     <ArrowIcon className="w-3.5 h-3.5" />
@@ -663,29 +506,19 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             })}
           </div>
 
-          <div className="bg-slate-100 border border-slate-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <p className="text-xs text-slate-600">
+          <div className="bg-surface-3 border border-line rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-xs text-ink-muted">
               {lang === 'ar'
                 ? 'أنت الآن في الوضع السهل المصمم لتبسيط كل الأرقام. يمكنك فتح المؤشرات التفصيلية والرسوم البيانية الكاملة في أي وقت.'
                 : 'You are viewing Simple Mode. Switch to Full Analytics anytime for detailed KPIs, charts, and sample models.'}
             </p>
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => onNavigate('glossary')}
-                className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 hover:bg-amber-100/80 text-xs font-bold text-[#0B192C] whitespace-nowrap cursor-pointer"
-              >
-                <BookOpen className="w-3.5 h-3.5 text-amber-700" />
-                <span>{lang === 'ar' ? 'دليل المبتدئ (شرح ROI وCAPEX)' : 'Beginner Terms Guide'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => toggleSimpleMode(false)}
-                className="min-h-[38px] px-4 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-xs font-bold text-[#0B192C] whitespace-nowrap cursor-pointer"
-              >
-                {lang === 'ar' ? 'عرض التحليلات والرسوم المتقدمة' : 'Show Full Analytics & Charts'}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => toggleSimpleMode(false)}
+              className="min-h-[38px] px-4 py-2 rounded-xl bg-surface border border-slate-300 hover:bg-surface-2 text-xs font-bold text-ink whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {lang === 'ar' ? 'عرض التحليلات والرسوم المتقدمة' : 'Show Full Analytics & Charts'}
+            </button>
           </div>
         </div>
       ) : (
@@ -696,9 +529,19 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.05 }}
-        className="bg-[#0B192C] text-white rounded-2xl p-5 sm:p-6 border border-slate-800 space-y-4"
+        className="bg-brand text-white rounded-2xl p-5 sm:p-6 border border-slate-800 space-y-4"
       >
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        {!showScores && (
+          <ResultGateCard
+            lang={lang}
+            variant={answersOk ? 'capital' : 'empty'}
+            gate={capitalGate}
+            onStart={() => onNavigate('advisor')}
+          />
+        )}
+        <div
+          className={`flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${showScores ? '' : 'hidden'}`}
+        >
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2 text-xs text-emerald-300 font-semibold">
               <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -709,7 +552,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               </span>
               <span aria-hidden="true">·</span>
               <span className="font-mono-num text-slate-300">
-                {lang === 'ar' ? 'اكتمال الملف' : 'Completeness'} {activeFit.dataCompletenessPct}%
+                {lang === 'ar' ? 'حقول الملف الناقصة' : 'Missing profile fields'} {activeFit.profileGaps?.length ?? 0}
               </span>
             </div>
             <h3 className="text-base sm:text-lg font-bold text-white">
@@ -721,15 +564,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               <span>{t(activeActivity.label, lang)}</span>
               <span aria-hidden="true">·</span>
               <span className="font-mono-num">
-                {profile.capexUsd > 0
-                  ? `CAPEX $${profile.capexUsd.toLocaleString('en-US')} USD · ${profile.currency ?? 'USD'}`
-                  : lang === 'ar'
-                    ? `رأس المال: لم يُدخل بعد · ${profile.currency ?? 'USD'}`
-                    : `CAPEX: Not entered yet · ${profile.currency ?? 'USD'}`}
+                {lang === 'ar' ? 'رأس المال:' : 'CAPEX:'}{' '}
+                {formatMoney(profile.capexUsd, profile.currency, lang)}
               </span>
               <span aria-hidden="true">·</span>
               <span>
-                {UI_TEXT.projectScales[profile.projectScale ?? 'large'][lang]}
+                {UI_TEXT.projectScales[deriveProjectScale(profile.capexUsd)][lang]}
               </span>
               <span aria-hidden="true">·</span>
               <span>
@@ -745,7 +585,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               <span className="font-bold font-mono-num text-emerald-300">
                 {activeFit.sczoneTotalScore}/100
               </span>
-              <span className="mx-2 text-slate-500">vs</span>
+              <span className="mx-2 text-ink-subtle">vs</span>
               <span className="text-slate-300">JAFZA</span>{' '}
               <span className="font-bold font-mono-num text-amber-300">
                 {activeFit.jafzaTotalScore}/100
@@ -758,7 +598,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           <MotionButton
             type="button"
             onClick={() => onNavigate('advisor')}
-            className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
+            className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-success-soft0 text-white text-xs font-semibold cursor-pointer"
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
             <span>
@@ -870,19 +710,19 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           return (
             <StaggerCard
               key={svc.key}
-              className="bg-white border border-slate-200 hover:border-amber-300/90 rounded-2xl p-5 flex flex-col justify-between space-y-4 transition-colors"
+              className="bg-surface border border-line hover:border-warn-line/90 rounded-2xl p-5 flex flex-col justify-between space-y-4 transition-colors"
             >
               <div className="space-y-2.5">
-                <div className="w-10 h-10 rounded-xl bg-[#0B192C] border border-amber-400/50 text-amber-300 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-xl bg-brand border border-amber-400/50 text-amber-300 flex items-center justify-center">
                   <Icon className="w-4 h-4" strokeWidth={1.85} />
                 </div>
-                <h3 className="text-sm font-bold text-[#0B192C]">{t(svc.title, lang)}</h3>
-                <p className="text-xs text-slate-600 leading-relaxed">{t(svc.desc, lang)}</p>
+                <h3 className="text-sm font-bold text-ink">{t(svc.title, lang)}</h3>
+                <p className="text-xs text-ink-muted leading-relaxed">{t(svc.desc, lang)}</p>
               </div>
               <MotionButton
                 type="button"
                 onClick={svc.onClick}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:text-[#0B192C] cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-success hover:text-ink cursor-pointer"
               >
                 <span>{t(svc.cta, lang)}</span>
                 <ArrowIcon className="w-3.5 h-3.5" />
@@ -894,39 +734,39 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
       {/* 4 Required KPI Cards */}
       <StaggerSection className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <StaggerCard className="bg-white border border-slate-200 rounded-2xl p-5 space-y-2">
-          <div className="flex items-center justify-between text-xs text-slate-500">
+        <StaggerCard className="bg-surface border border-line rounded-2xl p-5 space-y-2">
+          <div className="flex items-center justify-between text-xs text-ink-subtle">
             <span>
               {lang === 'ar' ? 'محفظة حسابك الاستثمارية' : 'Your Portfolio Activity'}
             </span>
-            <AnimatedIconBadge className="w-8 h-8 rounded-lg bg-slate-100 text-[#0B192C]">
+            <AnimatedIconBadge className="w-8 h-8 rounded-lg bg-surface-3 text-ink">
               <Building2 className="w-4 h-4" />
             </AnimatedIconBadge>
           </div>
-          <p className="text-2xl font-bold text-[#0B192C] font-mono-num">
+          <p className="text-2xl font-bold text-ink font-mono-num">
             <AnimatedNumber value={projects.length + assessments.length} />
           </p>
-          <p className="text-xs text-slate-600">
+          <p className="text-xs text-ink-muted">
             {lang === 'ar'
               ? `${comparisons.length} مقارنات · ${simulations.length} محاكاة · ${reports.length} تقارير`
               : `${comparisons.length} comparisons · ${simulations.length} simulations · ${reports.length} reports`}
           </p>
-          <MetricProgressTrack ratio={0.85} colorClass="bg-[#0B192C]" delay={0.08} />
+          <MetricProgressTrack ratio={0.85} colorClass="bg-brand" delay={0.08} />
         </StaggerCard>
 
-        <StaggerCard className="bg-white border border-slate-200 rounded-2xl p-5 space-y-2">
-          <div className="flex items-center justify-between text-xs text-slate-500">
+        <StaggerCard className="bg-surface border border-line rounded-2xl p-5 space-y-2">
+          <div className="flex items-center justify-between text-xs text-ink-subtle">
             <span>
               {lang === 'ar' ? 'عدد الحوافز المسجلة' : 'Documented Incentives'}
             </span>
-            <AnimatedIconBadge className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700">
+            <AnimatedIconBadge className="w-8 h-8 rounded-lg bg-success-soft text-success">
               <BadgePercent className="w-4 h-4" />
             </AnimatedIconBadge>
           </div>
-          <p className="text-2xl font-bold text-[#0B192C] font-mono-num">
+          <p className="text-2xl font-bold text-ink font-mono-num">
             <AnimatedNumber value={incentives.length} />
           </p>
-          <p className="text-xs text-slate-600">
+          <p className="text-xs text-ink-muted">
             {lang === 'ar'
               ? `عبر 5 تصنيفات · ${verifyCount} قيد المراجعة · ${historicalCount} تاريخي`
               : `Across 5 pillars · ${verifyCount} review · ${historicalCount} historical`}
@@ -934,56 +774,81 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           <MetricProgressTrack ratio={0.78} colorClass="bg-emerald-600" delay={0.14} />
         </StaggerCard>
 
-        <StaggerCard className="bg-white border border-slate-200 rounded-2xl p-5 space-y-2">
-          <div className="flex items-center justify-between text-xs text-slate-500">
+        <StaggerCard className="bg-surface border border-line rounded-2xl p-5 space-y-2">
+          <div className="flex items-center justify-between text-xs text-ink-subtle">
+            <span>{lang === 'ar' ? 'ميزانية المستثمر الصغير' : 'Small Investor Budget'}</span>
+            <AnimatedIconBadge className="w-8 h-8 rounded-lg bg-warn-soft text-warn-ink">
+              <Wallet className="w-4 h-4" />
+            </AnimatedIconBadge>
+          </div>
+          <p className="text-2xl font-bold text-ink font-mono-num" dir="ltr">
+            {microProfile.budgetAmount === null
+              ? '—'
+              : new Intl.NumberFormat('en-US').format(microProfile.budgetAmount)}
+          </p>
+          <p className="text-xs text-ink-muted">
+            {microProfile.budgetAmount === null
+              ? lang === 'ar'
+                ? 'لم تُدخل ميزانية بعد؛ أدخلها في حاسبة المستثمر الصغير'
+                : 'No budget entered yet; add it in the small investor calculator'
+              : lang === 'ar'
+                ? `${microProfile.currency} · ${microEvaluations.filter((item) => item.eligibleForBudget === true).length} قناة تغطيها ميزانيتك`
+                : `${microProfile.currency} · ${microEvaluations.filter((item) => item.eligibleForBudget === true).length} channels your budget reaches`}
+          </p>
+        </StaggerCard>
+
+        <StaggerCard className="bg-surface border border-line rounded-2xl p-5 space-y-2">
+          <div className="flex items-center justify-between text-xs text-ink-subtle">
             <span>
               {lang === 'ar' ? 'المؤشرات والمنطقتان' : 'Zones & Indicators'}
             </span>
-            <AnimatedIconBadge className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700">
+            <AnimatedIconBadge className="w-8 h-8 rounded-lg bg-success-soft text-success">
               <TrendingUp className="w-4 h-4" />
             </AnimatedIconBadge>
           </div>
-          <p className="text-2xl font-bold text-[#0B192C] font-mono-num">
+          <p className="text-2xl font-bold text-ink font-mono-num">
             <AnimatedNumber value={INDICATOR_OBSERVATIONS.length} />
           </p>
-          <p className="text-xs text-slate-600">
+          <p className="text-xs text-ink-muted">
             {lang === 'ar'
               ? `${Object.keys(zones).length} مناطق اقتصادية · ${regulations.length} تشريع مضاف`
               : `${Object.keys(zones).length} economic zones · ${regulations.length} custom bulletins`}
           </p>
-          <MetricProgressTrack ratio={0.92} colorClass="bg-emerald-500" delay={0.2} />
+          <MetricProgressTrack ratio={0.92} colorClass="bg-success-soft0" delay={0.2} />
         </StaggerCard>
 
-        <StaggerCard className="bg-white border border-slate-200 rounded-2xl p-5 space-y-2">
-          <div className="flex items-center justify-between text-xs text-slate-500">
+        <StaggerCard className="bg-surface border border-line rounded-2xl p-5 space-y-2">
+          <div className="flex items-center justify-between text-xs text-ink-subtle">
             <span>
-              {lang === 'ar' ? 'آخر تحديث للبيانات' : 'Latest Data Update'}
+              {lang === 'ar' ? 'أقدم مصدر معروض' : 'Oldest source in view'}
             </span>
-            <AnimatedIconBadge className="w-8 h-8 rounded-lg bg-slate-100 text-slate-600">
+            <AnimatedIconBadge className="w-8 h-8 rounded-lg bg-surface-3 text-ink-muted">
               <CalendarClock className="w-4 h-4" />
             </AnimatedIconBadge>
           </div>
-          <p className="text-2xl font-bold text-[#0B192C] font-mono-num">2026-09-02</p>
-          <p className="text-xs text-slate-600">
-            {lang === 'ar'
-              ? 'أحدث بيان رسمي منشور وموثق'
-              : 'Latest verified official disclosure'}
+          <p className="text-sm font-bold text-ink font-mono-num">
+            {lang === 'ar' ? 'مفيش تاريخ نشر معروض' : 'No publication date in view'}
           </p>
-          <MetricProgressTrack ratio={0.95} colorClass="bg-amber-500" delay={0.26} />
+          <p className="text-xs text-ink-muted">
+            {lang === 'ar'
+              ? 'التاريخ بيتعرض مع كل رقم منشور في مكانه'
+              : 'Each published figure carries its own date where it appears'}
+          </p>
+          <MetricProgressTrack ratio={0.95} colorClass="bg-warn-soft0" delay={0.26} />
         </StaggerCard>
       </StaggerSection>
 
       {/* Main Content Split: Chart + Latest Comparisons */}
       <RevealBlock className="grid lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
+        <div className="lg:col-span-7 bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-line-soft pb-4">
             <div>
-              <h3 className="text-base font-bold text-[#0B192C]">
+              <h3 className="text-base font-bold text-ink">
                 {lang === 'ar'
                   ? 'المؤشرات المالية المعلنة في SCZone (مليار دولار)'
                   : 'SCZone Published Investment Figures (USD Billion)'}
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-ink-subtle mt-0.5">
                 {lang === 'ar'
                   ? 'تنبيه منهجي: الأرقام ذات تعريفات مختلفة (تقديرات، معتمد، عقود مؤكدة، مجتذبة) ولا تمثل سلسلة نمو موحدة.'
                   : 'Methodological note: Figures use distinct definitions (preliminary, approved, contracted, attracted) and are not a single growth series.'}
@@ -992,7 +857,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <MotionButton
               type="button"
               onClick={() => onNavigate('indicators')}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800 whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-success hover:text-success-ink whitespace-nowrap shrink-0 cursor-pointer"
             >
               <span>{lang === 'ar' ? 'التفاصيل والفلاتر' : 'Full Indicators'}</span>
               <ArrowIcon className="w-3.5 h-3.5" />
@@ -1032,21 +897,21 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             </ResponsiveContainer>
           </div>
 
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-ink-subtle">
             {lang === 'ar'
               ? 'ملاحظة: تُعرض مؤشرات جافزا الرسمية الإجمالية في صفحة المؤشرات؛ ولا تتوفر سلاسل سنوية مفصولة حاليًا.'
               : 'Note: JAFZA headline official metrics appear in the Indicators view; standalone annual series are not publicly disclosed.'}
           </p>
         </div>
 
-        <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 flex flex-col justify-between space-y-4">
+        <div className="lg:col-span-5 bg-surface border border-line rounded-2xl p-5 sm:p-6 flex flex-col justify-between space-y-4">
           <div className="space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+            <div className="flex items-center justify-between border-b border-line-soft pb-4">
               <div>
-                <h3 className="text-base font-bold text-[#0B192C]">
+                <h3 className="text-base font-bold text-ink">
                   {lang === 'ar' ? 'أبرز محاور المقارنة الحالية' : 'Latest Zone Comparison Snapshot'}
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-ink-subtle mt-0.5">
                   {lang === 'ar'
                     ? `${COMPARISON_ROWS.length} محاور مقارنة موثقة`
                     : `${COMPARISON_ROWS.length} documented comparison axes`}
@@ -1055,20 +920,20 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               <MotionButton
                 type="button"
                 onClick={() => onNavigate('compare')}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800 whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-success hover:text-success-ink whitespace-nowrap cursor-pointer"
               >
                 <span>{lang === 'ar' ? 'فتح المقارنة' : 'Open'}</span>
                 <ArrowIcon className="w-3.5 h-3.5" />
               </MotionButton>
             </div>
 
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-line-soft">
               {COMPARISON_ROWS.slice(0, 4).map((row) => (
                 <div key={row.id} className="py-3 space-y-1">
-                  <p className="text-xs font-semibold text-[#0B192C]">
+                  <p className="text-xs font-semibold text-ink">
                     {t(row.criterion, lang)}
                   </p>
-                  <p className="text-xs text-slate-600 leading-relaxed">
+                  <p className="text-xs text-ink-muted leading-relaxed">
                     {t(row.analyticalNote, lang)}
                   </p>
                 </div>
@@ -1079,7 +944,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           <MotionButton
             type="button"
             onClick={() => onNavigate('assistant')}
-            className="w-full min-h-[42px] py-2.5 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-[#0B192C] transition-colors cursor-pointer"
+            className="w-full min-h-[42px] py-2.5 px-4 rounded-xl border border-line hover:bg-surface-2 text-xs font-semibold text-ink transition-colors cursor-pointer"
           >
             {lang === 'ar'
               ? 'اسأل المساعد الذكي ZERRONM Invest AI عن الفروق'
@@ -1090,21 +955,21 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
       {/* Authenticated Investor Portfolio (when signed in) */}
       {user && (
-        <section className="bg-white border border-emerald-200 rounded-2xl p-5 sm:p-6 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+        <section className="bg-surface border border-success-line rounded-2xl p-5 sm:p-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line-soft pb-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <FolderKanban className="w-4 h-4 text-emerald-700" />
-                <h3 className="text-base font-bold text-[#0B192C]">
+                <FolderKanban className="w-4 h-4 text-success" />
+                <h3 className="text-base font-bold text-ink">
                   {lang === 'ar' ? 'محفظتك الاستثمارية المحفوظة' : 'Your Saved Investor Portfolio'}
                 </h3>
-                <span className="text-xs font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded">
+                <span className="text-xs font-semibold text-success-ink bg-success-soft px-2 py-0.5 rounded">
                   {assessments.length} {lang === 'ar' ? 'تقييمات' : 'assessments'} ·{' '}
                   {projects.length} {lang === 'ar' ? 'مشاريع' : 'projects'} · {comparisons.length}{' '}
                   {lang === 'ar' ? 'مقارنات' : 'comparisons'}
                 </span>
               </div>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-ink-subtle">
                 {lang === 'ar'
                   ? 'بياناتك الحقيقية المحفوظة في السحابة الخاصة بحسابك.'
                   : 'Your real cloud-persisted models and benchmark snapshots.'}
@@ -1113,7 +978,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <MotionButton
               type="button"
               onClick={() => onNavigate('account')}
-              className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0B192C] text-white text-xs font-semibold cursor-pointer"
+              className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand text-white text-xs font-semibold cursor-pointer"
             >
               <span>{lang === 'ar' ? 'إدارة المحفظة' : 'Manage Portfolio'}</span>
               <ArrowIcon className="w-3.5 h-3.5" />
@@ -1121,7 +986,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </div>
 
           {projects.length === 0 ? (
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-ink-muted">
               {lang === 'ar'
                 ? 'لا توجد مشاريع محفوظة في حسابك بعد. افتح الحاسبة المالية واحفظ أول دراسة جدوى.'
                 : 'No saved projects yet. Open the Financial Calculator to save your first scenario.'}
@@ -1131,15 +996,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               {projects.slice(0, 3).map((proj) => (
                 <div
                   key={proj.id}
-                  className="border border-slate-200 rounded-xl p-4 space-y-2.5 flex flex-col justify-between"
+                  className="border border-line rounded-xl p-4 space-y-2.5 flex flex-col justify-between"
                 >
                   <div>
-                    <div className="flex items-center justify-between text-[11px] text-slate-500">
-                      <span className="font-bold text-[#0B192C]">{proj.zoneId.toUpperCase()}</span>
+                    <div className="flex items-center justify-between text-[11px] text-ink-subtle">
+                      <span className="font-bold text-ink">{proj.zoneId.toUpperCase()}</span>
                       <span className="font-mono-num">{proj.currency}</span>
                     </div>
-                    <p className="text-sm font-bold text-[#0B192C] mt-1 truncate">{proj.name}</p>
-                    <p className="text-xs text-emerald-700 font-mono-num mt-1">
+                    <p className="text-sm font-bold text-ink mt-1 truncate">{proj.name}</p>
+                    <p className="text-xs text-success font-mono-num mt-1">
                       NPV: {proj.currency} {proj.npv.toLocaleString('en-US', { maximumFractionDigits: 0 })} · ROI: {proj.roiPct.toFixed(1)}%
                     </p>
                   </div>
@@ -1147,7 +1012,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                     <MotionButton
                       type="button"
                       onClick={() => onLoadProject(proj)}
-                      className="min-h-[34px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-[#0B192C] cursor-pointer"
+                      className="min-h-[34px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-3 hover:bg-surface-3 text-xs font-semibold text-ink cursor-pointer"
                     >
                       <Calculator className="w-3.5 h-3.5" />
                       <span>{lang === 'ar' ? 'فتح في الحاسبة' : 'Load in Calculator'}</span>
@@ -1159,17 +1024,17 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           )}
 
           {assessments.length > 0 && onLoadAssessment && (
-            <div className="pt-2 border-t border-slate-100 flex flex-wrap gap-2">
+            <div className="pt-2 border-t border-line-soft flex flex-wrap gap-2">
               {assessments.slice(0, 3).map((asmt) => (
                 <MotionButton
                   key={asmt.id}
                   type="button"
                   onClick={() => onLoadAssessment(asmt)}
-                  className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50/70 border border-emerald-200 hover:bg-emerald-100 text-xs font-medium text-[#0B192C] cursor-pointer"
+                  className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-success-soft/70 border border-success-line hover:bg-emerald-100 text-xs font-medium text-ink cursor-pointer"
                 >
-                  <Compass className="w-3.5 h-3.5 text-emerald-700" />
+                  <Compass className="w-3.5 h-3.5 text-success" />
                   <span>{asmt.projectName}</span>
-                  <span className="font-mono-num text-[11px] text-emerald-800">
+                  <span className="font-mono-num text-[11px] text-success-ink">
                     ({asmt.recommendedZone.toUpperCase()})
                   </span>
                 </MotionButton>
@@ -1178,15 +1043,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           )}
 
           {comparisons.length > 0 && onLoadComparison && (
-            <div className="pt-2 border-t border-slate-100 flex flex-wrap gap-2">
+            <div className="pt-2 border-t border-line-soft flex flex-wrap gap-2">
               {comparisons.slice(0, 3).map((cmp) => (
                 <MotionButton
                   key={cmp.id}
                   type="button"
                   onClick={() => onLoadComparison(cmp)}
-                  className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium text-[#0B192C] cursor-pointer"
+                  className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-line hover:bg-surface-2 text-xs font-medium text-ink cursor-pointer"
                 >
-                  <Scale className="w-3.5 h-3.5 text-emerald-700" />
+                  <Scale className="w-3.5 h-3.5 text-success" />
                   <span>{cmp.title}</span>
                 </MotionButton>
               ))}
@@ -1195,40 +1060,138 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </section>
       )}
 
-      {/* Grounded AI Executive Analyst (Replaces Removed Static Sample Table) */}
-      <SmartAICopilotCard
-        lang={lang}
-        moduleContext="dashboard_enterprise"
-        titleAr="المحلل الذكي الموثق للمنصة — بدون أي أرقام محفوظة"
-        titleEn="Source-Grounded Executive AI Copilot — Zero Static Defaults"
-        subtitleAr="اسأل عن التشريعات الضريبية أو الجمركية أو تحقق مباشرة من المصادر الرسمية لمشروعك الفعلي."
-        subtitleEn="Audit SCZone & JAFZA statutes or verify official zone benchmarks live for your real enterprise inputs."
-        userInputsSummary={`Activity: ${profile.activityId}, Scale: ${profile.projectScale ?? 'large'}, CAPEX: ${profile.capexUsd > 0 ? `$${profile.capexUsd} USD` : 'Not entered yet'}, SCZone Score: ${activeFit.sczoneTotalScore}, JAFZA Score: ${activeFit.jafzaTotalScore}`}
-        officialLookupTopics={[
-          {
-            labelAr: 'حافز قطاع أ (قانون 72/2017 - SCZone)',
-            labelEn: 'Law 72/2017 Sector A Shield',
-            topic: 'حافز الاستثمار قطاع أ 50% التكلفة الاستثمارية قانون 72 لسنة 2017 المنطقة الاقتصادية لقناة السويس',
-          },
-          {
-            labelAr: 'ضريبة 0% QFZP في جافزا JAFZA',
-            labelEn: 'JAFZA 0% QFZP Tax Rules',
-            topic: 'UAE Federal Tax Authority Qualifying Free Zone Person QFZP 0% corporate tax JAFZA',
-          },
-        ]}
-        quickPrompts={[
-          {
-            ar: 'ما هي المستندات والشروط الرسمية للاستفادة من حافز قطاع أ في قناة السويس؟',
-            en: 'What are the official statutory requirements to claim Sector A CAPEX relief in SCZone?',
-            verifyWithSearch: true,
-          },
-          {
-            ar: 'ما شروط احتفاظ الشركة بضريبة 0% في جافزا JAFZA عند البيع داخل الإمارات؟',
-            en: 'How does JAFZA 0% QFZP tax treat UAE mainland sales under Cabinet Decision rules?',
-            verifyWithSearch: true,
-          },
-        ]}
-      />
+      {/* Investor Virtual Sample Models */}
+      <div className="bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line-soft pb-4">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <FolderKanban className="w-4 h-4 text-ink" />
+              <h3 className="text-base font-bold text-ink">
+                {lang === 'ar'
+                  ? 'نماذج استرشادية لهيكلة المشاريع'
+                  : 'Illustrative Project Sample Models'}
+              </h3>
+              <span className="text-xs font-semibold text-warn-ink bg-warn-soft border border-warn-line px-2 py-0.5 rounded">
+                {t(UI_TEXT.common.demoBadge, lang)}
+              </span>
+            </div>
+            <p className="text-xs text-ink-subtle">
+              {lang === 'ar'
+                ? 'نماذج توضيحية لهيكلة المشاريع؛ يمكنك مسحها أو تشغيل الحاسبة المالية وحفظ مشروعك الفعلي في حسابك.'
+                : 'Illustrative models showing structure; clear them or launch the Calculator to save your own scenario.'}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {demoProjects.length > 0 && (
+              <MotionButton
+                type="button"
+                onClick={() => setDemoProjects([])}
+                className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-line hover:bg-surface-2 text-xs font-medium text-ink-muted transition-colors cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{lang === 'ar' ? 'مسح النماذج' : 'Clear Samples'}</span>
+              </MotionButton>
+            )}
+            <MotionButton
+              type="button"
+              onClick={() => onNavigate('calculator')}
+              className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold transition-colors cursor-pointer"
+            >
+              {lang === 'ar' ? 'تشغيل الحاسبة المالية' : 'Open Calculator'}
+            </MotionButton>
+          </div>
+        </div>
+
+        {demoProjects.length === 0 ? (
+          <div className="py-8 text-center space-y-3">
+            <AlertCircle className="w-6 h-6 text-ink-subtle mx-auto" />
+            <p className="text-sm text-ink-muted">
+              {lang === 'ar'
+                ? 'تم مسح النماذج الاسترشادية. ابدأ بنمذجة مشروعك مباشرة عبر الحاسبة الاستثمارية.'
+                : 'Sample models cleared. Launch the Investment Calculator to model a new project.'}
+            </p>
+            <MotionButton
+              type="button"
+              onClick={() => setDemoProjects(DEMO_USER_PROJECTS)}
+              className="min-h-[40px] px-4 py-2 rounded-lg border border-line text-xs font-semibold text-ink hover:bg-surface-2 cursor-pointer"
+            >
+              {lang === 'ar' ? 'استعادة النماذج الاسترشادية' : 'Restore Sample Models'}
+            </MotionButton>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-line text-xs text-ink-subtle">
+                  <th className="py-2.5 text-start font-semibold">
+                    {lang === 'ar' ? 'اسم المشروع' : 'Project Name'}
+                  </th>
+                  <th className="py-2.5 text-start font-semibold">
+                    {lang === 'ar' ? 'المنطقة المستهدفة' : 'Target Zone'}
+                  </th>
+                  <th className="py-2.5 text-start font-semibold">
+                    {lang === 'ar' ? 'القطاع' : 'Sector'}
+                  </th>
+                  <th className="py-2.5 text-end font-semibold">
+                    {lang === 'ar' ? 'رأس المال التقديري' : 'Est. Capital'}
+                  </th>
+                  <th className="py-2.5 text-end font-semibold">
+                    {lang === 'ar' ? 'المدة' : 'Horizon'}
+                  </th>
+                  <th className="py-2.5 text-end font-semibold no-print">
+                    {lang === 'ar' ? 'إجراء' : 'Action'}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line-soft">
+                {demoProjects.map((proj) => {
+                  return (
+                    <tr key={proj.id} className="hover:bg-surface-2/70">
+                      <td className="py-3 font-medium text-ink">
+                        {t(proj.name, lang)}
+                      </td>
+                      <td className="py-3 text-ink-muted">
+                        {proj.zoneId === 'sczone'
+                          ? t(UI_TEXT.common.sczoneShort, lang)
+                          : t(UI_TEXT.common.jafzaShort, lang)}
+                      </td>
+                      <td className="py-3 text-ink-muted">{t(proj.sector, lang)}</td>
+                      <td className="py-3 text-end font-mono-num text-ink">
+                        {formatMoney(proj.capitalUSD, 'USD', lang)}
+                      </td>
+                      <td className="py-3 text-end font-mono-num text-ink-muted">
+                        {proj.durationYears} {lang === 'ar' ? 'سنوات' : 'yrs'}
+                      </td>
+                      <td className="py-3 text-end no-print">
+                        <MotionButton
+                          type="button"
+                          onClick={() =>
+                            onOpenSeedInCalculator?.({
+                              name: t(proj.name, lang),
+                              zoneId: proj.zoneId,
+                              sector: t(proj.sector, lang),
+                              currency: 'USD',
+                              initialInvestment: proj.capitalUSD,
+                              taxRatePct: proj.zoneId === 'jafza' ? 0 : 22.5,
+                              suggestedDurationYears: proj.durationYears,
+                              useSectorAShield: proj.zoneId === 'sczone',
+                            })
+                          }
+                          className="min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-success-soft hover:bg-emerald-100 text-success-ink border border-success-line text-xs font-semibold cursor-pointer whitespace-nowrap"
+                        >
+                          <Calculator className="w-3 h-3" />
+                          <span>{lang === 'ar' ? 'نمذجة' : 'Model'}</span>
+                        </MotionButton>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
         </div>
       )}
     </div>

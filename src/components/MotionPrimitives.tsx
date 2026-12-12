@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion, type HTMLMotionProps } from 'motion/react';
+import { isHeroSheetInFlight } from '../utils/heroEntrance';
 
 export const EASE_EXPO = [0.16, 1, 0.3, 1] as const;
 export const EASE_PREMIUM = EASE_EXPO;
@@ -36,17 +37,24 @@ export const SPRING_SILK = {
 export const PageTransition: React.FC<{
   pageKey: string;
   children: React.ReactNode;
-}> = ({ pageKey, children }) => (
-  <motion.div
-    key={pageKey}
-    initial={{ opacity: 0, y: 12, filter: 'blur(3px)' }}
-    animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-    transition={{ duration: 0.34, ease: EASE_EXPO }}
-    className="will-change-[transform,opacity,filter]"
-  >
-    {children}
-  </motion.div>
-);
+}> = ({ pageKey, children }) => {
+  // During the hero hand-over the sheet rise and its stagger are the transition;
+  // a second fade on top of them would wash the content out as it arrives.
+  if (isHeroSheetInFlight()) {
+    return <div key={pageKey}>{children}</div>;
+  }
+  return (
+    <motion.div
+      key={pageKey}
+      initial={{ opacity: 0, y: 12, filter: 'blur(3px)' }}
+      animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+      transition={{ duration: 0.34, ease: EASE_EXPO }}
+      className="will-change-[transform,opacity,filter]"
+    >
+      {children}
+    </motion.div>
+  );
+};
 
 /**
  * Domain-authentic architectural maritime & capital-flow vector backdrop
@@ -210,7 +218,7 @@ export const MetricProgressTrack: React.FC<{
 }> = ({
   ratio,
   colorClass = 'bg-emerald-600',
-  trackClass = 'bg-slate-100',
+  trackClass = 'bg-surface-3',
   heightClass = 'h-1',
   delay = 0.08,
 }) => {
@@ -361,7 +369,7 @@ export const AnimatedIconBadge: React.FC<{
 export const SlidingTabPill: React.FC<{
   layoutId: string;
   className?: string;
-}> = ({ layoutId, className = 'bg-white shadow-xs' }) => (
+}> = ({ layoutId, className = 'bg-surface shadow-xs' }) => (
   <motion.span
     layoutId={layoutId}
     transition={SPRING_DOCK}

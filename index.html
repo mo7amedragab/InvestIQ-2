@@ -29,8 +29,44 @@
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <script>
+      // Applies the saved theme before first paint so a dark reload never flashes white.
+      (function () {
+        try {
+          var stored = window.localStorage.getItem('zerronm-theme');
+          if (stored !== 'light' && stored !== 'dark' && stored !== 'system') stored = 'system';
+          var dark =
+            stored === 'dark' ||
+            (stored === 'system' &&
+              typeof window.matchMedia === 'function' &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var root = document.documentElement;
+          if (dark) root.classList.add('dark');
+          root.dataset.theme = stored;
+          root.style.colorScheme = dark ? 'dark' : 'light';
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', dark ? '#0a1220' : '#0B192C');
+        } catch (e) {}
+      })();
+    </script>
+    <link
+      rel="preload"
+      as="image"
+      type="image/avif"
+      href="/hero/hero4-mobile-900x1200.avif"
+      media="(max-width: 767px)"
+      fetchpriority="high"
+    />
+    <link
+      rel="preload"
+      as="image"
+      type="image/avif"
+      href="/hero/hero4-desktop-1920.avif"
+      media="(min-width: 768px)"
+      fetchpriority="high"
+    />
   </head>
-  <body class="bg-slate-50 text-slate-900 antialiased selection:bg-emerald-700 selection:text-white">
+  <body class="bg-surface-2 text-ink antialiased selection:bg-emerald-700 selection:text-white">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

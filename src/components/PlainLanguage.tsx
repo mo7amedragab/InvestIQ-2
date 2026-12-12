@@ -11,6 +11,7 @@ import { EASE_EXPO, SPRING_SILK } from './MotionPrimitives';
  */
 export const PlainIntro: React.FC<{ page: PageId; lang: Language }> = ({ page, lang }) => {
   const intro = plainPageIntro(page, lang);
+  if (!intro) return null;
   return (
     <motion.section
       initial={{ opacity: 0, y: 6 }}

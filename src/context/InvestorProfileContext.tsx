@@ -1,23 +1,44 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import {
-  DEFAULT_INVESTOR_PROFILE,
-  DEFAULT_MICRO_PROFILE,
-  DEFAULT_PRIORITIES,
-  PRIORITY_PRESETS,
-} from '../engine/decisionEngine';
+import { DEFAULT_INVESTOR_PROFILE, DEFAULT_PRIORITIES, PRIORITY_PRESETS } from '../engine/decisionEngine';
 import type { SavedAssessmentRecord } from '../firebase';
-import type {
-  InvestorPriorityKey,
-  InvestorProjectInput,
-  InvestorTier,
-  MicroInvestorInput,
-} from '../types';
+import type { InvestorPriorityKey, InvestorProjectInput } from '../types';
 
-const ACTIVE_PROFILE_KEY = 'zerronm_invest_active_profile_v2';
-const MICRO_PROFILE_KEY = 'zerronm_invest_micro_profile_v1';
-const INVESTOR_TIER_KEY = 'zerronm_investor_tier_v1';
+const ACTIVE_PROFILE_KEY = 'zerronm_invest_active_profile';
+const MICRO_PROFILE_KEY = 'zerronm_invest_micro_profile';
+const LEGACY_PROFILE_KEY = 'investiq_active_profile';
 const EXT_PROFILE_PREFIX = 'zerronm_invest_ext_profile_';
 const LEGACY_EXT_PREFIX = 'investiq_ext_profile_';
+
+/**
+ * The small-investor tier. Only two inputs: the budget and its currency, which
+ * are the two things the published micro fact store can actually answer. There
+ * is no default amount: an empty profile means the visitor has not entered one.
+ */
+export type MicroProfileCurrency = 'EGP' | 'AED' | 'USD';
+
+export interface MicroProfile {
+  budgetAmount: number | null;
+  currency: MicroProfileCurrency;
+}
+
+const EMPTY_MICRO_PROFILE: MicroProfile = { budgetAmount: null, currency: 'EGP' };
+
+function readStoredMicroProfile(): MicroProfile {
+  if (typeof window === 'undefined') return EMPTY_MICRO_PROFILE;
+  try {
+    const raw = window.localStorage.getItem(MICRO_PROFILE_KEY);
+    if (!raw) return EMPTY_MICRO_PROFILE;
+    const parsed = JSON.parse(raw) as Partial<MicroProfile>;
+    const amount = typeof parsed.budgetAmount === 'number' && parsed.budgetAmount > 0 ? parsed.budgetAmount : null;
+    const currency: MicroProfileCurrency =
+      parsed.currency === 'AED' || parsed.currency === 'USD' || parsed.currency === 'EGP'
+        ? parsed.currency
+        : 'EGP';
+    return { budgetAmount: amount, currency };
+  } catch {
+    return EMPTY_MICRO_PROFILE;
+  }
+}
 
 interface ExtendedProfileFields {
   projectDescription?: string;
@@ -34,7 +55,9 @@ interface ExtendedProfileFields {
 function readStoredActiveProfile(): InvestorProjectInput {
   if (typeof window === 'undefined') return DEFAULT_INVESTOR_PROFILE;
   try {
-    const raw = window.localStorage.getItem(ACTIVE_PROFILE_KEY);
+    const raw =
+      window.localStorage.getItem(ACTIVE_PROFILE_KEY) ??
+      window.localStorage.getItem(LEGACY_PROFILE_KEY);
     if (!raw) return DEFAULT_INVESTOR_PROFILE;
     const parsed = JSON.parse(raw) as Partial<InvestorProjectInput>;
     // One-time migration: earlier builds shipped a default profile with
@@ -44,9 +67,19 @@ function readStoredActiveProfile(): InvestorProjectInput {
       parsed.expectedJobs === 180 &&
       parsed.projectScale === 'large' &&
       parsed.capexUsd === 8000000;
-    const migrated: Partial<InvestorProjectInput> = looksLikeOldDefault
+    const baseMigration: Partial<InvestorProjectInput> = looksLikeOldDefault
       ? { ...parsed, expectedJobs: 0, projectScale: undefined, capexUsd: 0 }
       : parsed;
+    // Anything the investor never answered is not carried as if it were his:
+    // the wizard never asks for headcount or a size band, and no market is
+    // selected by default. Only values recorded in answeredFields survive.
+    const answered = new Set(baseMigration.answeredFields ?? []);
+    const migrated: Partial<InvestorProjectInput> = {
+      ...baseMigration,
+      expectedJobs: answered.has('expectedJobs') ? (baseMigration.expectedJobs ?? 0) : 0,
+      projectScale: answered.has('projectScale') ? baseMigration.projectScale : undefined,
+      targetMarkets: answered.has('targetMarkets') ? (baseMigration.targetMarkets ?? []) : [],
+    };
     return {
       ...DEFAULT_INVESTOR_PROFILE,
       ...migrated,
@@ -61,28 +94,6 @@ function readStoredActiveProfile(): InvestorProjectInput {
     };
   } catch {
     return DEFAULT_INVESTOR_PROFILE;
-  }
-}
-
-function readStoredMicroProfile(): MicroInvestorInput {
-  if (typeof window === 'undefined') return DEFAULT_MICRO_PROFILE;
-  try {
-    const raw = window.localStorage.getItem(MICRO_PROFILE_KEY);
-    if (!raw) return DEFAULT_MICRO_PROFILE;
-    const parsed = JSON.parse(raw) as Partial<MicroInvestorInput>;
-    return { ...DEFAULT_MICRO_PROFILE, ...parsed };
-  } catch {
-    return DEFAULT_MICRO_PROFILE;
-  }
-}
-
-function readStoredTier(): InvestorTier {
-  if (typeof window === 'undefined') return 'micro_retail';
-  try {
-    const saved = window.localStorage.getItem(INVESTOR_TIER_KEY);
-    return saved === 'enterprise_zone' ? 'enterprise_zone' : 'micro_retail';
-  } catch {
-    return 'micro_retail';
   }
 }
 
@@ -123,33 +134,22 @@ export function readExtendedFieldsForAssessment(assessmentId: string): ExtendedP
 }
 
 interface InvestorProfileContextValue {
-  investorTier: InvestorTier;
-  setInvestorTier: React.Dispatch<React.SetStateAction<InvestorTier>>;
   profile: InvestorProjectInput;
+  microProfile: MicroProfile;
+  setMicroProfile: React.Dispatch<React.SetStateAction<MicroProfile>>;
+  resetMicroProfile: () => void;
   setProfile: React.Dispatch<React.SetStateAction<InvestorProjectInput>>;
-  microProfile: MicroInvestorInput;
-  setMicroProfile: React.Dispatch<React.SetStateAction<MicroInvestorInput>>;
   updatePriority: (key: InvestorPriorityKey, weight: number) => void;
   applyPriorityPreset: (presetId: keyof typeof PRIORITY_PRESETS) => void;
   loadFromAssessment: (record: SavedAssessmentRecord) => InvestorProjectInput;
   resetProfile: () => void;
-  resetMicroProfile: () => void;
 }
 
 const InvestorProfileContext = createContext<InvestorProfileContextValue | null>(null);
 
 export function InvestorProfileProvider({ children }: { children: React.ReactNode }) {
-  const [investorTier, setInvestorTier] = useState<InvestorTier>(readStoredTier);
   const [profile, setProfile] = useState<InvestorProjectInput>(readStoredActiveProfile);
-  const [microProfile, setMicroProfile] = useState<MicroInvestorInput>(readStoredMicroProfile);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(INVESTOR_TIER_KEY, investorTier);
-    } catch {
-      // ignore
-    }
-  }, [investorTier]);
+  const [microProfile, setMicroProfile] = useState<MicroProfile>(readStoredMicroProfile);
 
   useEffect(() => {
     try {
@@ -163,7 +163,7 @@ export function InvestorProfileProvider({ children }: { children: React.ReactNod
     try {
       window.localStorage.setItem(MICRO_PROFILE_KEY, JSON.stringify(microProfile));
     } catch {
-      // ignore
+      // Ignore storage restrictions
     }
   }, [microProfile]);
 
@@ -231,7 +231,6 @@ export function InvestorProfileProvider({ children }: { children: React.ReactNod
         ...(record.priorities ?? {}),
       },
     };
-    setInvestorTier('enterprise_zone');
     setProfile(merged);
     return merged;
   }, []);
@@ -241,23 +240,21 @@ export function InvestorProfileProvider({ children }: { children: React.ReactNod
   }, []);
 
   const resetMicroProfile = useCallback(() => {
-    setMicroProfile(DEFAULT_MICRO_PROFILE);
+    setMicroProfile(EMPTY_MICRO_PROFILE);
   }, []);
 
   return (
     <InvestorProfileContext.Provider
       value={{
-        investorTier,
-        setInvestorTier,
         profile,
         setProfile,
         microProfile,
         setMicroProfile,
+        resetMicroProfile,
         updatePriority,
         applyPriorityPreset,
         loadFromAssessment,
         resetProfile,
-        resetMicroProfile,
       }}
     >
       {children}

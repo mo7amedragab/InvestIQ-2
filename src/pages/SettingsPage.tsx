@@ -1,22 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Building2,
   CheckCircle2,
   Coins,
   Download,
   Globe,
-  Moon,
   RotateCcw,
   Save,
   Settings,
   ShieldCheck,
-  Sun,
   UserCheck,
 } from 'lucide-react';
 import { AnimatedIconBadge, MotionButton } from '../components/MotionPrimitives';
 import { useAuth } from '../context/AuthContext';
 import { useInvestorProfile } from '../context/InvestorProfileContext';
-import { useTheme } from '../context/ThemeContext';
 import { UI_TEXT, t } from '../i18n/translations';
 import { CurrencyCode, Language, PageId } from '../types';
 
@@ -44,15 +40,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     updateProfileMetadata,
     resendVerification,
   } = useAuth();
-  const {
-    investorTier,
-    setInvestorTier,
-    profile: activeProject,
-    setProfile: setActiveProject,
-    resetProfile,
-    resetMicroProfile,
-  } = useInvestorProfile();
-  const { theme, setTheme } = useTheme();
+  const { profile: activeProject, setProfile: setActiveProject, resetProfile } = useInvestorProfile();
 
   const [displayName, setDisplayName] = useState(profile?.displayName || user?.displayName || '');
   const [companyName, setCompanyName] = useState(profile?.companyName || '');
@@ -160,7 +148,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <section className="bg-[#0B192C] text-white rounded-2xl p-6 sm:p-7 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <section className="bg-brand text-white rounded-2xl p-6 sm:p-7 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
           <AnimatedIconBadge className="w-11 h-11 rounded-xl bg-amber-400/15 border border-amber-400/40 text-amber-300">
             <Settings className="w-5 h-5" />
@@ -177,28 +165,28 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       </section>
 
       {notice && (
-        <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 flex items-center gap-2 text-xs sm:text-sm text-emerald-900">
-          <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+        <div className="bg-success-soft border border-success-line rounded-xl p-3.5 flex items-center gap-2 text-xs sm:text-sm text-success-ink">
+          <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
           <span>{notice}</span>
         </div>
       )}
 
       <div className="grid lg:grid-cols-2 gap-6">
         {/* Language & Currency Card */}
-        <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5">
-          <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-            <Globe className="w-4 h-4 text-emerald-700" />
-            <h3 className="text-base font-bold text-[#0B192C]">
+        <section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-5">
+          <div className="flex items-center gap-2 border-b border-line-soft pb-3">
+            <Globe className="w-4 h-4 text-success" />
+            <h3 className="text-base font-bold text-ink">
               {lang === 'ar' ? 'اللغة واتجاه الواجهة' : 'Language & Directionality'}
             </h3>
           </div>
 
-          <div className="flex items-center justify-between gap-4 bg-slate-50 border border-slate-200 rounded-xl p-4">
+          <div className="flex items-center justify-between gap-4 bg-surface-2 border border-line rounded-xl p-4">
             <div className="space-y-0.5">
-              <p className="text-sm font-bold text-[#0B192C]">
+              <p className="text-sm font-bold text-ink">
                 {lang === 'ar' ? 'العربية (RTL — من اليمين لليسار)' : 'English (LTR — Left to Right)'}
               </p>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-ink-subtle">
                 {lang === 'ar'
                   ? 'يتم حفظ تفضيل اللغة تلقائيًا في المتصفح وفي ملفك السحابي.'
                   : 'Language preference is persisted locally and synced to your cloud profile.'}
@@ -207,82 +195,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <MotionButton
               type="button"
               onClick={() => void handleLanguageSwitch()}
-              className="min-h-[40px] px-4 py-2 rounded-xl bg-[#0B192C] hover:bg-[#13294B] text-white text-xs font-bold shrink-0 cursor-pointer"
+              className="min-h-[40px] px-4 py-2 rounded-xl bg-brand hover:bg-brand-3 text-white text-xs font-bold shrink-0 cursor-pointer"
             >
               {t(UI_TEXT.common.switchLang, lang)}
             </MotionButton>
           </div>
 
-          <div className="space-y-2.5 pt-2 border-t border-slate-100">
-            <div className="flex items-center gap-2 text-sm font-bold text-[#0B192C]">
-              {theme === 'dark' ? (
-                <Moon className="w-4 h-4 text-amber-500" />
-              ) : (
-                <Sun className="w-4 h-4 text-amber-600" />
-              )}
-              <span>{lang === 'ar' ? 'مظهر المنصة (الوضع الليلي / النهاري)' : 'Display Theme (Light / Dark)'}</span>
-            </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => setTheme('light')}
-                className={`min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
-                  theme === 'light'
-                    ? 'bg-[#0B192C] text-amber-300 border-[#0B192C]'
-                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                <Sun className="w-4 h-4" />
-                <span>{lang === 'ar' ? 'الوضع النهاري (أبيض)' : 'Light Mode'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTheme('dark')}
-                className={`min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
-                  theme === 'dark'
-                    ? 'bg-[#0B192C] text-amber-300 border-[#0B192C]'
-                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                <Moon className="w-4 h-4" />
-                <span>{lang === 'ar' ? 'الوضع الليلي (داكن)' : 'Dark Mode'}</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-2.5 pt-2 border-t border-slate-100">
-            <div className="flex items-center gap-2 text-sm font-bold text-[#0B192C]">
-              <Building2 className="w-4 h-4 text-emerald-700" />
-              <span>{lang === 'ar' ? 'مسار المستثمر الافتراضي' : 'Active Investor Track'}</span>
-            </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => setInvestorTier('micro_retail')}
-                className={`min-h-[42px] rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
-                  investorTier === 'micro_retail'
-                    ? 'bg-amber-500 text-[#0B192C] border-amber-500'
-                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                {lang === 'ar' ? 'مستثمر مبتدئ / صغير (10,000+)' : 'Small / Beginner (10K+)'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setInvestorTier('enterprise_zone')}
-                className={`min-h-[42px] rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
-                  investorTier === 'enterprise_zone'
-                    ? 'bg-[#0B192C] text-amber-300 border-[#0B192C]'
-                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                {lang === 'ar' ? 'شركات ومصانع بالملايين' : 'Enterprise / Industrial'}
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-2.5 pt-2 border-t border-slate-100">
-            <div className="flex items-center gap-2 text-sm font-bold text-[#0B192C]">
+          <div className="space-y-2.5 pt-2 border-t border-line-soft">
+            <div className="flex items-center gap-2 text-sm font-bold text-ink">
               <Coins className="w-4 h-4 text-amber-600" />
               <span>{lang === 'ar' ? 'العملة الافتراضية للجدوى' : 'Default Financial Currency'}</span>
             </div>
@@ -296,8 +216,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     onClick={() => void handleCurrencyChange(cur)}
                     className={`min-h-[42px] rounded-xl border text-xs font-mono-num font-bold transition-colors cursor-pointer ${
                       active
-                        ? 'bg-[#0B192C] text-amber-300 border-[#0B192C]'
-                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                        ? 'bg-brand text-amber-300 border-brand'
+                        : 'bg-surface-2 text-ink-muted border-line hover:bg-surface-3'
                     }`}
                   >
                     {cur}
@@ -309,17 +229,17 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </section>
 
         {/* Investor Entity Profile Form */}
-        <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
-          <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-            <UserCheck className="w-4 h-4 text-emerald-700" />
-            <h3 className="text-base font-bold text-[#0B192C]">
+        <section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-4">
+          <div className="flex items-center gap-2 border-b border-line-soft pb-3">
+            <UserCheck className="w-4 h-4 text-success" />
+            <h3 className="text-base font-bold text-ink">
               {lang === 'ar' ? 'بيانات الحساب والشركة' : 'Investor Account & Company Info'}
             </h3>
           </div>
 
           {!user ? (
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-3 text-xs">
-              <p className="text-slate-600 leading-relaxed">
+            <div className="bg-surface-2 border border-line rounded-xl p-5 space-y-3 text-xs">
+              <p className="text-ink-muted leading-relaxed">
                 {lang === 'ar'
                   ? 'سجّل الدخول لإدارة بيانات اسمك التجاري، رقم التواصل، ومزامنة تفضيلاتك السحابية.'
                   : 'Sign in to edit your investor identity, company name, and cloud workspace preferences.'}
@@ -327,13 +247,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               <MotionButton
                 type="button"
                 onClick={() => onNavigate('account')}
-                className="min-h-[40px] px-4 py-2 rounded-xl bg-[#0B192C] text-white font-semibold cursor-pointer"
+                className="min-h-[40px] px-4 py-2 rounded-xl bg-brand text-white font-semibold cursor-pointer"
               >
                 {t(UI_TEXT.common.signIn, lang)}
               </MotionButton>
             </div>
           ) : !emailVerified ? (
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-5 space-y-3 text-xs text-amber-950">
+            <div className="bg-warn-soft border border-warn-line rounded-xl p-5 space-y-3 text-xs text-warn-ink">
               <p className="font-bold">
                 {lang === 'ar' ? 'يرجى تأكيد البريد الإلكتروني أولًا' : 'Email Verification Required'}
               </p>
@@ -353,7 +273,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           ) : (
             <form onSubmit={(e) => void handleSaveAccountDetails(e)} className="space-y-3.5 text-xs">
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">
+                <label className="block font-semibold text-ink-muted mb-1">
                   {lang === 'ar' ? 'الاسم الكامل' : 'Display Name'}
                 </label>
                 <input
@@ -362,12 +282,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   maxLength={120}
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  className="w-full min-h-[42px] px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
+                  className="w-full min-h-[42px] px-3 py-2 border border-line rounded-xl bg-surface-2 focus:bg-surface focus:outline-none focus:border-brand"
                 />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-600 mb-1">
+                  <label className="block font-semibold text-ink-muted mb-1">
                     {lang === 'ar' ? 'الشركة / المؤسسة' : 'Company / Entity'}
                   </label>
                   <input
@@ -376,11 +296,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     value={companyName}
                     onChange={(e) => setCompanyName(e.target.value)}
                     placeholder={lang === 'ar' ? 'اختياري' : 'Optional'}
-                    className="w-full min-h-[42px] px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
+                    className="w-full min-h-[42px] px-3 py-2 border border-line rounded-xl bg-surface-2 focus:bg-surface focus:outline-none focus:border-brand"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-600 mb-1">
+                  <label className="block font-semibold text-ink-muted mb-1">
                     {lang === 'ar' ? 'رقم الهاتف' : 'Phone Number'}
                   </label>
                   <input
@@ -389,7 +309,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="+20 / +971"
-                    className="w-full min-h-[42px] px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
+                    className="w-full min-h-[42px] px-3 py-2 border border-line rounded-xl bg-surface-2 focus:bg-surface focus:outline-none focus:border-brand"
                   />
                 </div>
               </div>
@@ -409,14 +329,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
       {/* Backup, Local Reset & Security Status */}
       <div className="grid lg:grid-cols-2 gap-6">
-        <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
-          <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-            <Download className="w-4 h-4 text-emerald-700" />
-            <h3 className="text-base font-bold text-[#0B192C]">
+        <section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-4">
+          <div className="flex items-center gap-2 border-b border-line-soft pb-3">
+            <Download className="w-4 h-4 text-success" />
+            <h3 className="text-base font-bold text-ink">
               {lang === 'ar' ? 'النسخ الاحتياطي وإعادة ضبط المسودة' : 'Workspace Backup & Local Reset'}
             </h3>
           </div>
-          <p className="text-xs text-slate-600 leading-relaxed">
+          <p className="text-xs text-ink-muted leading-relaxed">
             {lang === 'ar'
               ? 'صدّر نسخة JSON كاملة من ملف المشروع النشط وكافة المقارنات والمحاكاة والتقارير المحفوظة، أو أعد ضبط مسودة الملف الاستثماري المحلية.'
               : 'Download a full JSON archive of your active investor profile plus saved benchmarks, simulations, and reports, or reset local draft fields.'}
@@ -425,7 +345,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <MotionButton
               type="button"
               onClick={handleExportWorkspaceBackup}
-              className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B192C] text-white text-xs font-semibold cursor-pointer"
+              className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand text-white text-xs font-semibold cursor-pointer"
             >
               <Download className="w-3.5 h-3.5 text-amber-300" />
               <span>{lang === 'ar' ? 'تصدير نسخة احتياطية JSON' : 'Export Workspace JSON'}</span>
@@ -435,9 +355,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               <MotionButton
                 type="button"
                 onClick={() => setConfirmReset(true)}
-                className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+                className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-line hover:bg-surface-2 text-xs font-semibold text-ink-muted cursor-pointer"
               >
-                <RotateCcw className="w-3.5 h-3.5 text-amber-700" />
+                <RotateCcw className="w-3.5 h-3.5 text-warn" />
                 <span>{lang === 'ar' ? 'إعادة ضبط مسودة المشروع' : 'Reset Active Draft'}</span>
               </MotionButton>
             ) : (
@@ -446,7 +366,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   type="button"
                   onClick={() => {
                     resetProfile();
-                    resetMicroProfile();
                     setConfirmReset(false);
                     setNotice(lang === 'ar' ? 'تمت إعادة ضبط مسودة المشروع.' : 'Active project draft reset.');
                   }}
@@ -457,7 +376,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 <button
                   type="button"
                   onClick={() => setConfirmReset(false)}
-                  className="min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-200 text-xs cursor-pointer"
+                  className="min-h-[38px] px-3 py-1.5 rounded-lg border border-line text-xs cursor-pointer"
                 >
                   {t(UI_TEXT.common.cancel, lang)}
                 </button>
@@ -466,16 +385,16 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </div>
         </section>
 
-        <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
-          <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-            <ShieldCheck className="w-4 h-4 text-emerald-700" />
-            <h3 className="text-base font-bold text-[#0B192C]">
+        <section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-4">
+          <div className="flex items-center gap-2 border-b border-line-soft pb-3">
+            <ShieldCheck className="w-4 h-4 text-success" />
+            <h3 className="text-base font-bold text-ink">
               {lang === 'ar' ? 'حالة الأمان والصلاحيات' : 'Security & Access Overview'}
             </h3>
           </div>
-          <div className="space-y-2 text-xs text-slate-700">
+          <div className="space-y-2 text-xs text-ink-muted">
             <p>
-              <span className="font-semibold text-[#0B192C]">
+              <span className="font-semibold text-ink">
                 {lang === 'ar' ? 'حالة الجلسة: ' : 'Session Status: '}
               </span>
               {user
@@ -491,7 +410,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   : 'Local Guest Mode'}
             </p>
             <p>
-              <span className="font-semibold text-[#0B192C]">
+              <span className="font-semibold text-ink">
                 {lang === 'ar' ? 'الدور الحالي: ' : 'Assigned Role: '}
               </span>
               {isAdmin
@@ -507,7 +426,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <MotionButton
               type="button"
               onClick={() => onNavigate('account')}
-              className="min-h-[38px] px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-[#0B192C] cursor-pointer"
+              className="min-h-[38px] px-3.5 py-2 rounded-xl border border-line hover:bg-surface-2 text-xs font-semibold text-ink cursor-pointer"
             >
               {lang === 'ar' ? 'إدارة الحساب والمحفظة' : 'Manage Account & Portfolio'}
             </MotionButton>
@@ -515,7 +434,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               <MotionButton
                 type="button"
                 onClick={() => onNavigate('admin')}
-                className="min-h-[38px] px-3.5 py-2 rounded-xl bg-amber-400 text-[#0B192C] text-xs font-bold cursor-pointer"
+                className="min-h-[38px] px-3.5 py-2 rounded-xl bg-amber-400 text-ink text-xs font-bold cursor-pointer"
               >
                 {t(UI_TEXT.nav.admin, lang)}
               </MotionButton>

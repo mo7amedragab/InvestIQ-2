@@ -363,7 +363,7 @@ function parseGeminiJson<T>(rawText: string): T | null {
   }
 }
 
-async function createAppServer() {
+export function createApiApp() {
   const app = express();
   app.disable('x-powered-by');
   app.use((_req: Request, res: Response, next: express.NextFunction) => {
@@ -1212,6 +1212,12 @@ async function createAppServer() {
     }
   });
 
+  return app;
+}
+
+async function createAppServer() {
+  const app = createApiApp();
+
   const httpServer = http.createServer(app);
 
   if (process.env.NODE_ENV !== 'production') {
@@ -1316,7 +1322,15 @@ export class ErrorOverlay {}
   });
 }
 
-createAppServer().catch((err) => {
-  console.error('Failed to start ZERRONM Invest server:', err);
-  process.exit(1);
-});
+const startedAsScript = (() => {
+  const entry = process.argv[1];
+  if (!entry) return true;
+  return path.resolve(entry) === path.resolve(fileURLToPath(import.meta.url));
+})();
+
+if (!process.env.VERCEL && startedAsScript) {
+  createAppServer().catch((err) => {
+    console.error('Failed to start ZERRONM Invest server:', err);
+    process.exit(1);
+  });
+}
