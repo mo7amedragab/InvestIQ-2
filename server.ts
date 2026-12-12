@@ -88,7 +88,7 @@ PROFILE RULE: ONLY reference "Active Investor Profile context" when the user ask
 
 [B. SUEZ CANAL ECONOMIC ZONE (SCZONE) — EGYPT]
 - Legal Basis & Roadmap: Succeeded NW Gulf of Suez Authority (2003); structured via Presidential Decree 330/2015 under Law 83/2002 (amended by Decree-Law 27/2015). 2030 strategy in 3 phases: Preparation (2015–2020), Empowerment (2020–2025), Localization (2025–2030).
-- Geography & Reach: ~455 sq km currently (~460.60 sq km in founding decree) along the Suez Canal corridor (>12% of global maritime trade, ~30,000 vessels/yr, ~20% global container traffic). Preferential FTA reach to ~2 billion consumers (EU Association Agreement, COMESA, GAFTA, Agadir, QIZ).
+- Geography & Reach: ~455 sq km currently (National Institute of Planning, Feb 2026, p.3; ~460.60 sq km in founding decree) along the Suez Canal corridor (>12% of global maritime trade, ~30,000 vessels/yr, ~20% global container traffic). Preferential FTA reach to ~2 billion consumers (EU Association Agreement, COMESA, GAFTA, Agadir, QIZ).
 - 6 Seaports: East Port Said, West Port Said, Al-Arish, Adabiya, Sokhna Port (DP World operates Basins 1 & 2 — direct Dubai/DP World operational link), and Al-Tur. Also 2 airports within perimeter & integrated power grids.
 - 4 Industrial Zones & Specialization:
   1) Ain Sokhna Industrial Zone (hosts TEDA Egypt; heavy industry, petrochemicals, green energy, pharma)
@@ -140,7 +140,7 @@ SCZone Chronology (NEVER sum across periods/definitions):
 - Sept 2020 Statement: ~$15B "attracted investments", 15 developers, 220+ companies (different scope).
 - 2021 Annual Report: $10B Sokhna petrochemicals (contract vs. estimate unspecified).
 - Nov 2025 Chairman Statement: ~$11.6B attracted over 3.5 years (50% Chinese share).
-- 14 Dec 2025 Cabinet (CONFIRMED CONTRACTS BENCHMARK): $12.96B confirmed contracts since FY 2022/23 (~380 projects + ports); 457 total established companies (296 since FY 22/23, $785M issued capital); ~121,500 expected jobs. Includes domestic & foreign; NOT cash FDI inflows.
+- 14 Dec 2025 Cabinet (CONFIRMED CONTRACTS BENCHMARK): $12.96B CUMULATIVE confirmed contracts from FY 2022/23 to 14 Dec 2025 (~380 projects + ports); 457 total established companies (296 since FY 22/23, $785M issued capital); ~121,500 expected jobs. Includes domestic & foreign; NOT cash FDI inflows.
 - Feb 2026 Chairman (Partial 2026): ~$15B attracted investments (70% foreign, 30% domestic, 28 countries).
 - 2026 Cumulative Sub-Zone Totals (Cabinet Media Center 2026, since inception):
   * Ain Sokhna: $33.1B (547 projects, >133,000 direct jobs)
@@ -149,9 +149,9 @@ SCZone Chronology (NEVER sum across periods/definitions):
 - Sept 2, 2026 TEDA Egypt Developer-Reported (since 2008, unaudited): >$4.7B total investment, >200 firms, >10 sq km, >$7.3B sales, >10k direct jobs, $350M taxes paid.
 
 JAFZA Official Benchmarks:
-- Active Companies: 11,000+ companies from 150+ countries (100+ Fortune Global 500).
-- Employment: 130,000+ jobs.
-- Dubai FDI Share: ~23.9% of total Dubai FDI inflows.
+- Active Companies: 11,000+ companies from 157 countries (incl. 100+ Fortune Global 500), US-UAE Business Council, September 2025.
+- Employment: nearly 160,000 jobs, US-UAE Business Council, September 2025.
+- Dubai FDI Share: NO published standalone figure exists for JAFZA's share of Dubai FDI. Official Dubai statistics publish none. Never state a percentage or attribute one to JAFZA.
 - Standalone Annual Time Series: Currently unavailable/unpublished separately from Dubai aggregates.
 
 [G. FINANCIAL MODELING FORMULAS (CALCULATOR)]
@@ -309,8 +309,8 @@ function formatGeminiError(error: unknown, lang: 'ar' | 'en') {
       status: 429,
       message:
         lang === 'ar'
-          ? 'تم بلوغ الحد الأقصى المؤقت لطلبات Gemini API (429 / Quota). يرجى الانتظار دقيقة ثم إعادة المحاولة، أو ترقية/تحديث مفتاح API في Settings > Secrets لزيادة الحصة المتاحة.'
-          : 'Gemini API quota or rate limit exceeded (429 RESOURCE_EXHAUSTED). Please wait a moment and retry, or check your API key plan and billing in Settings > Secrets.',
+          ? 'الخدمة مشغولة دلوقتي شوية، جرّب تاني بعد دقيقة.'
+          : 'The service is busy right now. Please try again in a minute.',
       raw: errMessage,
     };
   }
@@ -403,8 +403,8 @@ function buildApp(): express.Express {
           error: 'GEMINI_API_KEY_MISSING',
           message:
             lang === 'ar'
-              ? 'مفتاح Gemini API غير مُعدّ على الخادم. يرجى إضافته في Settings > Secrets.'
-              : 'Server Gemini API key is not configured. Add GEMINI_API_KEY in Settings > Secrets.',
+              ? 'الخدمة مش متاحة دلوقتي، جرّب تاني بعد شوية.'
+              : 'The service is unavailable right now. Please try again shortly.',
         });
       }
 
@@ -419,6 +419,12 @@ function buildApp(): express.Express {
         typeof req.body?.investorProfileSummary === 'string'
           ? req.body.investorProfileSummary.trim().slice(0, 600)
           : '';
+      const userName =
+        typeof req.body?.userName === 'string' ? req.body.userName.trim().slice(0, 40) : '';
+      const aiTask =
+        req.body?.task === 'projection' || req.body?.task === 'report' ? req.body.task : '';
+      const screenFigures =
+        typeof req.body?.figures === 'string' ? req.body.figures.trim().slice(0, 1500) : '';
       const history: ChatHistoryTurn[] = Array.isArray(req.body?.history)
         ? req.body.history
             .filter(
@@ -487,6 +493,18 @@ function buildApp(): express.Express {
 - If the message is a greeting, small talk, thank-you, or casual phrase (e.g. "عامل ايه", "ازيك", "سلام عليكم", "شكرا", "hi"), use replyStyle="conversational", write ONLY 1–2 warm short sentences in "answer", and set ALL other fields (headline, summary, investorGuidance, dataGapDisclosure, recommendedPageId, recommendedActionLabel) to "" and arrays (keyHighlights, followUps, sources) to [].
 - If it is a short direct question, use replyStyle="focused", answer crisply in 2–5 sentences or a brief bullet list without bloating or adding unnecessary panels.
 - Only use replyStyle="comprehensive" with full structured sections when the user asks a substantive comparative, strategic, legal, or project-analysis question.`,
+        userName
+          ? `The signed-in user's first name is "${userName}". Address them by it warmly and naturally, especially in greetings (e.g. "أهلاً يا ${userName}"). Never invent a different name.`
+          : '',
+        screenFigures
+          ? `Figures currently on the investor's screen (these are the ONLY inputs to use for this answer; do not substitute other numbers): ${screenFigures}`
+          : '',
+        aiTask === 'projection'
+          ? `PROJECTION TASK: build a forward projection from the figures above. Use replyStyle="comprehensive" and fill the "projection" object with exactly 3 scenarios (conservative / base / optimistic), each with the annual rate you assumed and the projected value at the stated horizon. Put the headline numbers in "answer" (max 150 words) and list 2-3 short assumptions. Every number you produce here is a projection or estimate that you derived from the investor's own inputs. Label it as a projection or estimate in the text, never as a published, official or sourced figure, and leave "sources" empty.`
+          : '',
+        aiTask === 'report'
+          ? `REPORT DRAFTING TASK: draft the written report the investor can hand to a committee, using only the figures above. Use replyStyle="comprehensive". Put the draft in "answer" as short labelled sections (الملخص التنفيذي / المدخلات / النتائج / المخاطر / التوصية), 180-300 words, plain prose. Never invent a figure that is not in the figures block; where something is missing, say it is not entered. Leave "sources" empty unless the figures block itself names a source.`
+          : '',
         `User message: ${rawQuery}`,
       ]
         .filter(Boolean)
@@ -589,6 +607,57 @@ function buildApp(): express.Express {
                     },
                   },
                 },
+                projection: {
+                  type: Type.OBJECT,
+                  description:
+                    'ONLY for projection tasks (task="projection"). A forward projection derived from the figures on screen. Leave empty for every other request.',
+                  properties: {
+                    currency: { type: Type.STRING },
+                    horizonMonths: { type: Type.NUMBER },
+                    basis: {
+                      type: Type.STRING,
+                      description:
+                        'One line naming the inputs and the assumed annual rate used for the projection.',
+                    },
+                    scenarios: {
+                      type: Type.ARRAY,
+                      items: {
+                        type: Type.OBJECT,
+                        properties: {
+                          label: {
+                            type: Type.STRING,
+                            description: 'conservative / base / optimistic (in the response language).',
+                          },
+                          annualRatePct: {
+                            type: Type.NUMBER,
+                            description: 'The annual rate you assumed for this scenario, in percent.',
+                          },
+                          projectedValue: {
+                            type: Type.NUMBER,
+                            description:
+                              'Projected value of the investor amount at the end of the horizon, in the same currency as the inputs.',
+                          },
+                          note: {
+                            type: Type.STRING,
+                            description: 'One short line: what this scenario assumes.',
+                          },
+                        },
+                        required: ['label', 'annualRatePct', 'projectedValue', 'note'],
+                      },
+                    },
+                    assumptions: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING },
+                      description: '2-3 short assumptions the projection depends on.',
+                    },
+                    disclaimer: {
+                      type: Type.STRING,
+                      description:
+                        'One line stating these are projections/estimates, not published figures or a guaranteed return.',
+                    },
+                  },
+                  required: ['basis', 'scenarios', 'assumptions', 'disclaimer'],
+                },
               },
               required: ['replyStyle', 'answer'],
             },
@@ -625,6 +694,19 @@ function buildApp(): express.Express {
           analyticalInterpretations?: string[];
           estimates?: string[];
           missingData?: string[];
+        };
+        projection?: {
+          currency?: string;
+          horizonMonths?: number;
+          basis?: string;
+          scenarios?: {
+            label?: string;
+            annualRatePct?: number;
+            projectedValue?: number;
+            note?: string;
+          }[];
+          assumptions?: string[];
+          disclaimer?: string;
         };
       }>(rawText);
 
@@ -702,6 +784,49 @@ function buildApp(): express.Express {
           }
         : undefined;
 
+      const projection =
+        aiTask === 'projection' && parsed.projection && Array.isArray(parsed.projection.scenarios)
+          ? {
+              currency:
+                typeof parsed.projection.currency === 'string'
+                  ? parsed.projection.currency.trim().slice(0, 8)
+                  : '',
+              horizonMonths: Number.isFinite(Number(parsed.projection.horizonMonths))
+                ? Math.round(Number(parsed.projection.horizonMonths))
+                : null,
+              basis:
+                typeof parsed.projection.basis === 'string'
+                  ? parsed.projection.basis.trim().slice(0, 400)
+                  : '',
+              scenarios: parsed.projection.scenarios
+                .filter(
+                  (s) =>
+                    s &&
+                    typeof s.label === 'string' &&
+                    s.label.trim().length > 0 &&
+                    Number.isFinite(Number(s.projectedValue))
+                )
+                .slice(0, 4)
+                .map((s) => ({
+                  label: String(s.label).trim().slice(0, 60),
+                  annualRatePct: Number.isFinite(Number(s.annualRatePct))
+                    ? Number(s.annualRatePct)
+                    : null,
+                  projectedValue: Number(s.projectedValue),
+                  note: typeof s.note === 'string' ? s.note.trim().slice(0, 220) : '',
+                })),
+              assumptions: Array.isArray(parsed.projection.assumptions)
+                ? parsed.projection.assumptions
+                    .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+                    .slice(0, 4)
+                : [],
+              disclaimer:
+                typeof parsed.projection.disclaimer === 'string'
+                  ? parsed.projection.disclaimer.trim().slice(0, 300)
+                  : '',
+            }
+          : undefined;
+
       return res.json({
         replyStyle,
         headline,
@@ -715,6 +840,7 @@ function buildApp(): express.Express {
         sources,
         webSources: !isConversational ? webSources : [],
         factSplit,
+        ...(projection ? { projection } : {}),
       });
     } catch (error: unknown) {
       const formatted = formatGeminiError(error, lang);
@@ -730,6 +856,131 @@ function buildApp(): express.Express {
     }
   });
 
+  app.post('/api/ai/explain', async (req: Request, res: Response) => {
+    const lang = req.body?.lang === 'en' ? 'en' : 'ar';
+    try {
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        return res.status(503).json({
+          error: 'GEMINI_API_KEY_MISSING',
+          message:
+            lang === 'ar'
+              ? 'الخدمة مش متاحة دلوقتي، جرّب تاني بعد شوية.'
+              : 'The service is unavailable right now. Please try again shortly.',
+        });
+      }
+
+      const page = typeof req.body?.page === 'string' ? req.body.page.slice(0, 40) : 'unknown';
+      const snapshot = JSON.stringify(req.body?.snapshot ?? {}, null, 0).slice(0, 6000);
+      const userName =
+        typeof req.body?.userName === 'string' ? req.body.userName.trim().slice(0, 40) : '';
+
+      const systemInstruction =
+        lang === 'ar'
+          ? `أنت مرشد داخل منصة ZERRONM Invest، وظيفتك الوحيدة إنك تشرح للمستخدم الشاشة اللي واقف عليها بالأساسيات.
+قواعد صارمة:
+- ممنوع تمامًا إنك تحسب أو تقدّر أو تعدّل أو تخترع أي رقم. اذكر بس الأرقام اللي موجودة في البيانات المرسلة، وبصيغتها زي ما هي.
+- لو رقم مش موجود في البيانات، قول إنه غير متاح بدل ما تجيبه من عندك.
+- اشرح كل رقم مهم: معناه إيه، وجاي منين (من إدخال المستخدم، ولا حساب الكود، ولا بيانات المنصة).
+- عربي مصري بسيط جدًا، من غير مصطلحات. لو لازم تستخدم مصطلح، اشرحه في نفس السطر.
+- حد أقصى ٢٢٠ كلمة. مفيش مقدمات ولا حشو.
+- اكتب كأنك بتشرح لصاحبك اللي أول مرة يفتح المنصة.`
+          : `You are a guide inside the ZERRONM Invest platform. Your only job is to explain the screen the investor is looking at, in plain language.
+Strict rules:
+- Never compute, estimate, alter or invent any number. Only refer to numbers present in the snapshot, quoted exactly as given.
+- If a value is not in the snapshot, say it is not available instead of supplying one.
+- Explain each important number: what it means and where it came from (user input, code calculation, or platform data).
+- Plain English, no jargon without a one-line explanation.
+- Maximum 220 words. No preamble, no filler.`;
+
+      const prompt = [
+        `Page: ${page}`,
+        userName ? `Investor name: ${userName}` : '',
+        `Snapshot of what is currently on screen (JSON):\n${snapshot}`,
+        lang === 'ar'
+          ? 'اشرح الشاشة دي: هي بتعمل إيه، والأرقام اللي فيها معناها إيه وجاية منين، وإيه الخطوة اللي بعدها.'
+          : 'Explain this screen: what it does, what the numbers mean and where they come from, and what to do next.',
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
+        },
+      });
+
+      const response = await generateWithSmartFallback(ai, (model, thinkingLevel) => ({
+        model,
+        contents: prompt,
+        config: {
+          systemInstruction,
+          thinkingConfig: { thinkingLevel },
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              title: { type: Type.STRING },
+              what: { type: Type.STRING },
+              numbers: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    label: { type: Type.STRING },
+                    value: { type: Type.STRING },
+                    meaning: { type: Type.STRING },
+                  },
+                  required: ['label', 'value', 'meaning'],
+                },
+              },
+              next: { type: Type.STRING },
+            },
+            required: ['title', 'what', 'numbers', 'next'],
+          },
+        },
+      }));
+
+      const rawText = (response.text ?? '').trim();
+      const parsed = parseGeminiJson<{
+        title?: string;
+        what?: string;
+        numbers?: { label?: string; value?: string; meaning?: string }[];
+        next?: string;
+      }>(rawText);
+
+      if (!parsed) {
+        return res.status(502).json({
+          error: 'INVALID_AI_RESPONSE',
+          message:
+            lang === 'ar' ? 'الشرح مش واضح، جرّب تاني.' : 'The explanation came back unreadable. Try again.',
+        });
+      }
+
+      return res.json({
+        title: parsed.title ?? '',
+        what: parsed.what ?? '',
+        numbers: (parsed.numbers ?? []).slice(0, 8).map((item) => ({
+          label: String(item.label ?? ''),
+          value: String(item.value ?? ''),
+          meaning: String(item.meaning ?? ''),
+        })),
+        next: parsed.next ?? '',
+        servedBy: 'gemini-4-hydrogen',
+      });
+    } catch (error: unknown) {
+      const formatted = formatGeminiError(error, lang);
+      console.error('Gemini API /api/ai/explain error:', formatted.raw);
+      return res.status(formatted.status).json({
+        error: 'GEMINI_UPSTREAM_ERROR',
+        message: formatted.message,
+      });
+    }
+  });
+
   app.post('/api/ai/recommend', async (req: Request, res: Response) => {
     const lang = req.body?.lang === 'en' ? 'en' : 'ar';
     try {
@@ -740,8 +991,8 @@ function buildApp(): express.Express {
           error: 'GEMINI_API_KEY_MISSING',
           message:
             lang === 'ar'
-              ? 'مفتاح Gemini API غير مُعدّ على الخادم. أضف GEMINI_API_KEY في الإعدادات لتفعيل المذكرة التنفيذية.'
-              : 'Server Gemini API key is not configured. Add GEMINI_API_KEY in Settings > Secrets.',
+              ? 'الخدمة مش متاحة دلوقتي، جرّب تاني بعد شوية.'
+              : 'The service is unavailable right now. Please try again shortly.',
         });
       }
 
@@ -934,8 +1185,8 @@ function buildApp(): express.Express {
           error: 'GEMINI_API_KEY_MISSING',
           message:
             lang === 'ar'
-              ? 'مفتاح Gemini API غير مُعدّ على الخادم.'
-              : 'Server Gemini API key is not configured.',
+              ? 'الخدمة مش متاحة دلوقتي، جرّب تاني بعد شوية.'
+              : 'The service is unavailable right now. Please try again shortly.',
         });
       }
 
@@ -1082,8 +1333,8 @@ function buildApp(): express.Express {
           error: 'GEMINI_API_KEY_MISSING',
           message:
             lang === 'ar'
-              ? 'مفتاح Gemini API غير مُعدّ على الخادم.'
-              : 'Server Gemini API key is not configured.',
+              ? 'الخدمة مش متاحة دلوقتي، جرّب تاني بعد شوية.'
+              : 'The service is unavailable right now. Please try again shortly.',
         });
       }
 

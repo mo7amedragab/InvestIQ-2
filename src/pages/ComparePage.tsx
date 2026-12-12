@@ -223,7 +223,7 @@ export const ComparePage: React.FC<ComparePageProps> = ({
     {
       zone: lang === 'ar' ? 'جبل علي (1985)' : 'JAFZA (1985)',
       companies: 11000,
-      jobsThousands: 130,
+      jobsThousands: 160,
     },
   ];
 
@@ -1124,8 +1124,8 @@ export const ComparePage: React.FC<ComparePageProps> = ({
           </h3>
           <p className="text-xs text-slate-500">
             {lang === 'ar'
-              ? 'SCZone: ~121.5 ألف متوقعة من عقود 2025 · JAFZA: أكثر من 130 ألف قائمة.'
-              : 'SCZone: ~121.5k expected (Dec 2025 contracts) · JAFZA: 130,000+ active jobs.'}
+              ? 'SCZone: ~121.5 ألف متوقعة من عقود 2025 · JAFZA: نحو 160 ألف وظيفة (مجلس الأعمال الأمريكي الإماراتي، سبتمبر 2025).'
+              : 'SCZone: ~121.5k expected (Dec 2025 contracts) · JAFZA: nearly 160k jobs (US-UAE Business Council, Sept 2025).'}
           </p>
           <div className="h-56 w-full" dir="ltr">
             <ResponsiveContainer width="100%" height="100%">

@@ -55,6 +55,7 @@ import {
 } from '../types';
 import { MotionButton } from './MotionPrimitives';
 import { SmartAICopilotCard } from './SmartAICopilotCard';
+import { AiInPlatformPanel } from './AiInPlatformPanel';
 
 interface DecisionReportViewProps {
   lang: Language;
@@ -637,6 +638,61 @@ export const DecisionReportView: React.FC<DecisionReportViewProps> = ({
           </button>
         </div>
       </div>
+
+      <AiInPlatformPanel
+        lang={lang}
+        mode="report"
+        currentPage="reports"
+        figures={
+          investorTier === 'micro_retail'
+            ? {
+                track: 'micro_retail',
+                investorName: microProfile.investorName || null,
+                budget: microProfile.budgetAmount,
+                currency: microProfile.currency,
+                goal: microProfile.goal,
+                liquidity: microProfile.liquidityNeed,
+                risk: microProfile.riskTolerance,
+                shariaOnly: microProfile.wantsIslamicSharia,
+                eligibleChannels: eligibleMicro.map((e) => ({
+                  name: t(e.channel.name, lang),
+                  regulator: t(e.channel.regulator, lang),
+                  fitScore: e.fitScore,
+                  minAmount: t(e.channel.minAmountNote, lang),
+                  tax: t(e.channel.taxTreatment, lang),
+                })),
+                belowThreshold: microEvaluations
+                  .filter((e) => !e.eligibleForBudget)
+                  .map((e) => t(e.channel.name, lang)),
+              }
+            : {
+                track: 'enterprise_zone',
+                projectName: input.projectName || null,
+                activity: t(result.activityProfile.label, lang),
+                capex: input.capexUsd,
+                currency: input.currency ?? 'USD',
+                expectedJobs: input.expectedJobs,
+                sczoneScore: result.sczoneTotalScore,
+                jafzaScore: result.jafzaTotalScore,
+                recommendation: result.recommendedZone,
+                topCriteria: result.criteriaBreakdown.slice(0, 5).map((c) => ({
+                  criterion: t(c.label, lang),
+                  sczone: c.sczoneScore,
+                  jafza: c.jafzaScore,
+                })),
+                applicableIncentives: applicableIncentives.map((e) => t(e.incentive.name, lang)),
+                conditionalIncentives: conditionalIncentives.map((e) => t(e.incentive.name, lang)),
+              }
+        }
+        titleAr="اكتب التقرير بالذكاء الاصطناعي من أرقام الشاشة"
+        titleEn="Draft this report with AI from the figures on screen"
+        subtitleAr="الذكاء الاصطناعي يصيغ مسودة تقرير من الأرقام اللي في التقرير ده، بدون ما يخترع أي رقم مش موجود."
+        subtitleEn="The AI writes a report draft from the figures already on this report, without inventing figures."
+        actionAr="اكتب المسودة"
+        actionEn="Draft the report"
+        requestAr="اكتب مسودة تقرير من الأرقام اللي فوق، بأقسام قصيرة: الملخص التنفيذي، المدخلات، النتائج، المخاطر، التوصية."
+        requestEn="Draft the report from the figures above, in short sections: executive summary, inputs, results, risks, recommendation."
+      />
 
       {investorTier === 'micro_retail' ? (
         <div className="space-y-6">

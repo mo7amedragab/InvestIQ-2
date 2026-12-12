@@ -409,16 +409,16 @@ export const ZONES_DATA: Record<'sczone' | 'jafza', ZoneProfile> = {
       {
         label: { ar: 'الشركات المستقطبة', en: 'Active Companies' },
         value: { ar: 'أكثر من 11,000 شركة', en: '11,000+ Companies' },
-        definitionNote: { ar: 'من أكثر من 150 دولة (بينها 100+ شركة Fortune Global 500)', en: 'From 150+ countries (including 100+ Fortune Global 500)' },
+        definitionNote: { ar: 'من 157 دولة (بينها 100+ شركة Fortune Global 500)، مجلس الأعمال الأمريكي الإماراتي، سبتمبر 2025', en: 'From 157 countries (including 100+ Fortune Global 500), US-UAE Business Council, Sept 2025' },
         sourceId: 'jafza_official',
-        period: 'أحدث بيان رسمي منشور / Latest Official',
+        period: 'سبتمبر 2025 / September 2025',
       },
       {
         label: { ar: 'فرص العمل', en: 'Employment' },
-        value: { ar: 'أكثر من 130,000 فرصة', en: '130,000+ Jobs' },
-        definitionNote: { ar: 'فرص العمل الموفرة داخل المنطقة الحرة', en: 'Direct jobs supported across JAFZA' },
+        value: { ar: 'نحو 160,000 فرصة عمل', en: 'Nearly 160,000 Jobs' },
+        definitionNote: { ar: 'فرص العمل الموفرة داخل المنطقة الحرة (مجلس الأعمال الأمريكي الإماراتي، سبتمبر 2025)', en: 'Direct jobs supported across JAFZA (US-UAE Business Council, Sept 2025)' },
         sourceId: 'jafza_official',
-        period: 'أحدث بيان رسمي منشور / Latest Official',
+        period: 'سبتمبر 2025 / September 2025',
       },
       {
         label: { ar: 'السلاسل الزمنية السنوية', en: 'Annual Time Series' },
@@ -794,8 +794,8 @@ export const INCENTIVES_DATA: IncentiveItem[] = [
       en: 'All enterprises incorporated and licensed in JAFZA.',
     },
     beneficiaries: {
-      ar: 'الشركات متعددة الجنسيات والمستثمرون الأجانب (من أكثر من 150 دولة).',
-      en: 'Multinational corporations and foreign investors from 150+ countries.',
+      ar: 'الشركات متعددة الجنسيات والمستثمرون الأجانب (من 157 دولة، سبتمبر 2025).',
+      en: 'Multinational corporations and foreign investors from 157 countries (Sept 2025).',
     },
     restrictions: {
       ar: 'الالتزام باللوائح التنظيمية والتراخيص الخاصة بهيئة جافزا.',

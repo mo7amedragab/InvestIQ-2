@@ -38,6 +38,7 @@ import {
 } from '../firebase';
 import { CalculatorSeedConfig, Language, PageId, ZoneId } from '../types';
 import { SmartAICopilotCard, type OfficialLookupResult } from '../components/SmartAICopilotCard';
+import { AiInPlatformPanel } from '../components/AiInPlatformPanel';
 import {
   AnimatedIconBadge,
   AnimatedNumber,
@@ -1263,6 +1264,44 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   )}
                 </div>
               )}
+
+              <AiInPlatformPanel
+                lang={lang}
+                mode="projection"
+                currentPage="calculator"
+                figures={{
+                  track: 'micro_retail',
+                  capital: microBudget,
+                  currency: microCurrency,
+                  horizonMonths: microMonths,
+                  enteredAnnualRatePct: microAnnualRatePct,
+                  withholdingTaxPct: microTaxPct,
+                  inflationPct: microInflationPct,
+                  computed: microComputation.isValid
+                    ? {
+                        grossReturn: Math.round(microComputation.grossReturn),
+                        netReturn: Math.round(microComputation.netReturn),
+                        endingBalance: Math.round(microComputation.endingBalance),
+                        monthlyEquivalent: Math.round(microComputation.monthlyEquivalent),
+                        effectiveNetAnnualPct: Number(
+                          microComputation.effectiveNetAnnualPct.toFixed(2)
+                        ),
+                        realEndingBalance:
+                          microComputation.realEndingBalance === null
+                            ? null
+                            : Math.round(microComputation.realEndingBalance),
+                      }
+                    : 'not computed yet (inputs incomplete)',
+                }}
+                titleAr="توقعات الذكاء الاصطناعي على ميزانيتك"
+                titleEn="AI projection on your budget"
+                subtitleAr="يبني توقعات من المبلغ والمدة اللي كتبتهم فوق ويعرضها كتقديرات، مع الافتراضات اللي بيعتمد عليها."
+                subtitleEn="Builds forward projections from the amount and horizon you entered above, shown as estimates with their assumptions."
+                actionAr="احسب التوقعات"
+                actionEn="Project the numbers"
+                requestAr="ابنِ لي توقعات على الأرقام اللي فوق: قيمة المبلغ في نهاية المدة في ٣ سيناريوهات (متحفظ / أساسي / متفائل) بمعدلات سنوية تفترضها أنت، واذكر الافتراضات."
+                requestEn="Project the figures above: the value of the amount at the end of the horizon under 3 scenarios (conservative / base / optimistic) with annual rates you assume, and state the assumptions."
+              />
 
               <SmartAICopilotCard
                 lang={lang}
@@ -2493,6 +2532,44 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   )}
                 </div>
               </div>
+
+              <AiInPlatformPanel
+                lang={lang}
+                mode="projection"
+                currentPage="calculator"
+                figures={{
+                  track: 'enterprise_zone',
+                  projectName: projectName || null,
+                  zone: zoneId,
+                  currency,
+                  initialInvestment: initialInvestment || null,
+                  annualRevenue: annualRevenue || null,
+                  annualOpex: annualOpex || null,
+                  revenueGrowthPct: revenueGrowthPct || null,
+                  durationYears: durationYears || null,
+                  discountRatePct: discountRatePct || null,
+                  computed: {
+                    npv: Math.round(parsed.npv),
+                    roiPct: Number(parsed.roiPct.toFixed(1)),
+                    irrPct: parsed.irrPct === null ? null : Number(parsed.irrPct.toFixed(2)),
+                    profitabilityIndex: Number(parsed.profitabilityIndex.toFixed(2)),
+                    simplePayback:
+                      parsed.simplePayback === null
+                        ? null
+                        : Number(parsed.simplePayback.toFixed(2)),
+                    effectiveTaxRatePct: Number(parsed.effectiveTaxRatePct.toFixed(2)),
+                    ebitdaMarginYr1Pct: Number(parsed.ebitdaMarginYr1Pct.toFixed(1)),
+                  },
+                }}
+                titleAr="توقعات الذكاء الاصطناعي على أرقام المشروع"
+                titleEn="AI projection on the project figures"
+                subtitleAr="يبني توقعات من رأس المال والإيراد والمدة اللي فوق، ويعرضها كتقديرات مع افتراضاتها."
+                subtitleEn="Builds forward projections from the capital, revenue and horizon above, shown as estimates with their assumptions."
+                actionAr="احسب التوقعات"
+                actionEn="Project the numbers"
+                requestAr="ابنِ لي توقعات على أرقام المشروع اللي فوق: التدفق النقدي والقيمة في نهاية المدة في ٣ سيناريوهات (متحفظ / أساسي / متفائل) بمعدلات تفترضها أنت، واذكر الافتراضات وحدودها."
+                requestEn="Project the project figures above: cash flow and end-of-horizon value under 3 scenarios (conservative / base / optimistic) with rates you assume, and state the assumptions and their limits."
+              />
 
               {/* 3-Scenario Stress Test Sensitivity Table */}
               {sensitivityMatrix && (

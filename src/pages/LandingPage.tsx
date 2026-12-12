@@ -778,7 +778,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <p className="text-sm text-slate-600 leading-relaxed">
                   {lang === 'ar'
                     ? 'أكبر منطقة جمركية مغلقة في الشرق الأوسط ضمن منظومة موانئ دبي العالمية (DP World)، تضم أكثر من 11,000 شركة من 157 دولة (سبتمبر 2025)، مع ملكية أجنبية 100% وضريبة شركات 0% على الدخل المؤهل.'
-                    : 'The largest closed customs zone in the Middle East under DP World, hosting 11,000+ companies from 150+ countries with 100% foreign ownership, Onsite Customs, and 0% tax on Qualifying Income.'}
+                    : 'The largest closed customs zone in the Middle East under DP World, hosting 11,000+ companies from 157 countries (Sept 2025) with 100% foreign ownership, Onsite Customs, and 0% tax on Qualifying Income.'}
                 </p>
 
                 <div className="grid grid-cols-3 gap-3 pt-2 border-t border-slate-100 text-xs">

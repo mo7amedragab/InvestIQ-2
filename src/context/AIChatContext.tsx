@@ -3,6 +3,7 @@ import { ELIGIBLE_ACTIVITIES_DATA } from '../data/researchData';
 import { DEFAULT_PRIORITIES } from '../engine/decisionEngine';
 import { UI_TEXT } from '../i18n/translations';
 import { FactSplitPayload, InvestorPriorityKey, Language, PageId, WebSourceLink } from '../types';
+import { useAuth } from './AuthContext';
 import { useInvestorProfile } from './InvestorProfileContext';
 
 export type FocusModeId =
@@ -102,6 +103,7 @@ export const AIChatProvider: React.FC<{
   activePage: PageId;
   children: React.ReactNode;
 }> = ({ lang, activePage, children }) => {
+  const { user } = useAuth();
   const { investorTier, profile, microProfile } = useInvestorProfile();
   const [focusMode, setFocusMode] = useState<FocusModeId>('general');
   const [messages, setMessages] = useState<AIChatMessage[]>([]);
@@ -221,6 +223,13 @@ export const AIChatProvider: React.FC<{
       setInput('');
       setIsLoading(true);
 
+      // The signed-in Google account is the only source of the investor's name.
+      // There is no settings field for it, so recognition works from the first
+      // message after sign-in.
+      const signedInName =
+        user?.displayName || user?.email?.split('@')[0] || '';
+      const userName = signedInName.trim().split(' ')[0] || '';
+
       try {
         const response = await fetch('/api/ai/chat', {
           method: 'POST',
@@ -232,6 +241,7 @@ export const AIChatProvider: React.FC<{
             investorTier,
             focusArea: selectedFocus?.lensInstruction || '',
             investorProfileSummary,
+            userName,
             history: historySnapshot,
           }),
         });
@@ -312,7 +322,7 @@ export const AIChatProvider: React.FC<{
         setIsLoading(false);
       }
     },
-    [activePage, focusMode, investorTier, isLoading, lang, messages, microProfile, profile]
+    [activePage, focusMode, investorTier, isLoading, lang, messages, microProfile, profile, user]
   );
 
   return (
