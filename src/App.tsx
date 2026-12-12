@@ -5,6 +5,7 @@
 
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { MotionConfig } from 'motion/react';
+import CoverPage from './pages/CoverPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
 import { PageTransition } from './components/MotionPrimitives';
@@ -74,8 +75,21 @@ const VALID_PAGES = new Set<PageId>([
 
 function readPageFromHash(): PageId {
   if (typeof window === 'undefined') return 'landing';
-  const raw = window.location.hash.replace(/^#\/?/, '').trim() as PageId;
-  return VALID_PAGES.has(raw) ? raw : 'landing';
+  const raw = window.location.hash.replace(/^#\/?/, '').trim();
+  // '#home' is his homepage. Every page id keeps working as before.
+  if (raw === 'home' || raw === '') return 'landing';
+  return VALID_PAGES.has(raw as PageId) ? (raw as PageId) : 'landing';
+}
+
+/**
+ * The cover is its own route: the bare origin ('' or '#/') shows it, and every
+ * other hash shows the app. It is never a page id, so no nav item can land on it
+ * by accident, and the only way off it is the button, which goes to '#home'.
+ */
+function isCoverHash(): boolean {
+  if (typeof window === 'undefined') return false;
+  const raw = window.location.hash.replace(/^#\/?/, '').trim();
+  return raw === '';
 }
 
 function readInitialLang(): Language {
@@ -93,6 +107,7 @@ function readInitialLang(): Language {
 function AppShell() {
   const [lang, setLang] = useState<Language>(readInitialLang);
   const [activePage, setActivePage] = useState<PageId>(readPageFromHash);
+  const [showCover, setShowCover] = useState<boolean>(isCoverHash);
   const [loadedProject, setLoadedProject] = useState<SavedProjectRecord | null>(null);
   const [loadedComparison, setLoadedComparison] = useState<SavedComparisonRecord | null>(null);
   const [loadedAssessment, setLoadedAssessment] = useState<SavedAssessmentRecord | null>(null);
@@ -126,6 +141,7 @@ function AppShell() {
 
   useEffect(() => {
     const handleHashChange = () => {
+      setShowCover(isCoverHash());
       const next = readPageFromHash();
       setActivePage(next);
     };
@@ -143,7 +159,7 @@ function AppShell() {
     }
     setActivePage(page);
     if (typeof window !== 'undefined') {
-      const targetHash = `#${page}`;
+      const targetHash = page === 'landing' ? '#home' : `#${page}`;
       if (window.location.hash !== targetHash) {
         window.location.hash = targetHash;
       }
@@ -312,6 +328,22 @@ function AppShell() {
         return <AdminPage lang={lang} onNavigate={handleNavigate} />;
     }
   };
+
+  if (showCover) {
+    return (
+      <CoverPage
+        lang={lang}
+        onEnter={() => {
+          setShowCover(false);
+          setActivePage('landing');
+          if (typeof window !== 'undefined') {
+            window.location.hash = '#home';
+            window.scrollTo(0, 0);
+          }
+        }}
+      />
+    );
+  }
 
   return (
     <AuthProvider lang={lang}>

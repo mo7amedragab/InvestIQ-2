@@ -63,9 +63,24 @@ export const evaluateMicroInvestorOptions = (
     }
 
     if (!minimum) {
+      const publishesAnyMinimum = published.some(
+        (figure) => !!figure.minimum_to_start && typeof figure.minimum_to_start.value === 'number'
+      );
       const otherCurrencies = Array.from(
         new Set(published.map((figure) => currencyOf(figure)).filter((c): c is string => !!c))
       );
+      if (!publishesAnyMinimum) {
+        return {
+          channel,
+          eligibleForBudget: null,
+          publishedMinimum: null,
+          figures: sameCurrency.length ? sameCurrency : published,
+          reason: {
+            ar: 'لا ينشر المصدر حدًا أدنى للبدء، لذلك تُعرض الأرقام المنشورة بدون حد أدنى، ولا يُطبَّق أي تحويل بين العملات.',
+            en: 'The source publishes no minimum to start, so the published figures are listed without a minimum and no currency conversion is applied.',
+          },
+        };
+      }
       return {
         channel,
         eligibleForBudget: null,

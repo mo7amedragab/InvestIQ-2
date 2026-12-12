@@ -463,8 +463,8 @@ export const Layout: React.FC<LayoutProps> = ({
 
         <main className="flex-1">{children}</main>
 
-        {/* Landing stands alone: no bottom bar, no floating assistant. The offline
-            banner and the command palette are not navigation and stay. */}
+        {/* The offline banner, the command palette and the assistant stay on the
+            homepage; only the app's bottom bar is dropped here. */}
         <OfflineIndicator lang={lang} />
         <CommandPalette
           lang={lang}
@@ -473,6 +473,7 @@ export const Layout: React.FC<LayoutProps> = ({
           onNavigate={handleNav}
           onToggleLang={onToggleLang}
         />
+        <FloatingAIAssistant lang={lang} activePage={activePage} onNavigate={onNavigate} />
       </div>
     );
   }

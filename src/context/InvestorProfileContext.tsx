@@ -16,6 +16,25 @@ const LEGACY_EXT_PREFIX = 'investiq_ext_profile_';
  */
 export type MicroProfileCurrency = 'EGP' | 'AED' | 'USD';
 
+/**
+ * The visitor's own declared track. It only chooses wording and which entry point
+ * is offered; it never changes a figure. 'enterprise' is the default because the
+ * app opens on the full investor workflow.
+ */
+export type InvestorTier = 'micro_retail' | 'enterprise' | 'enterprise_zone';
+
+const INVESTOR_TIER_KEY = 'zerronm_invest_tier';
+
+function readStoredTier(): InvestorTier {
+  if (typeof window === 'undefined') return 'enterprise';
+  try {
+    const raw = window.localStorage.getItem(INVESTOR_TIER_KEY);
+    return raw === 'micro_retail' || raw === 'enterprise_zone' ? raw : 'enterprise';
+  } catch {
+    return 'enterprise';
+  }
+}
+
 export interface MicroProfile {
   budgetAmount: number | null;
   currency: MicroProfileCurrency;
@@ -138,6 +157,8 @@ interface InvestorProfileContextValue {
   microProfile: MicroProfile;
   setMicroProfile: React.Dispatch<React.SetStateAction<MicroProfile>>;
   resetMicroProfile: () => void;
+  investorTier: InvestorTier;
+  setInvestorTier: (tier: InvestorTier) => void;
   setProfile: React.Dispatch<React.SetStateAction<InvestorProjectInput>>;
   updatePriority: (key: InvestorPriorityKey, weight: number) => void;
   applyPriorityPreset: (presetId: keyof typeof PRIORITY_PRESETS) => void;
@@ -150,6 +171,16 @@ const InvestorProfileContext = createContext<InvestorProfileContextValue | null>
 export function InvestorProfileProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<InvestorProjectInput>(readStoredActiveProfile);
   const [microProfile, setMicroProfile] = useState<MicroProfile>(readStoredMicroProfile);
+  const [investorTier, setInvestorTierState] = useState<InvestorTier>(readStoredTier);
+
+  const setInvestorTier = useCallback((tier: InvestorTier) => {
+    setInvestorTierState(tier);
+    try {
+      window.localStorage.setItem(INVESTOR_TIER_KEY, tier);
+    } catch {
+      /* storage restrictions: the choice still holds for this session */
+    }
+  }, []);
 
   useEffect(() => {
     try {
@@ -251,6 +282,8 @@ export function InvestorProfileProvider({ children }: { children: React.ReactNod
         microProfile,
         setMicroProfile,
         resetMicroProfile,
+        investorTier,
+        setInvestorTier,
         updatePriority,
         applyPriorityPreset,
         loadFromAssessment,

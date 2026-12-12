@@ -1,11 +1,4 @@
-import React, { useEffect, useState } from 'react';
-import {
-  HERO_ENTRANCE_KEY,
-  HERO_SHEET_ARMED_ATTR,
-  armHeroSheet,
-  disarmHeroSheet,
-  releaseHeroSheet,
-} from '../utils/heroEntrance';
+import React, { useState } from 'react';
 import {
   Anchor,
   ArrowLeft,
@@ -13,6 +6,7 @@ import {
   BadgePercent,
   BarChart3,
   BotMessageSquare,
+  Building2,
   Calculator,
   CheckCircle2,
   CircleUserRound,
@@ -27,18 +21,22 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   UserCheck,
+  Wallet,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
+import { useInvestorProfile } from '../context/InvestorProfileContext';
 import { Language, PageId } from '../types';
 import { UI_TEXT, t } from '../i18n/translations';
 import { ZERRONMInvestLogo } from '../components/Layout';
 import { PWAInstallButton } from '../components/PWAInstallButton';
+import { SmartAICopilotCard } from '../components/SmartAICopilotCard';
 import {
   AnimatedIconBadge,
   AnimatedNumber,
   CorridorFlowBackdrop,
   EASE_EXPO,
+  MetricProgressTrack,
   MotionButton,
   RevealBlock,
   RevealSection,
@@ -56,225 +54,6 @@ interface LandingPageProps {
   onOpenAdvisorMode?: (mode: 'analysis' | 'simulator' | 'report') => void;
 }
 
-const HERO_COPY = {
-  headline: {
-    ar: 'استثمر بذكاء، واصنع المستقبل.',
-    en: 'Invest smarter. Build the future.',
-  },
-  subhead: {
-    ar: 'رؤية أذكى. قرارات استثمارية أفضل. فرص بلا حدود.',
-    en: 'Smarter vision. Better investment decisions. Limitless opportunity.',
-  },
-  cta: { ar: 'ابدأ المقارنة', en: 'Start comparing' },
-};
-
-/**
- * Hero -> app hand-over, the sheet rise.
- *
- * The hero is cloned into a fixed backdrop at the moment of the tap and pushed
- * back a little. The app shell, meanwhile, is positioned off the bottom edge
- * before it paints and then rises over the hero as a rounded sheet with a
- * shadow. Its header, cards and list stagger in as the sheet settles. No frame
- * shows a skeleton or a white surface: the shell is off-screen until it moves,
- * and its own surface is what the sheet is made of.
- *
- * Rules it keeps: the route change fires on the tap and never waits on the
- * animation, it plays once per session, prefers-reduced-motion cuts straight to
- * the app, and everything animates transform and opacity only.
- */
-const HERO_EASE_OUT = 'cubic-bezier(0.22, 0.68, 0.32, 1)';
-const SHEET_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
-
-/** Header, then the page's own blocks, 40ms apart, as the sheet settles. */
-const staggerSheetContent = (sheet: HTMLElement) => {
-  const page = sheet.querySelector('main > div > div');
-  if (!(page instanceof HTMLElement)) return;
-  const visible = (el: Element): el is HTMLElement =>
-    el instanceof HTMLElement && el.getBoundingClientRect().height > 4;
-  const kids = Array.from(page.children).filter(visible);
-  const groups =
-    kids.length === 2 && kids[1].children.length >= 2
-      ? [kids[0], ...Array.from(kids[1].children).filter(visible)]
-      : kids;
-  groups.slice(0, 4).forEach((el, index) => {
-    el.animate(
-      [
-        { opacity: 0, transform: 'translateY(12px)' },
-        { opacity: 1, transform: 'translateY(0)' },
-      ],
-      { duration: 140, delay: index * 25, easing: HERO_EASE_OUT, fill: 'backwards' }
-    );
-  });
-};
-
-const runHeroEntrance = (navigate: () => void, cta?: HTMLElement | null) => {
-  let reduce = false;
-  try {
-    reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  } catch {
-    reduce = false;
-  }
-  let alreadyPlayed = false;
-  try {
-    alreadyPlayed = window.sessionStorage.getItem(HERO_ENTRANCE_KEY) === '1';
-  } catch {
-    alreadyPlayed = false;
-  }
-  if (reduce || alreadyPlayed || typeof document === 'undefined') {
-    navigate();
-    return;
-  }
-  try {
-    window.sessionStorage.setItem(HERO_ENTRANCE_KEY, '1');
-  } catch {
-    /* private mode: the transition still runs, it just may repeat */
-  }
-
-  // 1. The CTA takes the tap.
-  if (cta) {
-    try {
-      cta.animate(
-        [{ transform: 'scale(1)' }, { transform: 'scale(0.96)' }],
-        { duration: 90, easing: 'cubic-bezier(0.33, 1, 0.68, 1)', fill: 'forwards' }
-      );
-    } catch {
-      /* older engines: the rest of the hand-over still runs */
-    }
-  }
-
-  // 2. The hero becomes the backdrop, not the star. It is cloned above the real
-  //    one so it survives the route change, and it stays hidden until its image
-  //    is decoded: a clone that paints before its image does shows one dark
-  //    frame, which is the flash this hand-over exists to avoid.
-  const stage = document.querySelector('.zr-hero-stage');
-  let overlay: HTMLElement | null = null;
-  let pushStarted = false;
-  const startPush = () => {
-    if (pushStarted || !overlay) return;
-    pushStarted = true;
-    overlay.style.visibility = '';
-    overlay.animate(
-      [
-        { transform: 'scale(1)', opacity: 1 },
-        { transform: 'scale(1.1)', opacity: 0.7 },
-      ],
-      { duration: 520, easing: HERO_EASE_OUT, fill: 'forwards' }
-    );
-  };
-  if (stage instanceof HTMLElement) {
-    const rect = stage.getBoundingClientRect();
-    const clone = stage.cloneNode(true) as HTMLElement;
-    clone.setAttribute('data-zr-hero-overlay', '');
-    clone.style.position = 'fixed';
-    clone.style.top = `${rect.top}px`;
-    clone.style.left = `${rect.left}px`;
-    clone.style.width = `${rect.width}px`;
-    clone.style.height = `${rect.height}px`;
-    clone.style.margin = '0';
-    clone.style.zIndex = '60';
-    clone.style.pointerEvents = 'none';
-    clone.style.transformOrigin = 'center center';
-    clone.style.visibility = 'hidden';
-    clone.style.willChange = 'transform, opacity';
-    document.body.appendChild(clone);
-    overlay = clone;
-  }
-
-  // 3. Hand over: reveal the clone in the same task as the navigation, so the
-  //    real hero never leaves a frame of empty page behind it.
-  const begin = () => {
-    startPush();
-    armHeroSheet();
-    navigate();
-  };
-  const cloneImg = overlay?.querySelector('img') ?? null;
-  let began = false;
-  const beginOnce = () => {
-    if (began) return;
-    began = true;
-    begin();
-  };
-  if (cloneImg && typeof cloneImg.decode === 'function') {
-    cloneImg.decode().then(beginOnce, beginOnce);
-    window.setTimeout(beginOnce, 120);
-  } else {
-    beginOnce();
-  }
-
-  const startedAt = performance.now();
-  const clearOverlay = () => {
-    const el = overlay;
-    overlay = null;
-    if (!el || !el.isConnected) return;
-    el.removeAttribute('data-zr-hero-overlay');
-    el.style.position = '';
-    el.style.top = '';
-    el.style.left = '';
-    el.style.width = '';
-    el.style.height = '';
-    el.style.margin = '';
-    el.style.zIndex = '';
-    el.style.pointerEvents = '';
-    el.style.transformOrigin = '';
-    el.style.willChange = '';
-  };
-
-  const riseSheet = (sheet: HTMLElement) => {
-    let settled = false;
-    const anim = sheet.animate(
-      [
-        { transform: 'translate3d(0, 100%, 0)' },
-        { transform: 'translate3d(0, -1.5%, 0)', offset: 0.85 },
-        { transform: 'translate3d(0, 0, 0)' },
-      ],
-      { duration: 240, easing: SHEET_EASE, fill: 'forwards' }
-    );
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      anim.cancel();
-      releaseHeroSheet(sheet);
-      clearOverlay();
-    };
-    anim.onfinish = finish;
-    window.setTimeout(finish, 400);
-    staggerSheetContent(sheet);
-  };
-
-  // The sheet only moves once the route has real content to show. Rising over an
-  // empty shell would put a blank surface on screen, which is the flash this is
-  // here to prevent. The hero keeps drifting while it waits, so the pause reads
-  // as part of the move.
-  const waitForContent = () => {
-    const sheet = document.querySelector(`[${HERO_SHEET_ARMED_ATTR}]`);
-    const main = sheet instanceof HTMLElement ? sheet.querySelector('main') : null;
-    const ready =
-      main instanceof HTMLElement &&
-      main.children.length > 0 &&
-      !main.querySelector('[role="status"]');
-    if (ready) {
-      const sheet = document.querySelector(`[${HERO_SHEET_ARMED_ATTR}]`);
-      if (sheet instanceof HTMLElement) {
-        riseSheet(sheet);
-        return;
-      }
-    }
-    if (performance.now() - startedAt > 900) {
-      const sheet = document.querySelector(`[${HERO_SHEET_ARMED_ATTR}]`);
-      if (sheet instanceof HTMLElement) {
-        riseSheet(sheet);
-        return;
-      }
-      disarmHeroSheet();
-      clearOverlay();
-      return;
-    }
-    window.requestAnimationFrame(waitForContent);
-  };
-  window.requestAnimationFrame(waitForContent);
-
-};
-
 const HERO_IMG = heroCorridorImg;
 const SCZONE_IMG = sczoneAerialImg;
 const JAFZA_IMG = jafzaAerialImg;
@@ -285,27 +64,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onOpenAdvisorMode,
 }) => {
   const { user } = useAuth();
-
-  // Warm the advisor route while the visitor reads the hero. The chunk is split
-  // out of the landing bundle, so without this the first tap pays for parsing
-  // the chart library on the main thread. Runs at idle, never blocks paint.
-  useEffect(() => {
-    const warm = () => {
-      void import('./AdvisorPage');
-    };
-    const idle = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number })
-      .requestIdleCallback;
-    if (typeof idle === 'function') {
-      const id = idle(warm, { timeout: 2500 });
-      return () => {
-        const cancel = (window as unknown as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback;
-        if (typeof cancel === 'function') cancel(id);
-      };
-    }
-    const timer = window.setTimeout(warm, 1200);
-    return () => window.clearTimeout(timer);
-  }, []);
-
+  const { investorTier, setInvestorTier } = useInvestorProfile();
   const ArrowIcon = lang === 'ar' ? ArrowLeft : ArrowRight;
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [sczImgFailed, setSczImgFailed] = useState(false);
@@ -332,68 +91,386 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   };
 
   return (
-    <div className="bg-surface-2">
-      {/* Cinematic full-bleed hero. Copy lives in HERO_COPY above so a line change is one edit. */}
-      <section className="zr-hero-stage zr-hero-fullheight relative isolate w-full overflow-hidden bg-brand text-white -mt-[52px] sm:-mt-16 pt-[52px] sm:pt-16">
-        <picture>
-          <source media="(max-width: 767px)" srcSet="/hero/hero4-mobile-900x1200.avif" type="image/avif" />
-          <source media="(max-width: 767px)" srcSet="/hero/hero4-mobile-900x1200.webp" type="image/webp" />
-          <source media="(max-width: 767px)" srcSet="/hero/hero4-mobile-900x1200.jpg" type="image/jpeg" />
-          <source srcSet="/hero/hero4-desktop-1920.avif" type="image/avif" />
-          <source srcSet="/hero/hero4-desktop-1920.webp" type="image/webp" />
-          <img
-            src="/hero/hero4-desktop-1920.jpg"
-            width={1920}
-            height={1080}
-            alt=""
-            aria-hidden="true"
-            fetchPriority="high"
-            decoding="async"
-            className="absolute inset-0 -z-10 h-full w-full object-cover"
-          />
-        </picture>
+    <div className="bg-slate-50">
+      {/* Executive Maritime Hero Section (PDF Pages 1, 4, 12, 13) */}
+      <section className="relative bg-[#0B192C] text-white border-b border-slate-800 overflow-hidden">
+        <CorridorFlowBackdrop />
+        <div className="relative z-10 max-w-[1360px] mx-auto px-4 sm:px-8 py-10 sm:py-14 lg:py-16 grid lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
+          {/* Left / Narrative & Action Anchor */}
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.44, ease: EASE_EXPO }}
+            className="lg:col-span-6 flex flex-col justify-between space-y-6"
+          >
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                <span className="text-amber-300">ZERRONM Invest</span>
+                <span aria-hidden="true" className="text-slate-500">·</span>
+                <span className="text-emerald-300">
+                  {lang === 'ar'
+                    ? 'منصة ذكية لدعم القرار الاستثماري'
+                    : 'Smart Investment Decision Support Platform'}
+                </span>
+                <span aria-hidden="true" className="text-slate-500">·</span>
+                <span className="text-slate-300">
+                  {lang === 'ar'
+                    ? 'استثمار ذكي. قرارات أذكى.'
+                    : 'Smart Investment. Smarter Decisions.'}
+                </span>
+              </div>
 
-        <div className="relative mx-auto flex h-full min-h-[420px] w-full max-w-[1600px] items-start justify-center">
-                    {/* Edge-free scrim: a bottom-anchored vertical gradient plus a soft radial centred on the
-              text column. No card, no radius, no visible rectangle anywhere in either theme. */}
-          <div
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-[34%] bg-[linear-gradient(to_top,rgba(2,6,14,0.6)_0%,rgba(2,6,14,0.32)_55%,rgba(2,6,14,0)_100%)]"
-            aria-hidden="true"
-          />
-          <div
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(64%_50%_at_50%_64%,rgba(2,6,14,0.88)_0%,rgba(2,6,14,0.62)_55%,rgba(2,6,14,0)_100%)] md:bg-[radial-gradient(48%_44%_at_50%_67%,rgba(2,6,14,0.88)_0%,rgba(2,6,14,0.6)_55%,rgba(2,6,14,0)_100%)]"
-            aria-hidden="true"
-          />
-          <div className="relative top-[49%] w-[54%] md:top-[51.5%] md:w-[41%]">
-            <div className="zr-hero-copy relative flex flex-col items-center gap-1.5 text-center sm:gap-3">
-              <h1 className="text-balance font-bold leading-[1.25] text-white [font-size:clamp(1.35rem,5.2vw,3rem)] md:[font-size:clamp(2rem,3.2vw,3rem)] [text-shadow:0_1px_18px_rgba(0,0,0,0.55)]">
-                {t(HERO_COPY.headline, lang)}
-              </h1>
-              <p className="max-w-[34ch] text-pretty text-[11px] font-medium leading-snug text-slate-100 sm:text-sm sm:leading-relaxed md:text-base [text-shadow:0_1px_12px_rgba(0,0,0,0.6)]">
-                {t(HERO_COPY.subhead, lang)}
-              </p>
-              <MotionButton
-                type="button"
-                onClick={(event) => runHeroEntrance(() => openAdvisorTab('analysis'), event.currentTarget)}
-                className="mt-1 inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-amber-400 px-6 py-3 text-sm font-bold text-[#0B192C] shadow-lg shadow-black/30 transition-colors hover:bg-amber-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200 cursor-pointer sm:text-base"
+              <h1
+                className="font-bold leading-[1.2] tracking-tight text-white"
+                style={{ fontSize: 'clamp(1.85rem, 3.5vw, 3.1rem)' }}
               >
-                <span>{t(HERO_COPY.cta, lang)}</span>
-                <ArrowIcon className="h-4 w-4" aria-hidden="true" />
-              </MotionButton>
+                {lang === 'ar'
+                  ? 'شريكك الاستثماري العالمي'
+                  : 'Your Global Investment Partner'}
+              </h1>
+
+              <p className="text-xs sm:text-sm font-semibold text-amber-300 tracking-wide">
+                {lang === 'ar'
+                  ? 'استثمار ذكي. قرارات أذكى. — قناة السويس (SCZone) مقابل جبل علي (JAFZA)'
+                  : 'Smart Investment. Smarter Decisions. — SCZone Egypt vs. JAFZA UAE'}
+              </p>
+
+              <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-xl">
+                {lang === 'ar'
+                  ? 'لو بتبدأ مشروع جديد أو محتار بين مصر (قناة السويس) ودبي (جبل علي)، المنصة بتساعدك خطوة بخطوة تفهم التكاليف والمزايا وتختار المكان الأنسب لميزانيتك بلغة بسيطة.'
+                  : 'Compare investment zones, discover incentives, simulate investment decisions, and identify the best location for your business—explained simply step by step.'}
+              </p>
+            </div>
+
+            <div className="space-y-4 pt-1">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3">
+                <MotionButton
+                  type="button"
+                  onClick={() => openAdvisorTab('analysis')}
+                  className="min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#0B192C] font-bold text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-lg shadow-amber-950/25"
+                >
+                  <span>{t(UI_TEXT.common.startAnalysis, lang)}</span>
+                  <ArrowIcon className="w-4 h-4" />
+                </MotionButton>
+
+                {!user ? (
+                  <>
+                    <MotionButton
+                      type="button"
+                      onClick={() => onNavigate('account')}
+                      className="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <CircleUserRound className="w-4 h-4 shrink-0" />
+                      <span>{t(UI_TEXT.common.signIn, lang)}</span>
+                    </MotionButton>
+                    <MotionButton
+                      type="button"
+                      onClick={() => onNavigate('account')}
+                      className="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-slate-800/90 hover:bg-slate-800 text-amber-300 border border-amber-400/35 font-semibold text-xs sm:text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <UserCheck className="w-4 h-4 shrink-0" />
+                      <span>{t(UI_TEXT.common.createAccount, lang)}</span>
+                    </MotionButton>
+                  </>
+                ) : (
+                  <MotionButton
+                    type="button"
+                    onClick={() => onNavigate('dashboard')}
+                    className="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <BarChart3 className="w-4 h-4 shrink-0" />
+                    <span>{t(UI_TEXT.common.openDashboard, lang)}</span>
+                  </MotionButton>
+                )}
+
+                <MotionButton
+                  type="button"
+                  onClick={() => onNavigate('compare')}
+                  className="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-slate-800/90 hover:bg-slate-800 text-slate-100 border border-slate-700 font-medium text-xs sm:text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Scale className="w-4 h-4 text-amber-300 shrink-0" />
+                  <span>{t(UI_TEXT.common.compareZones, lang)}</span>
+                </MotionButton>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-400">
+                <MotionButton
+                  type="button"
+                  enterDelay={0.16}
+                  onClick={() => onNavigate('incentives')}
+                  className="inline-flex items-center gap-1.5 text-slate-300 hover:text-white transition-colors cursor-pointer"
+                >
+                  <BadgePercent className="w-3.5 h-3.5 text-amber-300" />
+                  <span>{lang === 'ar' ? 'دليل الحوافز الذكي' : 'Smart Incentive Finder'}</span>
+                </MotionButton>
+                <span aria-hidden="true">·</span>
+                <MotionButton
+                  type="button"
+                  enterDelay={0.2}
+                  onClick={() => onNavigate('simulator')}
+                  className="inline-flex items-center gap-1.5 text-slate-300 hover:text-white transition-colors cursor-pointer"
+                >
+                  <FlaskConical className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>{lang === 'ar' ? 'محاكي القرار «ماذا لو؟»' : 'Decision Simulator'}</span>
+                </MotionButton>
+                <span aria-hidden="true">·</span>
+                <MotionButton
+                  type="button"
+                  enterDelay={0.24}
+                  onClick={() => onNavigate('calculator')}
+                  className="inline-flex items-center gap-1.5 text-slate-300 hover:text-white transition-colors cursor-pointer"
+                >
+                  <Calculator className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>{lang === 'ar' ? 'الحاسبة المالية' : 'Feasibility Calculator'}</span>
+                </MotionButton>
+                <span aria-hidden="true">·</span>
+                <MotionButton
+                  type="button"
+                  enterDelay={0.28}
+                  onClick={() => onNavigate('reports')}
+                  className="inline-flex items-center gap-1.5 text-slate-200 hover:text-white transition-colors cursor-pointer"
+                >
+                  <FileText className="w-3.5 h-3.5 text-amber-300" />
+                  <span>{t(UI_TEXT.nav.reports, lang)}</span>
+                </MotionButton>
+              </div>
+            </div>
+          </motion.div>
+
+          {/* Right / Global Maritime Corridor Visual Card */}
+          <motion.div
+            initial={{ opacity: 0, y: 14, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.5, delay: 0.08, ease: EASE_EXPO }}
+            className="lg:col-span-6 relative rounded-2xl overflow-hidden border border-amber-400/25 bg-[#11233D] aspect-16/10 lg:aspect-auto lg:min-h-[395px] shadow-[0_24px_60px_rgba(3,10,22,0.45)]"
+          >
+            {!heroImgFailed ? (
+              <motion.img
+                src={HERO_IMG}
+                alt={
+                  lang === 'ar'
+                    ? 'السفن التجارية والموانئ وتدفقات التجارة والاستثمار الدولي'
+                    : 'Maritime trade corridor, container ships, and international investment flows'
+                }
+                referrerPolicy="no-referrer"
+                onError={() => setHeroImgFailed(true)}
+                initial={{ scale: 1.08, opacity: 0.85 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ duration: 1.25, ease: EASE_EXPO }}
+                className="w-full h-full object-cover will-change-transform"
+              />
+            ) : (
+              <div className="w-full h-full bg-gradient-to-br from-[#13294B] via-[#0B192C] to-emerald-950 flex items-center justify-center">
+                <Anchor className="w-16 h-16 text-amber-300/40" />
+              </div>
+            )}
+
+            <div className="absolute inset-0 bg-gradient-to-t from-[#07111F]/96 via-[#07111F]/45 to-transparent" />
+
+            <div className="absolute bottom-0 inset-x-0 p-4 sm:p-6 space-y-3.5">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
+                <div className="space-y-1">
+                  <p className="text-xs text-amber-300 font-medium">
+                    {lang === 'ar'
+                      ? 'نطاق الإصدار الأول (قابل للتوسع لمناطق أخرى مستقبلاً)'
+                      : 'v1.0 Comparative Scope (Extensible Multi-Zone Architecture)'}
+                  </p>
+                  <p className="text-base sm:text-lg font-bold text-white">
+                    {lang === 'ar'
+                      ? 'المنطقة الاقتصادية لقناة السويس × المنطقة الحرة بجبل علي'
+                      : 'Suez Canal Economic Zone (SCZone) × Jebel Ali Free Zone (JAFZA)'}
+                  </p>
+                </div>
+                <MotionButton
+                  type="button"
+                  onClick={() => onNavigate('indicators')}
+                  className="self-start sm:self-auto px-4 py-2 rounded-lg bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/20 text-xs font-semibold text-white transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  {lang === 'ar' ? 'استعراض المؤشرات' : 'View Indicators'}
+                </MotionButton>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 pt-3 border-t border-white/15 text-[11px]">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-slate-200">
+                    <span className="font-semibold">SCZone · {lang === 'ar' ? 'مصر' : 'Egypt'}</span>
+                    <span className="font-mono-num text-emerald-300">
+                      {lang === 'ar' ? 'خصم حتى 50%' : 'Up to 50% Tax Shield'}
+                    </span>
+                  </div>
+                  <MetricProgressTrack
+                    ratio={0.78}
+                    colorClass="bg-emerald-400"
+                    trackClass="bg-white/15"
+                    heightClass="h-1.5"
+                    delay={0.25}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-slate-200">
+                    <span className="font-semibold">JAFZA · {lang === 'ar' ? 'دبي' : 'Dubai'}</span>
+                    <span className="font-mono-num text-amber-300">
+                      {lang === 'ar' ? '0% ضريبة مؤهلة' : '0% Qualifying Tax'}
+                    </span>
+                  </div>
+                  <MetricProgressTrack
+                    ratio={0.92}
+                    colorClass="bg-amber-400"
+                    trackClass="bg-white/15"
+                    heightClass="h-1.5"
+                    delay={0.35}
+                  />
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* Dual-Track Investor Selector + Live Official AI Verification */}
+      <section className="bg-white border-b border-slate-200">
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-8 py-8 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div className="space-y-1">
+              <p className="text-xs font-bold text-emerald-700">
+                {lang === 'ar'
+                  ? 'مساران متكاملان — بدون أرقام محفوظة أو افتراضات وهمية'
+                  : 'Two Dedicated Tracks — Zero Saved Assumptions'}
+              </p>
+              <h2 className="text-xl sm:text-2xl font-bold text-[#0B192C]">
+                {lang === 'ar'
+                  ? 'اختر المسار المناسب لحجم استثمارك الآن'
+                  : 'Choose the Track That Matches Your Capital Size'}
+              </h2>
+            </div>
+            <p className="text-xs text-slate-500 max-w-md">
+              {lang === 'ar'
+                ? 'سواء بدأت بمبلغ 10,000 جنيه مصري أو تخطط لإنشاء مصنع أو شركة بالملايين، تحصل على تحليل محسوب بدقة ومصادر رسمية حية.'
+                : 'Whether starting with 10,000 EGP or structuring a multi-million-dollar factory, calculations rely strictly on official rules and your exact inputs.'}
+            </p>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-5">
+            <div
+              className={`rounded-2xl border p-5 sm:p-6 flex flex-col justify-between space-y-4 transition-colors ${
+                investorTier === 'micro_retail'
+                  ? 'bg-emerald-50/55 border-emerald-300'
+                  : 'bg-slate-50/70 border-slate-200 hover:border-emerald-300'
+              }`}
+            >
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="w-10 h-10 rounded-xl bg-[#0B192C] text-amber-300 flex items-center justify-center">
+                    <Wallet className="w-5 h-5" />
+                  </div>
+                  <span className="text-[11px] font-bold text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-lg">
+                    {lang === 'ar' ? 'يبدأ من 10,000 ج.م+' : 'From 10,000 EGP+'}
+                  </span>
+                </div>
+                <h3 className="text-lg font-bold text-[#0B192C]">
+                  {lang === 'ar'
+                    ? 'مسار المستثمر المبتدئ ورأس المال الصغير'
+                    : 'Beginner & Small-Capital Track'}
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  {lang === 'ar'
+                    ? 'لديك 10,000 ج.م أو أكثر وتتساءل أين تستثمر؟ قارن بين شهادات البنك المركزي، صناديق الاستثمار، الذهب، وتمويل جهاز تنمية المشروعات، مع تنبيه فوري بحدود أذون الخزانة (25,000 ج.م) والضرائب القانونية.'
+                    : 'Have 10,000 EGP or more? Match your budget against official thresholds across CBE CDs, FRA funds, bullion/gold funds, MSMEDA Law 152/2020, and UAE retail bonds—with live tax & inflation impact.'}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2 pt-2">
+                <MotionButton
+                  type="button"
+                  onClick={() => {
+                    setInvestorTier('micro_retail');
+                    openAdvisorTab('analysis');
+                  }}
+                  className="min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold cursor-pointer"
+                >
+                  <span>{lang === 'ar' ? 'ابدأ مسار المبتدئين (10,000 ج.م+)' : 'Start Beginner Track'}</span>
+                  <ArrowIcon className="w-3.5 h-3.5" />
+                </MotionButton>
+                <MotionButton
+                  type="button"
+                  onClick={() => {
+                    setInvestorTier('micro_retail');
+                    onNavigate('calculator');
+                  }}
+                  className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-[#0B192C] text-xs font-semibold cursor-pointer"
+                >
+                  <Calculator className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>{lang === 'ar' ? 'حاسبة العائد والتضخم' : 'Yield & Inflation Calc'}</span>
+                </MotionButton>
+              </div>
+            </div>
+
+            <div
+              className={`rounded-2xl border p-5 sm:p-6 flex flex-col justify-between space-y-4 transition-colors ${
+                investorTier === 'enterprise_zone'
+                  ? 'bg-amber-50/55 border-amber-300'
+                  : 'bg-slate-50/70 border-slate-200 hover:border-amber-300'
+              }`}
+            >
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="w-10 h-10 rounded-xl bg-[#0B192C] text-amber-300 flex items-center justify-center">
+                    <Building2 className="w-5 h-5" />
+                  </div>
+                  <span className="text-[11px] font-bold text-[#0B192C] bg-amber-100 px-2.5 py-1 rounded-lg">
+                    {lang === 'ar' ? 'شركات ومصانع بالملايين' : 'Enterprise & Industrial'}
+                  </span>
+                </div>
+                <h3 className="text-lg font-bold text-[#0B192C]">
+                  {lang === 'ar'
+                    ? 'مسار الشركات والمصانع (SCZone مقابل JAFZA)'
+                    : 'Corporate & Industrial Zone Track'}
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  {lang === 'ar'
+                    ? 'تخطط لتأسيس مصنع أو مركز لوجستي أو شركة تجارية كبرى؟ قيّم ملاءمة قناة السويس وجبل علي بناءً على نصوص قانون 72/2017 وضريبة 0% QFZP مع حاسبة NPV/IRR من أرقامك الفعلية وتقرير قرار مكون من 11 قسمًا.'
+                    : 'Planning a factory, warehouse, or regional hub? Evaluate SCZone vs JAFZA using Egypt Law 72/2017 and UAE 0% QFZP tax rules, build NPV/IRR models from your own figures, and export an 11-section decision report.'}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2 pt-2">
+                <MotionButton
+                  type="button"
+                  onClick={() => {
+                    setInvestorTier('enterprise_zone');
+                    openAdvisorTab('analysis');
+                  }}
+                  className="min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B192C] hover:bg-[#13294B] text-amber-300 text-xs font-bold cursor-pointer"
+                >
+                  <span>{lang === 'ar' ? 'ابدأ تحليل الشركات والمصانع' : 'Start Enterprise Analysis'}</span>
+                  <ArrowIcon className="w-3.5 h-3.5" />
+                </MotionButton>
+                <MotionButton
+                  type="button"
+                  onClick={() => {
+                    setInvestorTier('enterprise_zone');
+                    onNavigate('compare');
+                  }}
+                  className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-[#0B192C] text-xs font-semibold cursor-pointer"
+                >
+                  <Scale className="w-3.5 h-3.5 text-amber-600" />
+                  <span>{lang === 'ar' ? 'قارن SCZone وJAFZA' : 'Compare SCZone & JAFZA'}</span>
+                </MotionButton>
+              </div>
             </div>
           </div>
+
+          <SmartAICopilotCard lang={lang} />
         </div>
       </section>
 
       {/* Beginner-Friendly 3-Step Guide */}
-      <section className="bg-warn-soft/70 border-b border-warn-line/80">
+      <section className="bg-amber-50/70 border-b border-amber-200/80">
         <div className="max-w-[1360px] mx-auto px-4 sm:px-8 py-8 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-1">
-              <p className="text-xs font-bold text-warn-ink">
+              <p className="text-xs font-bold text-amber-800">
                 {lang === 'ar' ? 'للمستثمرين الجدد وأصحاب المشاريع الصغيرة' : 'New to Investing? Start in 3 Easy Steps'}
               </p>
-              <h2 className="text-lg sm:text-xl font-bold text-ink">
+              <h2 className="text-lg sm:text-xl font-bold text-[#0B192C]">
                 {lang === 'ar'
                   ? 'إزاي المنصة هتساعدك تختار في أقل من دقيقتين؟'
                   : 'How ZERRONM Invest Helps You Choose in 2 Minutes'}
@@ -402,7 +479,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <MotionButton
               type="button"
               onClick={() => openAdvisorTab('analysis')}
-              className="self-start sm:self-auto min-h-[42px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand hover:bg-brand-3 text-amber-300 text-xs sm:text-sm font-bold cursor-pointer whitespace-nowrap"
+              className="self-start sm:self-auto min-h-[42px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0B192C] hover:bg-[#13294B] text-amber-300 text-xs sm:text-sm font-bold cursor-pointer whitespace-nowrap"
             >
               <span>{lang === 'ar' ? 'ابدأ دليل المبتدئين الآن' : 'Start Guided Wizard'}</span>
               <ArrowIcon className="w-4 h-4" />
@@ -444,23 +521,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             ].map((step) => (
               <div
                 key={step.num}
-                className="bg-surface border border-warn-line/80 rounded-2xl p-4 sm:p-5 flex flex-col justify-between space-y-3"
+                className="bg-white border border-amber-200/80 rounded-2xl p-4 sm:p-5 flex flex-col justify-between space-y-3"
               >
                 <div className="space-y-2">
-                  <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-brand text-amber-300 text-xs font-mono-num font-bold">
+                  <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#0B192C] text-amber-300 text-xs font-mono-num font-bold">
                     {step.num}
                   </span>
-                  <h3 className="text-sm sm:text-base font-bold text-ink">
+                  <h3 className="text-sm sm:text-base font-bold text-[#0B192C]">
                     {t(step.title, lang)}
                   </h3>
-                  <p className="text-xs text-ink-muted leading-relaxed">
+                  <p className="text-xs text-slate-600 leading-relaxed">
                     {t(step.desc, lang)}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={step.onClick}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-success hover:text-ink cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:text-[#0B192C] cursor-pointer"
                 >
                   <span>{t(step.action, lang)}</span>
                   <ArrowIcon className="w-3.5 h-3.5" />
@@ -472,64 +549,58 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </section>
 
       {/* Full-Width Verified Benchmark Strip */}
-      <section className="bg-surface border-b border-line">
+      <section className="bg-white border-b border-slate-200">
         <StaggerSection className="max-w-[1360px] mx-auto px-4 sm:px-8 py-6 grid grid-cols-2 lg:grid-cols-4 gap-6">
           <StaggerCard className="space-y-1.5 p-2 rounded-xl">
-            <p className="text-xs text-ink-subtle pt-1">
-              {lang === 'ar' ? 'المساحة المنشورة للمنطقة (SCZone)' : 'SCZone Published Area'}
+            <MetricProgressTrack ratio={0.85} colorClass="bg-[#0B192C]" delay={0.1} />
+            <p className="text-xs text-slate-500 pt-1">
+              {lang === 'ar' ? 'نطاق قناة السويس (SCZone)' : 'SCZone Geographic Scale'}
             </p>
-            <p className="text-xl sm:text-2xl font-bold text-ink font-mono-num">
+            <p className="text-xl sm:text-2xl font-bold text-[#0B192C] font-mono-num">
               <AnimatedNumber value={455} format={(v) => Math.round(v).toString()} />{' '}
               {lang === 'ar' ? 'كم²' : 'km²'}
             </p>
-            <p className="text-xs text-ink-muted">
-              {lang === 'ar'
-                ? '4 مناطق صناعية · 6 موانئ · معهد التخطيط القومي، فبراير 2026'
-                : '4 industrial zones · 6 seaports · National Institute of Planning, Feb 2026'}
+            <p className="text-xs text-slate-600">
+              {lang === 'ar' ? '4 مناطق صناعية · 6 موانئ بحرية' : '4 industrial zones · 6 seaports'}
             </p>
           </StaggerCard>
           <StaggerCard className="space-y-1.5 p-2 rounded-xl">
-            <p className="text-xs text-ink-subtle pt-1">
-              {lang === 'ar'
-                ? 'التعاقدات الفعلية المتراكمة (SCZone)'
-                : 'SCZone Cumulative Actual Contracts'}
+            <MetricProgressTrack ratio={0.76} colorClass="bg-emerald-600" delay={0.18} />
+            <p className="text-xs text-slate-500 pt-1">
+              {lang === 'ar' ? 'عقود SCZone المؤكدة' : 'SCZone Confirmed Contracts'}
             </p>
-            <p className="text-xl sm:text-2xl font-bold text-ink font-mono-num">
+            <p className="text-xl sm:text-2xl font-bold text-[#0B192C] font-mono-num">
               $<AnimatedNumber value={12.96} format={(v) => v.toFixed(2)} />B
             </p>
-            <p className="text-xs text-ink-muted">
-              {lang === 'ar'
-                ? 'من 2022/2023 إلى 14 ديسمبر 2025 · تشمل الموانئ · بيان مجلس الوزراء'
-                : 'FY22/23 to 14 Dec 2025 · includes seaports · Cabinet statement'}
+            <p className="text-xs text-slate-600">
+              {lang === 'ar' ? 'منذ 2022/2023 حتى ديسمبر 2025' : 'FY22/23 through Dec 2025'}
             </p>
           </StaggerCard>
           <StaggerCard className="space-y-1.5 p-2 rounded-xl">
-            <p className="text-xs text-ink-subtle pt-1">
+            <MetricProgressTrack ratio={0.94} colorClass="bg-emerald-600" delay={0.26} />
+            <p className="text-xs text-slate-500 pt-1">
               {lang === 'ar' ? 'الشركات العاملة في جبل علي' : 'JAFZA Active Companies'}
             </p>
-            <p className="text-xl sm:text-2xl font-bold text-success font-mono-num">
+            <p className="text-xl sm:text-2xl font-bold text-emerald-700 font-mono-num">
               <AnimatedNumber
                 value={11000}
                 format={(v) => `${Math.round(v).toLocaleString('en-US')}+`}
               />
             </p>
-            <p className="text-xs text-ink-muted">
-              {lang === 'ar'
-                ? 'من 157 دولة · نحو 160 ألف وظيفة (سبتمبر 2025)'
-                : 'From 157 countries · nearly 160k jobs (Sept 2025)'}
+            <p className="text-xs text-slate-600">
+              {lang === 'ar' ? 'من 150+ دولة · 130+ ألف وظيفة' : 'From 150+ countries · 130k+ jobs'}
             </p>
           </StaggerCard>
           <StaggerCard className="space-y-1.5 p-2 rounded-xl">
-            <p className="text-xs text-ink-subtle pt-1">
-              {lang === 'ar' ? 'المشروعات المتعاقد عليها (SCZone)' : 'SCZone Contracted Projects'}
+            <MetricProgressTrack ratio={0.68} colorClass="bg-amber-500" delay={0.34} />
+            <p className="text-xs text-slate-500 pt-1">
+              {lang === 'ar' ? 'حصة جافزا من FDI دبي' : 'JAFZA Share of Dubai FDI'}
             </p>
-            <p className="text-xl sm:text-2xl font-bold text-ink font-mono-num">
-              ~<AnimatedNumber value={380} format={(v) => Math.round(v).toString()} />
+            <p className="text-xl sm:text-2xl font-bold text-[#0B192C] font-mono-num">
+              <AnimatedNumber value={23.9} format={(v) => `${v.toFixed(1)}%`} />
             </p>
-            <p className="text-xs text-ink-muted">
-              {lang === 'ar'
-                ? 'نحو 121,500 وظيفة · بيان مجلس الوزراء، 14 ديسمبر 2025'
-                : '~121,500 jobs · Cabinet statement, 14 Dec 2025'}
+            <p className="text-xs text-slate-600">
+              {lang === 'ar' ? 'أكبر منطقة جمركية مغلقة بالمنطقة' : 'MENA largest closed customs zone'}
             </p>
           </StaggerCard>
         </StaggerSection>
@@ -539,10 +610,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <section className="max-w-[1360px] mx-auto px-4 sm:px-8 py-12 sm:py-14 space-y-7">
         <RevealBlock className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="space-y-1.5 max-w-2xl">
-            <p className="text-xs font-semibold text-success">
+            <p className="text-xs font-semibold text-emerald-700">
               {lang === 'ar' ? 'المنطقتان محل الدراسة والمقارنة' : 'Primary Zones Under Study'}
             </p>
-            <h2 className="text-2xl sm:text-3xl font-bold text-ink">
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#0B192C]">
               {lang === 'ar'
                 ? 'المنطقة الاقتصادية لقناة السويس وجبل علي'
                 : 'SCZone Egypt & JAFZA UAE'}
@@ -551,7 +622,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <MotionButton
             type="button"
             onClick={() => onNavigate('compare')}
-            className="self-start sm:self-auto inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand hover:bg-brand-3 text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="self-start sm:self-auto inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0B192C] hover:bg-[#13294B] text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Scale className="w-4 h-4 text-amber-300" />
             <span>{t(UI_TEXT.common.compareZones, lang)}</span>
@@ -560,9 +631,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
         <RevealSection className="grid lg:grid-cols-2 gap-6">
           {/* SCZone Card */}
-          <StaggerCard className="group bg-surface border border-line rounded-2xl overflow-hidden flex flex-col justify-between">
+          <StaggerCard className="group bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col justify-between">
             <div>
-              <div className="relative aspect-4/3 sm:aspect-16/10 bg-brand overflow-hidden">
+              <div className="relative aspect-4/3 sm:aspect-16/10 bg-[#0B192C] overflow-hidden">
                 {!sczImgFailed ? (
                   <img
                     src={SCZONE_IMG}
@@ -590,34 +661,34 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
 
               <div className="p-5 sm:p-6 space-y-4">
-                <p className="text-sm text-ink-muted leading-relaxed">
+                <p className="text-sm text-slate-600 leading-relaxed">
                   {lang === 'ar'
-                    ? 'مركز صناعي ولوجستي بمساحة منشورة 455 كم² (معهد التخطيط القومي، فبراير 2026) بمحاذاة قناة السويس، يضم 6 موانئ و4 مناطق صناعية مع نفاذ تفضيلي لأسواق تفوق ملياري مستهلك وخصم ضريبي يصل إلى 50% من التكلفة الاستثمارية.'
-                    : 'An industrial and logistics hub on a current published area of 455 sq km (National Institute of Planning, Feb 2026) along the Suez Canal, with 6 seaports and 4 industrial zones, preferential access to 2B+ consumers and up to 50% capex tax deductions.'}
+                    ? 'مركز صناعي ولوجستي يمتد على 455 كم² بمحاذاة قناة السويس، يضم 6 موانئ و4 مناطق صناعية مع نفاذ تفضيلي لأسواق تفوق ملياري مستهلك وخصم ضريبي يصل إلى 50% من التكلفة الاستثمارية.'
+                    : 'A 455 sq km industrial and logistics powerhouse spanning 6 seaports and 4 industrial zones along the Suez Canal, offering FTA market access to 2B+ consumers and up to 50% capex tax deductions.'}
                 </p>
 
-                <div className="grid grid-cols-3 gap-3 pt-2 border-t border-line-soft text-xs">
+                <div className="grid grid-cols-3 gap-3 pt-2 border-t border-slate-100 text-xs">
                   <div>
-                    <p className="text-ink-subtle">{lang === 'ar' ? 'الشركات' : 'Firms'}</p>
-                    <p className="font-bold text-ink font-mono-num mt-0.5">457</p>
+                    <p className="text-slate-500">{lang === 'ar' ? 'الشركات' : 'Firms'}</p>
+                    <p className="font-bold text-[#0B192C] font-mono-num mt-0.5">457</p>
                   </div>
                   <div>
-                    <p className="text-ink-subtle">{lang === 'ar' ? 'الجمارك' : 'Customs'}</p>
-                    <p className="font-bold text-success font-mono-num mt-0.5">0%</p>
+                    <p className="text-slate-500">{lang === 'ar' ? 'الجمارك' : 'Customs'}</p>
+                    <p className="font-bold text-emerald-700 font-mono-num mt-0.5">0%</p>
                   </div>
                   <div>
-                    <p className="text-ink-subtle">{lang === 'ar' ? 'القطاعات' : 'Sectors'}</p>
-                    <p className="font-bold text-ink font-mono-num mt-0.5">21</p>
+                    <p className="text-slate-500">{lang === 'ar' ? 'القطاعات' : 'Sectors'}</p>
+                    <p className="font-bold text-[#0B192C] font-mono-num mt-0.5">21</p>
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="px-5 sm:px-6 pb-5 sm:pb-6 flex items-center justify-between border-t border-line-soft pt-4">
+            <div className="px-5 sm:px-6 pb-5 sm:pb-6 flex items-center justify-between border-t border-slate-100 pt-4">
               <MotionButton
                 type="button"
                 onClick={() => onNavigate('zones')}
-                className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-ink hover:text-success cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#0B192C] hover:text-emerald-700 cursor-pointer"
               >
                 <span>{lang === 'ar' ? 'ملف المنطقة الكامل' : 'Full Zone Profile'}</span>
                 <ArrowIcon className="w-4 h-4" />
@@ -625,7 +696,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <MotionButton
                 type="button"
                 onClick={() => onNavigate('incentives')}
-                className="text-xs font-medium text-ink-muted hover:text-ink cursor-pointer"
+                className="text-xs font-medium text-slate-600 hover:text-[#0B192C] cursor-pointer"
               >
                 {lang === 'ar' ? 'حوافز SCZone' : 'SCZone Incentives'}
               </MotionButton>
@@ -633,9 +704,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </StaggerCard>
 
           {/* JAFZA Card */}
-          <StaggerCard className="group bg-surface border border-line rounded-2xl overflow-hidden flex flex-col justify-between">
+          <StaggerCard className="group bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col justify-between">
             <div>
-              <div className="relative aspect-4/3 sm:aspect-16/10 bg-brand overflow-hidden">
+              <div className="relative aspect-4/3 sm:aspect-16/10 bg-[#0B192C] overflow-hidden">
                 {!jafImgFailed ? (
                   <img
                     src={JAFZA_IMG}
@@ -663,34 +734,34 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
 
               <div className="p-5 sm:p-6 space-y-4">
-                <p className="text-sm text-ink-muted leading-relaxed">
+                <p className="text-sm text-slate-600 leading-relaxed">
                   {lang === 'ar'
-                    ? 'أكبر منطقة جمركية مغلقة في الشرق الأوسط ضمن منظومة موانئ دبي العالمية (DP World)، تضم أكثر من 11,000 شركة من 157 دولة (سبتمبر 2025)، مع ملكية أجنبية 100% وضريبة شركات 0% على الدخل المؤهل.'
-                    : 'The largest closed customs zone in the Middle East under DP World, hosting 11,000+ companies from 157 countries (Sept 2025) with 100% foreign ownership, Onsite Customs, and 0% tax on Qualifying Income.'}
+                    ? 'أكبر منطقة جمركية مغلقة في الشرق الأوسط ضمن منظومة موانئ دبي العالمية (DP World)، تضم أكثر من 11,000 شركة من 150+ دولة، مع ملكية أجنبية 100% وضريبة شركات 0% على الدخل المؤهل.'
+                    : 'The largest closed customs zone in the Middle East under DP World, hosting 11,000+ companies from 150+ countries with 100% foreign ownership, Onsite Customs, and 0% tax on Qualifying Income.'}
                 </p>
 
-                <div className="grid grid-cols-3 gap-3 pt-2 border-t border-line-soft text-xs">
+                <div className="grid grid-cols-3 gap-3 pt-2 border-t border-slate-100 text-xs">
                   <div>
-                    <p className="text-ink-subtle">{lang === 'ar' ? 'الشركات' : 'Firms'}</p>
-                    <p className="font-bold text-ink font-mono-num mt-0.5">11,000+</p>
+                    <p className="text-slate-500">{lang === 'ar' ? 'الشركات' : 'Firms'}</p>
+                    <p className="font-bold text-[#0B192C] font-mono-num mt-0.5">11,000+</p>
                   </div>
                   <div>
-                    <p className="text-ink-subtle">{lang === 'ar' ? 'ضريبة مؤهلة' : 'Qualifying Tax'}</p>
-                    <p className="font-bold text-success font-mono-num mt-0.5">0%</p>
+                    <p className="text-slate-500">{lang === 'ar' ? 'ضريبة مؤهلة' : 'Qualifying Tax'}</p>
+                    <p className="font-bold text-emerald-700 font-mono-num mt-0.5">0%</p>
                   </div>
                   <div>
-                    <p className="text-ink-subtle">{lang === 'ar' ? 'ملكية أجنبية' : 'Ownership'}</p>
-                    <p className="font-bold text-ink font-mono-num mt-0.5">100%</p>
+                    <p className="text-slate-500">{lang === 'ar' ? 'ملكية أجنبية' : 'Ownership'}</p>
+                    <p className="font-bold text-[#0B192C] font-mono-num mt-0.5">100%</p>
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="px-5 sm:px-6 pb-5 sm:pb-6 flex items-center justify-between border-t border-line-soft pt-4">
+            <div className="px-5 sm:px-6 pb-5 sm:pb-6 flex items-center justify-between border-t border-slate-100 pt-4">
               <MotionButton
                 type="button"
                 onClick={() => onNavigate('zones')}
-                className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-ink hover:text-success cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#0B192C] hover:text-emerald-700 cursor-pointer"
               >
                 <span>{lang === 'ar' ? 'ملف المنطقة الكامل' : 'Full Zone Profile'}</span>
                 <ArrowIcon className="w-4 h-4" />
@@ -698,7 +769,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <MotionButton
                 type="button"
                 onClick={() => onNavigate('incentives')}
-                className="text-xs font-medium text-ink-muted hover:text-ink cursor-pointer"
+                className="text-xs font-medium text-slate-600 hover:text-[#0B192C] cursor-pointer"
               >
                 {lang === 'ar' ? 'حوافز JAFZA' : 'JAFZA Incentives'}
               </MotionButton>
@@ -707,7 +778,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </RevealSection>
 
         {/* Interactive Global Maritime & Investment Corridor Map */}
-        <RevealBlock className="bg-brand text-white rounded-2xl p-6 sm:p-8 border border-slate-800 space-y-6">
+        <RevealBlock className="bg-[#0B192C] text-white rounded-2xl p-6 sm:p-8 border border-slate-800 space-y-6">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-slate-800 pb-4">
             <div className="space-y-1">
               <p className="text-xs font-semibold text-amber-300">
@@ -734,8 +805,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   onClick={() => setSelectedMapNode(hub.id)}
                   className={`px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
                     selectedMapNode === hub.id
-                      ? 'bg-warn-soft0 text-ink'
-                      : 'bg-brand-2 text-slate-200 border border-slate-700 hover:bg-slate-800'
+                      ? 'bg-amber-500 text-[#0B192C]'
+                      : 'bg-[#11233D] text-slate-200 border border-slate-700 hover:bg-slate-800'
                   }`}
                 >
                   {t(hub.label, lang)}
@@ -745,7 +816,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
 
           <div className="grid lg:grid-cols-12 gap-6 items-center">
-            <div className="lg:col-span-7 bg-brand border border-slate-800 rounded-xl p-4" dir="ltr">
+            <div className="lg:col-span-7 bg-[#07111F] border border-slate-800 rounded-xl p-4" dir="ltr">
               <svg viewBox="0 0 680 310" className="w-full h-auto" role="img" aria-label="Global Investment Corridor Map">
                 <defs>
                   <linearGradient id="routeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -806,7 +877,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </svg>
             </div>
 
-            <div className="lg:col-span-5 bg-brand-2 border border-slate-700/80 rounded-xl p-5 space-y-4">
+            <div className="lg:col-span-5 bg-[#11233D] border border-slate-700/80 rounded-xl p-5 space-y-4">
               {selectedMapNode === 'sczone' && (
                 <>
                   <p className="text-xs font-bold text-emerald-300">SCZone · {lang === 'ar' ? 'بوابة قناة السويس' : 'Suez Canal Gateway'}</p>
@@ -817,11 +888,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     {lang === 'ar'
                       ? 'تربط البحر الأحمر بالمتوسط على الممر الملاحي العالمي (نحو 12% من التجارة العالمية)، وتمنح نفاذًا تفضيليًا لاتفاقيات أوروبا (EU) والكوميسا وأفريقيا والوطن العربي مع خصم رأسمالي يصل إلى 50%.'
                       : 'Bridges the Red Sea and Mediterranean along the global Suez shipping lane (~12% of world trade), unlocking EU, COMESA, AfCFTA, and GAFTA duty-free access with up to 50% CAPEX tax deductions.'}
-                  </p>
-                  <p className="text-[11px] text-slate-400">
-                    {lang === 'ar'
-                      ? 'المساحة: معهد التخطيط القومي، فبراير 2026، ص 3 · الهيئة العامة للمنطقة، صفحة عن المنطقة'
-                      : 'Area: National Institute of Planning, Feb 2026, p. 3 · SCZone About page'}
                   </p>
                 </>
               )}
@@ -835,11 +901,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     {lang === 'ar'
                       ? 'أكبر منطقة جمركية مغلقة في الشرق الأوسط بتكامل فوري بين ميناء جبل علي (200+ مرسى ملاحي) ومطار آل مكتوم الدولي (Sea-Air Corridor) وملكية أجنبية 100%.'
                       : 'MENA’s largest closed customs zone linking Jebel Ali Port (200+ sea lines) directly to Al Maktoum Cargo Airport via an integrated Sea-Air Multimodal Corridor with 100% foreign ownership.'}
-                  </p>
-                  <p className="text-[11px] text-slate-400">
-                    {lang === 'ar'
-                      ? 'أرقام الشركات والدول والوظائف: مجلس الأعمال الأمريكي الإماراتي، سبتمبر 2025، ص 2 · بوابة جافزا'
-                      : 'Firms, countries and jobs: US-UAE Business Council, Sept 2025, p. 2 · JAFZA portal'}
                   </p>
                 </>
               )}
@@ -874,7 +935,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <MotionButton
                   type="button"
                   onClick={() => onNavigate('zones')}
-                  className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-success-soft0 text-white text-xs font-semibold cursor-pointer"
+                  className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
                 >
                   {t(UI_TEXT.common.exploreZones, lang)}
                 </MotionButton>
@@ -892,18 +953,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </section>
 
       {/* Section 5: The 8 Problems Solved by ZERRONM Invest (PDF Page 5) */}
-      <section className="bg-surface border-y border-line">
+      <section className="bg-white border-y border-slate-200">
         <div className="max-w-[1360px] mx-auto px-4 sm:px-8 py-12 sm:py-14 space-y-7">
           <RevealBlock className="max-w-3xl space-y-2">
-            <p className="text-xs font-semibold text-success">
+            <p className="text-xs font-semibold text-emerald-700">
               {lang === 'ar' ? 'جوهر المشروع والمشكلة البحثية' : 'The Core Problem We Solve'}
             </p>
-            <h2 className="text-2xl sm:text-3xl font-bold text-ink">
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#0B192C]">
               {lang === 'ar'
                 ? 'كيف يختار المستثمر المنطقة الأنسب لاحتياجاته الفعلية؟'
                 : '8 Challenges Investors Face Before Choosing an Investment Zone'}
             </h2>
-            <p className="text-sm text-ink-muted leading-relaxed">
+            <p className="text-sm text-slate-600 leading-relaxed">
               {lang === 'ar'
                 ? 'تجمع منصة ZERRONM Invest المعلومات الموثقة وتنظمها وتحللها وتقدمها في صورة مفهومة مخصصة لكل مستثمر لمعالجة المشكلات الثماني التالية:'
                 : 'ZERRONM Invest collects, verifies, organizes, and tailors investment intelligence to overcome these 8 real investor challenges:'}
@@ -955,12 +1016,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             ].map((prob) => (
               <StaggerCard
                 key={prob.num}
-                className="bg-surface-2 border border-line rounded-2xl p-4 sm:p-5 space-y-2"
+                className="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-2"
               >
-                <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-brand text-amber-300 text-xs font-mono-num font-bold">
+                <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#0B192C] text-amber-300 text-xs font-mono-num font-bold">
                   {prob.num}
                 </span>
-                <p className="text-xs sm:text-sm font-semibold text-ink leading-relaxed">
+                <p className="text-xs sm:text-sm font-semibold text-[#0B192C] leading-relaxed">
                   {prob[lang]}
                 </p>
               </StaggerCard>
@@ -973,10 +1034,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <section className="max-w-[1360px] mx-auto px-4 sm:px-8 py-12 sm:py-14 space-y-8">
         <RevealBlock className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="space-y-1.5 max-w-2xl">
-            <p className="text-xs font-semibold text-success">
+            <p className="text-xs font-semibold text-emerald-700">
               {lang === 'ar' ? 'ما تقدمه المنصة للمستثمر' : '6 Integrated Core Modules'}
             </p>
-            <h2 className="text-2xl sm:text-3xl font-bold text-ink">
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#0B192C]">
               {lang === 'ar'
                 ? 'الوظائف الست الرئيسية في منصة ZERRONM Invest'
                 : 'Core Modules Inside ZERRONM Invest'}
@@ -985,7 +1046,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <MotionButton
             type="button"
             onClick={() => onNavigate('dashboard')}
-            className="self-start sm:self-auto inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand hover:bg-brand-3 text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="self-start sm:self-auto inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0B192C] hover:bg-[#13294B] text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <span>{t(UI_TEXT.common.openDashboard, lang)}</span>
             <ArrowIcon className="w-4 h-4 text-amber-300" />
@@ -1065,28 +1126,28 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             return (
               <StaggerCard
                 key={mod.num}
-                className="bg-surface border border-line hover:border-warn-line/90 rounded-2xl p-6 flex flex-col justify-between space-y-5 transition-colors"
+                className="bg-white border border-slate-200 hover:border-amber-300/90 rounded-2xl p-6 flex flex-col justify-between space-y-5 transition-colors"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="w-11 h-11 rounded-xl bg-brand border border-amber-400/50 text-amber-300 flex items-center justify-center">
+                    <div className="w-11 h-11 rounded-xl bg-[#0B192C] border border-amber-400/50 text-amber-300 flex items-center justify-center">
                       <Icon className="w-5 h-5" strokeWidth={1.8} />
                     </div>
-                    <span className="text-xs font-mono-num font-bold text-ink-subtle">
+                    <span className="text-xs font-mono-num font-bold text-slate-400">
                       {mod.num}
                     </span>
                   </div>
-                  <h3 className="text-lg font-bold text-ink">
+                  <h3 className="text-lg font-bold text-[#0B192C]">
                     {t(mod.title, lang)}
                   </h3>
-                  <p className="text-xs sm:text-sm text-ink-muted leading-relaxed">
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                     {t(mod.desc, lang)}
                   </p>
                 </div>
                 <MotionButton
                   type="button"
                   onClick={mod.onClick}
-                  className="min-h-[38px] inline-flex items-center gap-1.5 text-xs font-bold text-success hover:text-ink cursor-pointer"
+                  className="min-h-[38px] inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:text-[#0B192C] cursor-pointer"
                 >
                   <span>{t(mod.cta, lang)}</span>
                   <ArrowIcon className="w-3.5 h-3.5" />
@@ -1097,14 +1158,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </RevealSection>
 
         {/* Expandable Deep Methodology, Innovation & Research Details */}
-        <div className="bg-surface border border-line rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
-            <p className="text-sm font-bold text-ink">
+            <p className="text-sm font-bold text-[#0B192C]">
               {lang === 'ar'
                 ? 'هل تريد معرفة المنهجية العلمية ونقاط الابتكار والأسئلة الشائعة؟'
                 : 'Want to inspect our methodology, innovation pillars & FAQ?'}
             </p>
-            <p className="text-xs text-ink-subtle">
+            <p className="text-xs text-slate-500">
               {lang === 'ar'
                 ? 'أخفينا التفاصيل الأكاديمية والبحثية لتبسيط الصفحة، ويمكنك فتحها في أي وقت بنقرة واحدة.'
                 : 'Academic background and methodological comparisons are tucked away to keep this page simple—expand anytime.'}
@@ -1113,7 +1174,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <button
             type="button"
             onClick={() => setShowDetailedMethodology((prev) => !prev)}
-            className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-300 bg-surface-2 hover:bg-surface-3 text-xs font-bold text-ink whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-[#0B192C] whitespace-nowrap shrink-0 cursor-pointer"
           >
             {showDetailedMethodology
               ? lang === 'ar'
@@ -1129,7 +1190,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="space-y-8">
 
         {/* Section 7: 5 Innovation Pillars (PDF Pages 10-11) */}
-        <RevealBlock className="bg-brand text-white rounded-2xl p-6 sm:p-8 border border-slate-800 space-y-6">
+        <RevealBlock className="bg-[#0B192C] text-white rounded-2xl p-6 sm:p-8 border border-slate-800 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-slate-800 pb-4">
             <div className="space-y-1">
               <p className="text-xs font-semibold text-amber-300">
@@ -1188,9 +1249,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             ].map((inn) => (
               <div
                 key={inn.num}
-                className="bg-brand-2 border border-slate-700/80 rounded-xl p-4 space-y-2"
+                className="bg-[#11233D] border border-slate-700/80 rounded-xl p-4 space-y-2"
               >
-                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-400 text-ink text-xs font-mono-num font-bold">
+                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-400 text-[#0B192C] text-xs font-mono-num font-bold">
                   {inn.num}
                 </span>
                 <h4 className="text-sm font-bold text-white leading-snug">
@@ -1205,13 +1266,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </RevealBlock>
 
         {/* Section 8: Before vs. With ZERRONM Invest (PDF Page 11) */}
-        <RevealBlock className="bg-surface border border-line rounded-2xl p-6 sm:p-8 space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-line-soft pb-4">
+        <RevealBlock className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-slate-100 pb-4">
             <div className="space-y-1">
-              <p className="text-xs font-semibold text-success">
+              <p className="text-xs font-semibold text-emerald-700">
                 {lang === 'ar' ? 'الفائدة التي تعود على المستثمر' : 'Investor Value Benchmark'}
               </p>
-              <h3 className="text-xl sm:text-2xl font-bold text-ink">
+              <h3 className="text-xl sm:text-2xl font-bold text-[#0B192C]">
                 {lang === 'ar'
                   ? 'قبل استخدام التطبيق مقابل بعد استخدام ZERRONM Invest'
                   : 'Before vs. With ZERRONM Invest'}
@@ -1228,13 +1289,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
 
           <div className="grid md:grid-cols-2 gap-5">
-            <div className="rounded-xl bg-surface-2 border border-line p-5 space-y-3">
-              <p className="text-sm font-bold text-ink-muted">
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-5 space-y-3">
+              <p className="text-sm font-bold text-slate-700">
                 {lang === 'ar'
                   ? 'قبل استخدام التطبيق'
                   : 'Before Using ZERRONM Invest'}
               </p>
-              <ul className="space-y-2.5 text-xs sm:text-sm text-ink-muted leading-relaxed">
+              <ul className="space-y-2.5 text-xs sm:text-sm text-slate-600 leading-relaxed">
                 {[
                   { ar: 'البحث في مواقع متعددة', en: 'Researching across multiple disconnected websites' },
                   { ar: 'مقارنة عامة بين المناطق', en: 'Generic static comparisons across zones' },
@@ -1251,20 +1312,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </ul>
             </div>
 
-            <div className="rounded-xl bg-success-soft/55 border border-success-line p-5 space-y-3">
-              <p className="text-sm font-bold text-ink">
+            <div className="rounded-xl bg-emerald-50/55 border border-emerald-200 p-5 space-y-3">
+              <p className="text-sm font-bold text-[#0B192C]">
                 {lang === 'ar'
                   ? 'بعد استخدام ZERRONM Invest'
                   : 'After Using ZERRONM Invest'}
               </p>
-              <ul className="space-y-2.5 text-xs sm:text-sm text-ink-muted leading-relaxed">
+              <ul className="space-y-2.5 text-xs sm:text-sm text-slate-700 leading-relaxed">
                 {[
                   { ar: 'الوصول للمعلومات من منصة واحدة', en: 'Unified access to verified intelligence in one platform' },
                   { ar: 'مقارنة مخصصة للمشروع', en: 'Project-tailored comparison weighted by investor priorities' },
                   { ar: 'توضيح شروط الاستفادة', en: 'Clear eligibility conditions, exclusions & legal basis' },
                   { ar: 'محاكاة سيناريوهات مختلفة', en: 'Interactive What-If scenario testing prior to commitment' },
                   { ar: 'مصادر وتواريخ مراجعة', en: 'Official source citations, review dates & gap transparency' },
-                  { ar: 'تقرير يساعد في دعم القرار', en: 'Structured 8-section report supporting your decision' },
+                  { ar: 'تقرير يساعد في دعم القرار', en: 'Structured 11-section report supporting your decision' },
                 ].map((item, idx) => (
                   <li key={idx} className="flex items-start gap-2">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 mt-2 shrink-0" />
@@ -1275,30 +1336,30 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
           </div>
 
-          <p className="text-xs text-ink-muted pt-2 border-t border-line-soft leading-relaxed font-medium">
+          <p className="text-xs text-slate-600 pt-2 border-t border-slate-100 leading-relaxed font-medium">
             {t(UI_TEXT.common.platformDisclaimer, lang)}
           </p>
         </RevealBlock>
 
         {/* Sections 4, 10, 13: Thesis Connection, Interdisciplinary Integration & Expected Q&A (PDF Pages 4, 14, 16-17) */}
         <RevealSection className="grid lg:grid-cols-12 gap-6">
-          <StaggerCard className="lg:col-span-5 bg-surface border border-line rounded-2xl p-6 space-y-4">
-            <div className="flex items-center gap-2.5 border-b border-line-soft pb-3">
-              <div className="w-9 h-9 rounded-xl bg-brand text-amber-300 flex items-center justify-center shrink-0">
+          <StaggerCard className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+            <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+              <div className="w-9 h-9 rounded-xl bg-[#0B192C] text-amber-300 flex items-center justify-center shrink-0">
                 <GraduationCap className="w-4 h-4" />
               </div>
               <div>
-                <p className="text-[11px] font-semibold text-success">
+                <p className="text-[11px] font-semibold text-emerald-700">
                   {lang === 'ar' ? 'مشروع تخرج مشترك وتكامل تخصصي' : 'Applied Research & Dept Integration'}
                 </p>
-                <h3 className="text-base font-bold text-ink">
+                <h3 className="text-base font-bold text-[#0B192C]">
                   {lang === 'ar' ? 'علوم مصرفية واستثمار × نظم المعلومات' : 'Banking & Investment × Information Systems'}
                 </h3>
               </div>
             </div>
 
-            <div className="bg-surface-2 border border-line rounded-xl p-3.5 text-xs text-ink-muted leading-relaxed space-y-1">
-              <p className="font-bold text-ink">
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs text-slate-700 leading-relaxed space-y-1">
+              <p className="font-bold text-[#0B192C]">
                 {lang === 'ar' ? 'موضوع البحث العلمي المرتبط بالإصدار الأول:' : 'Linked Research Scope (v1.0):'}
               </p>
               <p>
@@ -1310,22 +1371,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
             <div className="space-y-3 text-xs">
               <div className="space-y-1">
-                <p className="font-bold text-ink flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-success" />
+                <p className="font-bold text-[#0B192C] flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
                   <span>{lang === 'ar' ? 'قسم علوم مصرفية واستثمار:' : 'Banking & Investment Dept:'}</span>
                 </p>
-                <p className="text-ink-muted leading-relaxed">
+                <p className="text-slate-600 leading-relaxed">
                   {lang === 'ar'
                     ? 'تحديد المعايير الاقتصادية، دراسة الحوافز والتشريعات، جمع البيانات الرسمية، وتحديد معايير تقييم المناطق والتحقق من دقتها.'
                     : 'Economic & investment criteria, incentives & laws analysis, official data auditing, and investor evaluation metrics.'}
                 </p>
               </div>
               <div className="space-y-1">
-                <p className="font-bold text-ink flex items-center gap-1.5">
+                <p className="font-bold text-[#0B192C] flex items-center gap-1.5">
                   <Layers className="w-3.5 h-3.5 text-amber-600" />
                   <span>{lang === 'ar' ? 'قسم نظم المعلومات:' : 'Information Systems Dept:'}</span>
                 </p>
-                <p className="text-ink-muted leading-relaxed">
+                <p className="text-slate-600 leading-relaxed">
                   {lang === 'ar'
                     ? 'تصميم وبرمجة المنصة، بناء قاعدة البيانات، تطوير محرك المقارنة ومحاكي القرار والمساعد الذكي، وتأمين البيانات وإصدار التقارير التفاعلية.'
                     : 'Platform architecture, database modeling, weighted comparison engine, What-If simulator, source-grounded AI, security & custom reporting.'}
@@ -1334,16 +1395,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
           </StaggerCard>
 
-          <StaggerCard className="lg:col-span-7 bg-surface border border-line rounded-2xl p-6 space-y-4">
-            <div className="flex items-center gap-2.5 border-b border-line-soft pb-3">
-              <div className="w-9 h-9 rounded-xl bg-success-soft text-success flex items-center justify-center shrink-0">
+          <StaggerCard className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+            <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+              <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
                 <HelpCircle className="w-4 h-4" />
               </div>
               <div>
-                <p className="text-[11px] font-semibold text-success">
+                <p className="text-[11px] font-semibold text-emerald-700">
                   {lang === 'ar' ? 'منهجية المنصة وضوابطها' : 'Governance & Methodology FAQ'}
                 </p>
-                <h3 className="text-base font-bold text-ink">
+                <h3 className="text-base font-bold text-[#0B192C]">
                   {lang === 'ar' ? 'إجابات سريعة حول آلية عمل ZERRONM Invest' : 'How ZERRONM Invest Evaluates Decisions'}
                 </h3>
               </div>
@@ -1382,10 +1443,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               ].map((faq, idx) => (
                 <div
                   key={idx}
-                  className="bg-surface-2 border border-line rounded-xl p-3.5 space-y-1.5"
+                  className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1.5"
                 >
-                  <p className="font-bold text-ink">{t(faq.q, lang)}</p>
-                  <p className="text-ink-muted leading-relaxed">{t(faq.a, lang)}</p>
+                  <p className="font-bold text-[#0B192C]">{t(faq.q, lang)}</p>
+                  <p className="text-slate-600 leading-relaxed">{t(faq.a, lang)}</p>
                 </div>
               ))}
             </div>
@@ -1400,66 +1461,66 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </section>
 
       {/* Quiet Institutional Footer */}
-      <footer className="bg-surface border-t border-line px-4 sm:px-8 py-8">
-        <div className="max-w-[1360px] mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-5 text-xs text-ink-subtle">
+      <footer className="bg-white border-t border-slate-200 px-4 sm:px-8 py-8">
+        <div className="max-w-[1360px] mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-5 text-xs text-slate-500">
           <div className="space-y-1.5">
             <ZERRONMInvestLogo />
             <p className="pt-1 max-w-xl">
               {t(UI_TEXT.common.platformDisclaimer, lang)}
             </p>
-            <p className="text-[11px] text-ink-subtle max-w-xl">
+            <p className="text-[11px] text-slate-400 max-w-xl">
               {lang === 'ar'
                 ? 'منصة ذكية لدعم القرار الاستثماري — مشروع مشترك بين قسم علوم مصرفية واستثمار وقسم نظم المعلومات (SCZone · JAFZA).'
                 : 'ZERRONM Invest — Smart Investment Decision Support Platform (Banking & Investment × Information Systems · SCZone · JAFZA).'}
             </p>
           </div>
-          <div className="no-print flex flex-wrap items-center gap-4 text-ink-muted font-medium">
+          <div className="no-print flex flex-wrap items-center gap-4 text-slate-600 font-medium">
             <button
               type="button"
               onClick={() => onNavigate('dashboard')}
-              className="text-ink hover:text-success font-semibold cursor-pointer"
+              className="text-[#0B192C] hover:text-emerald-700 font-semibold cursor-pointer"
             >
               {t(UI_TEXT.nav.dashboard, lang)}
             </button>
             <button
               type="button"
               onClick={() => openAdvisorTab('analysis')}
-              className="text-success hover:text-success-ink font-semibold cursor-pointer"
+              className="text-emerald-700 hover:text-emerald-800 font-semibold cursor-pointer"
             >
               {t(UI_TEXT.nav.advisor, lang)}
             </button>
             <button
               type="button"
               onClick={() => onNavigate('compare')}
-              className="hover:text-ink cursor-pointer"
+              className="hover:text-[#0B192C] cursor-pointer"
             >
               {t(UI_TEXT.nav.compare, lang)}
             </button>
             <button
               type="button"
               onClick={() => onNavigate('incentives')}
-              className="hover:text-ink cursor-pointer"
+              className="hover:text-[#0B192C] cursor-pointer"
             >
               {t(UI_TEXT.nav.incentives, lang)}
             </button>
             <button
               type="button"
               onClick={() => onNavigate('calculator')}
-              className="hover:text-ink cursor-pointer"
+              className="hover:text-[#0B192C] cursor-pointer"
             >
               {t(UI_TEXT.nav.calculator, lang)}
             </button>
             <button
               type="button"
               onClick={() => onNavigate('account')}
-              className="hover:text-ink cursor-pointer"
+              className="hover:text-[#0B192C] cursor-pointer"
             >
               {t(UI_TEXT.nav.account, lang)}
             </button>
             <button
               type="button"
               onClick={() => onNavigate('assistant')}
-              className="inline-flex items-center gap-1 text-success hover:text-success-ink font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1 text-emerald-700 hover:text-emerald-800 font-semibold cursor-pointer"
             >
               <Compass className="w-3.5 h-3.5" />
               <span>{t(UI_TEXT.nav.assistant, lang)}</span>

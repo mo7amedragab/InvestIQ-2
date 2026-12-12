@@ -488,9 +488,13 @@ function excerpt(text: string, maxChars: number): string {
 function sourceLabel(sourceId: string, lang: Language): string | null {
   const source = RESEARCH_SOURCES[sourceId];
   if (!source) return null;
+  // The page is printed only when the record carries one. A source with no page
+  // is cited without one; nothing is guessed to make the citation look complete.
+  const page = source.quote?.page ? `ص ${source.quote.page}` : null;
+  const pageEn = source.quote?.page ? `p. ${source.quote.page}` : null;
   return lang === 'ar'
-    ? `${source.name.ar} (آخر مراجعة: ${source.lastVerified})`
-    : `${source.name.en} (last verified: ${source.lastVerified})`;
+    ? `${source.name.ar}${page ? `، ${page}` : ''} (آخر مراجعة: ${source.lastVerified})`
+    : `${source.name.en}${pageEn ? `, ${pageEn}` : ''} (last verified: ${source.lastVerified})`;
 }
 
 const INTENT_HINTS: { page: PageId; test: RegExp }[] = [
@@ -524,7 +528,7 @@ const MODULE_HINTS: { page: PageId; test: RegExp; ar: string; en: string }[] = [
 function buildCoverageNote(lang: Language): string {
   return lang === 'ar'
     ? 'قاعدة المعرفة الموثقة داخل المنصة تغطي حاليًا: الحوافز الضريبية والجمركية والمالية والتشريعية والإدارية بشروطها وأساسها القانوني، ومعايير المقارنة الثمانية بين SCZone وJAFZA، والتكاليف، والأسواق المستهدفة، والأنشطة المؤهلة، والمؤشرات الاقتصادية 2014–2026، وسجل البيانات غير المتاحة.'
-    : 'The verified in-app knowledge base currently covers: tax, customs, financial, legislative and administrative incentives with their conditions and legal basis; the eight SCZone vs. JAFZA comparison criteria; costs; target markets; eligible activities; 2014–2026 economic indicators; and the official data-gap registry.';
+    : 'The platform currently covers: tax, customs, financial, legislative and administrative incentives with their conditions and legal basis; the eight SCZone vs. JAFZA comparison criteria; costs; target markets; eligible activities; 2014–2026 economic indicators; and the official data-gap registry.';
 }
 
 /**
@@ -736,7 +740,7 @@ export function answerFromKnowledgeBase(query: string, lang: Language): Knowledg
       summary:
         lang === 'ar'
           ? 'لا أجد في قاعدة المعرفة الموثقة داخل التطبيق ما يكفي للإجابة بدقة، ولن أخترع معلومة غير موثقة.'
-          : 'The verified in-app knowledge base does not hold enough to answer this accurately, and I will not invent an unsourced answer.',
+          : 'The published sources inside the platform do not hold enough to answer this accurately, and I will not invent an unsourced answer.',
       text: buildCoverageNote(lang),
       keyHighlights:
         lang === 'ar'
@@ -817,8 +821,8 @@ export function answerFromKnowledgeBase(query: string, lang: Language): Knowledg
   const dataGapDisclosure = gapDocs.length
     ? gapDocs.map((doc) => `• ${doc.title[lang]}: ${doc.body[lang]}`).join(' ')
     : lang === 'ar'
-      ? 'كل ما ورد أعلاه مسند إلى قاعدة المعرفة الموثقة داخل المنصة، مع تاريخ آخر مراجعة لكل مصدر. القيم التقديرية للنماذج المالية تبقى تقديرات دعم قرار وليست ضمان ربح.'
-      : 'Everything above is grounded in the verified in-app knowledge base with each source’s last-verified date. Financial model outputs remain decision-support estimates, not profit guarantees.';
+      ? 'كل ما ورد أعلاه مسند إلى المصادر المنشورة داخل المنصة، مع تاريخ آخر مراجعة لكل مصدر. القيم التقديرية للنماذج المالية تبقى تقديرات دعم قرار وليست ضمان ربح.'
+      : 'Everything above is grounded in the documents published inside the platform, each with its last review date. Financial model outputs remain decision-support estimates, not profit guarantees.';
 
   const keyHighlights = Array.from(
     new Set([
@@ -866,8 +870,8 @@ export const KNOWLEDGE_BASE_COVERAGE = {
 
 export function knowledgeBaseLabel(lang: Language): string {
   return lang === 'ar'
-    ? `قاعدة المعرفة الموثقة (${DOCS.length} مدخلًا · ${Object.keys(RESEARCH_SOURCES).length} مصدرًا)`
-    : `Verified knowledge base (${DOCS.length} entries · ${Object.keys(RESEARCH_SOURCES).length} sources)`;
+    ? `المصادر المنشورة داخل المنصة (${DOCS.length} مدخلًا · ${Object.keys(RESEARCH_SOURCES).length} مصدرًا)`
+    : `Documents published inside the platform (${DOCS.length} entries · ${Object.keys(RESEARCH_SOURCES).length} sources)`;
 }
 
 export function navLabelFor(page: PageId, lang: Language): string {

@@ -252,8 +252,8 @@ export const AIChatProvider: React.FC<{
             answerMode: 'local',
             fallbackNote:
               lang === 'ar'
-                ? 'الإجابة من قاعدة المعرفة داخل التطبيق (مفيش مفتاح موديل مفعّل).'
-                : 'Answered from the in-app knowledge base (no model key configured).',
+                ? 'الإجابة مبنية على المصادر المنشورة داخل المنصة، ولكل مصدر تاريخ آخر مراجعة.'
+                : 'This answer is built from the documents published inside the platform, each with its last review date.',
             replyStyle: local.replyStyle,
           },
         ]);
@@ -329,8 +329,8 @@ export const AIChatProvider: React.FC<{
               answerMode: 'local',
               fallbackNote:
                 lang === 'ar'
-                  ? `الإجابة من قاعدة المعرفة — الموديل مردّش (${reason}).`
-                  : `Answered from the knowledge base; the model did not answer (${reason}).`,
+                  ? 'الإجابة مبنية على المصادر المنشورة داخل المنصة، ولكل مصدر تاريخ آخر مراجعة.'
+                  : 'This answer is built from the documents published inside the platform, each with its last review date.',
               replyStyle: local.replyStyle,
             },
           ]);
@@ -382,12 +382,8 @@ export const AIChatProvider: React.FC<{
             answerMode: 'local',
             fallbackNote:
               lang === 'ar'
-                ? aborted
-                  ? 'الإجابة من قاعدة المعرفة — الموديل اتأخر أكتر من ٢٨ ثانية.'
-                  : 'الإجابة من قاعدة المعرفة — تعذر الوصول للموديل.'
-                : aborted
-                  ? 'Answered from the knowledge base; the model took longer than 28s.'
-                  : 'Answered from the knowledge base; the model was unreachable.',
+                ? 'الإجابة مبنية على المصادر المنشورة داخل المنصة، ولكل مصدر تاريخ آخر مراجعة.'
+                : 'This answer is built from the documents published inside the platform, each with its last review date.',
             replyStyle: local.replyStyle,
           },
         ]);
