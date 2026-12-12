@@ -53,6 +53,7 @@ import {
   StaggerSection,
 } from '../components/MotionPrimitives';
 import { SmartAICopilotCard } from '../components/SmartAICopilotCard';
+import { MicroDecisionSimulator } from '../components/MicroDecisionSimulator';
 import { useAuth } from '../context/AuthContext';
 import { useCatalog } from '../context/CatalogContext';
 import {
@@ -1187,6 +1188,11 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
             )
           }
         />
+      )}
+
+      {/* MICRO_RETAIL: REAL DECISION SIMULATOR (runs on the investor's own numbers) */}
+      {investorTier === 'micro_retail' && viewMode === 'simulator' && (
+        <MicroDecisionSimulator lang={lang} />
       )}
 
       {/* MICRO_RETAIL: SMALL & BEGINNER INVESTOR ADVISOR */}
