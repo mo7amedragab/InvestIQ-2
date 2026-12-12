@@ -41,21 +41,21 @@ export class ErrorBoundary extends React.Component<
       }
 
       return (
-        <div className="min-h-screen bg-surface-2 flex items-center justify-center p-6">
-          <div className="max-w-lg w-full bg-surface border border-danger-line rounded-2xl p-6 space-y-4 shadow-sm">
-            <div className="flex items-center gap-3 text-danger">
+        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+          <div className="max-w-lg w-full bg-white border border-red-200 rounded-2xl p-6 space-y-4 shadow-sm">
+            <div className="flex items-center gap-3 text-red-700">
               <AlertTriangle className="w-6 h-6 shrink-0" />
               <h2 className="text-base font-bold">
                 حدث خطأ غير متوقع / Application Error
               </h2>
             </div>
-            <p className="text-xs sm:text-sm text-ink-muted break-words bg-surface-2 border border-line rounded-xl p-3 font-mono-num">
+            <p className="text-xs sm:text-sm text-slate-600 break-words bg-slate-50 border border-slate-200 rounded-xl p-3 font-mono-num">
               {friendly}
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand text-white text-xs font-semibold hover:bg-brand-3 cursor-pointer"
+              className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0B192C] text-white text-xs font-semibold hover:bg-[#13294B] cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
               <span>إعادة تحميل المنصة / Reload Platform</span>

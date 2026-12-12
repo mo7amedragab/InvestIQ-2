@@ -59,15 +59,15 @@ export const RESEARCH_SOURCES: Record<string, SourceRef> = {
   mped_2025: {
     id: 'mped_2025',
     name: {
-      ar: 'وزارة التخطيط والتنمية الاقتصادية المصرية (2025)',
-      en: 'Ministry of Planning & Economic Development - Egypt (2025)',
+      ar: 'معهد التخطيط القومي (وزارة التخطيط والتنمية الاقتصادية) - تقرير حلقة الثلاثاء عن مشروع المنطقة الاقتصادية لقناة السويس، فبراير 2026، ص 3',
+      en: 'National Institute of Planning (Ministry of Planning & Economic Development) - Tuesday seminar report on the SCZone project, Feb 2026, p. 3',
     },
     type: 'official_authority',
     yearOrDate: '2025',
     lastVerified: '2025-12-01',
     supports: {
-      ar: 'حركة التجارة عبر القناة (12%)، البنية التحتية، والقطاعات الـ 21 المستهدفة',
-      en: 'Canal maritime trade share (>12%), infrastructure, and the 21 target sectors',
+      ar: 'المساحة الحالية 455 كم² (ص 3)، حركة التجارة (12%)، البنية التحتية والقطاعات الـ 21',
+      en: 'Current area 455 sq km (p. 3), maritime trade share (>12%), ports, industrial zones & sectors',
     },
   },
   cabinet_dec_2025: {
@@ -78,93 +78,10 @@ export const RESEARCH_SOURCES: Record<string, SourceRef> = {
     },
     type: 'news_official',
     yearOrDate: '2025-12-14',
-    url: 'https://www.maspero.eg/economy/2025/12/14/913087/',
-    lastVerified: '2026-12-12',
-    quote: {
-      text: 'موضحا أن اجمالي التعاقدات الفعلية للمشروعات الاستثمارية للأعوام المالية 2022/2023، و2023/2024، و2024/2025، والفترة من مطلع شهر يوليو من العام المالي الجاري 2025/2026 حتى الآن، وصل إلى 12.96 مليار دولار',
-      lang: 'ar',
-    },
+    lastVerified: '2025-12-14',
     supports: {
-      ar: 'تعاقدات فعلية متراكمة 12.96 مليار دولار من 2022/2023 إلى 14 ديسمبر 2025 (نحو 380 مشروعًا، 121.5 ألف وظيفة)، و457 شركة مؤسسة',
-      en: 'USD 12.96bn cumulative actual contracts from FY22/23 to 14 Dec 2025 (~380 projects, ~121.5k jobs), and 457 established firms',
-    },
-  },
-  inp_2026_seminar: {
-    id: 'inp_2026_seminar',
-    name: {
-      ar: 'معهد التخطيط القومي (وزارة التخطيط والتنمية الاقتصادية) - تقرير حلقة الثلاثاء عن مشروع المنطقة الاقتصادية لقناة السويس، المتحدث وليد جمال الدين',
-      en: 'National Institute of Planning (Ministry of Planning & Economic Development) - Tuesday seminar report on the SCZone project, speaker Walid Gamal El-Din',
-    },
-    type: 'official_authority',
-    yearOrDate: '2026-02',
-    url: 'https://repository.inp.edu.eg/server/api/core/bitstreams/541412bd-e849-4f8a-8e9f-2e7ee1618936/content',
-    lastVerified: '2026-12-12',
-    quote: {
-      text: 'تعمل المنطقة الاقتصادية لقناة السويس حاليًا على مساحة 455 كم²، وتضم: أربعة مناطق صناعية رئيسية، وستة موانئ بحرية.',
-      lang: 'ar',
-      page: '3',
-    },
-    supports: {
-      ar: 'المساحة المنشورة الحالية 455 كم²، وأربع مناطق صناعية، وستة موانئ بحرية',
-      en: 'Current published area of 455 sq km, four industrial zones and six seaports',
-    },
-  },
-  sczone_about: {
-    id: 'sczone_about',
-    name: {
-      ar: 'الهيئة العامة للمنطقة الاقتصادية لقناة السويس - صفحة عن المنطقة',
-      en: 'General Authority for the Suez Canal Economic Zone - About Us page',
-    },
-    type: 'official_authority',
-    yearOrDate: 'د.ت. / undated',
-    url: 'https://sczone.eg/about-us/',
-    lastVerified: '2026-12-12',
-    quote: {
-      text: 'The 455km zone is governed by the General Authority for the Suez Canal Economic Zone: an autonomous body with executive/regulative powers.',
-      lang: 'en',
-    },
-    supports: {
-      ar: 'مساحة المنطقة 455 كم² (مصدر ثانوي للمساحة)',
-      en: 'The zone spans 455 sq km (secondary source for the area)',
-    },
-  },
-  decree_330_2015: {
-    id: 'decree_330_2015',
-    name: {
-      ar: 'قرار رئيس الجمهورية رقم 330 لسنة 2015 بإنشاء المنطقة الاقتصادية لقناة السويس - المادة (1)',
-      en: 'Presidential Decree No. 330 of 2015 establishing the SCZone - Article 1',
-    },
-    type: 'legislation',
-    yearOrDate: '2015-08-10',
-    url: 'https://dspace.id.com.eg/items/c4fea23d-3d07-475a-8124-493b3e66df88',
-    lastVerified: '2026-12-12',
-    quote: {
-      text: 'The lands located within the Suez Canal Zone at an area of 460.60 Km shall be considered a Special Economic Zone pursuant to law no. 83 of the year 2002, and amendments thereof.',
-      lang: 'en',
-    },
-    supports: {
-      ar: 'النص التأسيسي الذي خصص أراضي المنطقة بمساحة 460.60 كم² تطبيقًا للقانون 83 لسنة 2002',
-      en: 'Founding text designating the zone lands at 460.60 sq km under Law 83/2002',
-    },
-  },
-  usuaebusiness_jafza_2025: {
-    id: 'usuaebusiness_jafza_2025',
-    name: {
-      ar: 'مجلس الأعمال الأمريكي الإماراتي - Member Spotlight: Jafza (سبتمبر 2025)',
-      en: 'US-UAE Business Council - Member Spotlight: Jafza (Sept 2025)',
-    },
-    type: 'international_org',
-    yearOrDate: '2025-09',
-    url: 'https://usuaebusiness.org/wp-content/uploads/2025/09/MemberSpotlight_JAFZA_Web.pdf',
-    lastVerified: '2026-12-12',
-    quote: {
-      text: 'it now supports over 11,000 businesses from 157 countries, including 300 U.S.-owned firms and more than 100 Fortune 500 companies',
-      lang: 'en',
-      page: '2',
-    },
-    supports: {
-      ar: 'أكثر من 11,000 شركة من 157 دولة، وتوظيف نحو 160 ألف شخص',
-      en: 'Over 11,000 businesses from 157 countries, supporting nearly 160,000 people',
+      ar: '457 شركة مؤسسة (296 منذ 2022/2023)، عقود مؤكدة 12.96 مليار دولار، 121.5 ألف فرصة عمل متوقعة',
+      en: '457 established firms (296 since FY22/23), $12.96B confirmed contracts, ~121.5k expected jobs',
     },
   },
   dne_feb_2026: {
@@ -231,15 +148,11 @@ export const RESEARCH_SOURCES: Record<string, SourceRef> = {
     },
     type: 'official_authority',
     yearOrDate: 'د.ت. / 2025',
-    url: 'https://www.jafza.ae/about/',
+    url: 'https://www.jafza.ae',
     lastVerified: '2025-12-01',
-    quote: {
-      text: 'From 19 companies in 1985, we grew to 500+ businesses in 1995 and, today, over 11,000, including 100+ Fortune Global 500 companies.',
-      lang: 'en',
-    },
     supports: {
-      ar: 'أكثر من 11,000 شركة، الملكية الأجنبية 100%',
-      en: '>11,000 firms and 100% foreign ownership',
+      ar: 'أكثر من 11,000 شركة، الملكية الأجنبية 100% (بيانات الشركات والدول والوظائف: مجلس الأعمال الأمريكي الإماراتي، سبتمبر 2025)',
+      en: '>11,000 firms, 100% foreign ownership (companies, countries and jobs: US-UAE Business Council, Sept 2025)',
     },
   },
   uae_corp_tax_47_2022: {
@@ -369,8 +282,8 @@ export const ZONES_DATA: Record<'sczone' | 'jafza', ZoneProfile> = {
       en: 'A Special Economic Zone established in its current form by Presidential Decree No. 330/2015 under Law No. 83/2002 (amended by Law 27/2015), succeeding the North-West Gulf of Suez Authority (2003). Its 2030 strategy spans three phases: Preparation (2015–2020), Empowerment (2020–2025), and Localization (2025–2030).',
     },
     geography: {
-      ar: 'تقع على ضفاف الممر الملاحي لقناة السويس بمساحة منشورة حالية تبلغ 455 كم² (معهد التخطيط القومي، فبراير 2026). يمر عبر القناة أكثر من 12% من حركة التجارة البحرية العالمية ونحو 30 ألف سفينة سنويًا و20% من تجارة الحاويات الدولية، مع نفاذ تفضيلي إلى سوق يقارب ملياري مستهلك عبر اتفاقيات التجارة الحرة.',
-      en: 'Located along the Suez Canal maritime corridor with a current published area of 455 sq km (National Institute of Planning, Feb 2026). Over 12% of global seaborne trade, ~30,000 vessels/year, and ~20% of international container trade pass through the canal, offering preferential FTA access to ~2 billion consumers.',
+      ar: 'تقع على ضفاف الممر الملاحي لقناة السويس بمساحة حالية تبلغ نحو 455 كم² (مقابل 460.60 كم² في قرار الإنشاء). يمر عبر القناة أكثر من 12% من حركة التجارة البحرية العالمية ونحو 30 ألف سفينة سنويًا و20% من تجارة الحاويات الدولية، مع نفاذ تفضيلي إلى سوق يقارب ملياري مستهلك عبر اتفاقيات التجارة الحرة.',
+      en: 'Located along the Suez Canal maritime corridor covering ~455 sq km currently (~460.60 sq km at founding decree). Over 12% of global seaborne trade, ~30,000 vessels/year, and ~20% of international container trade pass through the canal, offering preferential FTA access to ~2 billion consumers.',
     },
     infrastructure: {
       ports: [
@@ -441,7 +354,7 @@ export const ZONES_DATA: Record<'sczone' | 'jafza', ZoneProfile> = {
       ar: 'ملاحظة منهجية: لم تنشر الهيئة بيانات تفصيلية لتدفقات الاستثمار الأجنبي المباشر الفعلية الداخلة، وتختلف تعريفات الأرقام المنشورة بين موافقات مبدئية وعقود مؤكدة واستثمارات مجتذبة، لذا تُعرض كل قيمة بتعريفها الدقيق دون خلط.',
       en: 'Methodological note: SCZone does not publish isolated actual FDI inflow series; reported figures vary across preliminary approvals, signed contracts, and "attracted" investments, so definitions are never merged.',
     },
-    sourceIds: ['sczone_law_83_2002', 'egypt_investment_law_72_2017', 'inp_2026_seminar', 'sczone_about', 'cabinet_dec_2025', 'dne_feb_2026'],
+    sourceIds: ['sczone_law_83_2002', 'egypt_investment_law_72_2017', 'mped_2025', 'cabinet_dec_2025', 'dne_feb_2026'],
   },
   jafza: {
     id: 'jafza',
@@ -496,16 +409,16 @@ export const ZONES_DATA: Record<'sczone' | 'jafza', ZoneProfile> = {
       {
         label: { ar: 'الشركات المستقطبة', en: 'Active Companies' },
         value: { ar: 'أكثر من 11,000 شركة', en: '11,000+ Companies' },
-        definitionNote: { ar: 'من 157 دولة (بينها 100+ شركة Fortune 500) - مجلس الأعمال الأمريكي الإماراتي، سبتمبر 2025', en: 'From 157 countries (incl. 100+ Fortune 500) - US-UAE Business Council, Sept 2025' },
-        sourceId: 'usuaebusiness_jafza_2025',
-        period: 'سبتمبر 2025 / Sept 2025',
+        definitionNote: { ar: 'من أكثر من 150 دولة (بينها 100+ شركة Fortune Global 500)', en: 'From 150+ countries (including 100+ Fortune Global 500)' },
+        sourceId: 'jafza_official',
+        period: 'أحدث بيان رسمي منشور / Latest Official',
       },
       {
         label: { ar: 'فرص العمل', en: 'Employment' },
-        value: { ar: 'نحو 160,000 فرصة', en: 'Nearly 160,000 Jobs' },
-        definitionNote: { ar: 'عدد العاملين الذين تدعمهم المنطقة الحرة - مجلس الأعمال الأمريكي الإماراتي، سبتمبر 2025', en: 'People whose employment JAFZA supports - US-UAE Business Council, Sept 2025' },
-        sourceId: 'usuaebusiness_jafza_2025',
-        period: 'سبتمبر 2025 / Sept 2025',
+        value: { ar: 'أكثر من 130,000 فرصة', en: '130,000+ Jobs' },
+        definitionNote: { ar: 'فرص العمل الموفرة داخل المنطقة الحرة', en: 'Direct jobs supported across JAFZA' },
+        sourceId: 'jafza_official',
+        period: 'أحدث بيان رسمي منشور / Latest Official',
       },
       {
         label: { ar: 'السلاسل الزمنية السنوية', en: 'Annual Time Series' },
@@ -1193,15 +1106,15 @@ export const INDICATOR_OBSERVATIONS: IndicatorObservation[] = [
     zoneId: 'jafza',
     metricType: 'companies_count',
     metricLabel: { ar: 'إجمالي الشركات المستقطبة في جافزا', en: 'Total Companies in JAFZA' },
-    definition: { ar: 'الشركات العاملة في جافزا من 157 دولة (بينها 100+ من قائمة Fortune 500)، حسب وثيقة سبتمبر 2025', en: 'Companies operating in JAFZA from 157 countries (incl. 100+ Fortune 500), per the Sept 2025 document' },
+    definition: { ar: 'الشركات العاملة في جافزا من 157 دولة (بينها 100+ من قائمة Fortune 500)، مجلس الأعمال الأمريكي الإماراتي، سبتمبر 2025', en: 'Companies operating in JAFZA from 157 countries (incl. 100+ Fortune 500), US-UAE Business Council, Sept 2025' },
     periodBucket: 'snapshot',
     year: 2025,
-    dateLabel: { ar: 'سبتمبر 2025', en: 'Sept 2025' },
+    dateLabel: { ar: 'بيان منشور', en: 'Published Statement' },
     valueNumeric: 11000,
     unit: { ar: 'شركة (أكثر من)', en: 'Companies (+)' },
     displayValue: { ar: 'أكثر من 11,000 شركة', en: '11,000+ companies' },
-    sourceId: 'usuaebusiness_jafza_2025',
-    caveat: { ar: 'أكثر من 11,000 شركة من 157 دولة (مجلس الأعمال الأمريكي الإماراتي، سبتمبر 2025)؛ بوابة جافزا تذكر 150+ دولة.', en: 'Over 11,000 businesses from 157 countries (US-UAE Business Council, Sept 2025); the JAFZA portal says 150+ countries.' },
+    sourceId: 'jafza_official',
+    caveat: { ar: 'رقم إجمالي مرجعي منشور على البوابة الرسمية لجافزا.', en: 'Headline reference metric published on JAFZA official portal.' },
   },
   {
     id: 'jafza-snap-jobs',
@@ -1214,9 +1127,9 @@ export const INDICATOR_OBSERVATIONS: IndicatorObservation[] = [
     dateLabel: { ar: 'بيان منشور', en: 'Published Statement' },
     valueNumeric: 160000,
     unit: { ar: 'فرصة عمل (نحو)', en: 'Jobs (~)' },
-    displayValue: { ar: 'نحو 160,000 فرصة عمل', en: 'Nearly 160,000 jobs' },
-    sourceId: 'usuaebusiness_jafza_2025',
-    caveat: { ar: 'رقم سبتمبر 2025 (مجلس الأعمال الأمريكي الإماراتي)؛ بوابة جافزا ما زالت تذكر 130,000+، وهو رقم يعود إلى يناير 2023.', en: 'September 2025 figure (US-UAE Business Council); the JAFZA portal still carries 130,000+, which traces back to January 2023.' },
+    displayValue: { ar: 'نحو 160,000 فرصة عمل (سبتمبر 2025)', en: 'Nearly 160,000 jobs (Sept 2025)' },
+    sourceId: 'jafza_official',
+    caveat: { ar: 'بيان إجمالي مرجعي؛ السلاسل السنوية التفصيلية غير منشورة حاليًا.', en: 'Headline benchmark; standalone annual time series are not publicly disclosed.' },
   },
 ];
 
@@ -1413,8 +1326,8 @@ export const COMPARISON_ROWS: ComparisonRow[] = [
       en: '457 firms (Dec 2025), $12.96B confirmed contracts since FY22/23, ~$15B attracted (Feb 2026), ~121.5k expected jobs. Actual FDI inflows unpublished.',
     },
     jafzaValue: {
-      ar: '>11,000 شركة من 157 دولة (سبتمبر 2025)، نحو 160,000 وظيفة. حصة جافزا من FDI دبي غير منشورة في إحصاءات دبي الرسمية.',
-      en: '11,000+ firms from 157 countries (Sept 2025), nearly 160,000 jobs. No official Dubai statistic publishes a JAFZA FDI share.',
+      ar: '>11,000 شركة من 157 دولة ونحو 160,000 وظيفة (مجلس الأعمال الأمريكي الإماراتي، سبتمبر 2025). لا تنشر إحصاءات دبي الرسمية حصة لجبل علي من FDI، والسلاسل الزمنية السنوية المفصولة غير منشورة.',
+      en: '11,000+ firms from 157 countries and nearly 160,000 jobs (US-UAE Business Council, Sept 2025). Official Dubai statistics publish no Jebel Ali FDI share, and standalone annual series are not disclosed.',
     },
     analyticalNote: {
       ar: 'فارق كبير في عدد الشركات المتراكمة لصالح جافزا نظرًا لتأسيسها عام 1985 مقابل 2015 لـ SCZone.',
@@ -1451,32 +1364,7 @@ export const COMPARISON_ROWS: ComparisonRow[] = [
   },
 ];
 
-export const DEMO_USER_PROJECTS: DemoProjectSummary[] = [
-  {
-    id: 'demo-proj-1',
-    name: {
-      ar: 'مشروع تجميع مكونات الطاقة الشمسية (نموذج تجريبي)',
-      en: 'Solar Module Assembly Plant (Demo Model)',
-    },
-    zoneId: 'sczone',
-    sector: { ar: 'الطاقة المتجددة والتصنيع', en: 'Renewable Energy & Manufacturing' },
-    capitalUSD: 12000000,
-    durationYears: 8,
-    isDemo: true,
-  },
-  {
-    id: 'demo-proj-2',
-    name: {
-      ar: 'مركز توزيع وإعادة تصدير إقليمي (نموذج تجريبي)',
-      en: 'Regional Distribution & Re-Export Hub (Demo Model)',
-    },
-    zoneId: 'jafza',
-    sector: { ar: 'الخدمات اللوجستية والتجارة', en: 'Logistics & Re-Export' },
-    capitalUSD: 4500000,
-    durationYears: 5,
-    isDemo: true,
-  },
-];
+export const DEMO_USER_PROJECTS: DemoProjectSummary[] = [];
 
 export const SECTOR_COVERAGE_FOR_UI = [
   { ar: 'اللوجستيات وسلاسل الإمداد', en: 'Logistics & Supply Chain' },
@@ -1713,7 +1601,7 @@ export const ELIGIBLE_ACTIVITIES_DATA: EligibleActivityProfile[] = [
       ar: 'مشروعات البتروكيماويات والصناعات الثقيلة ذات الإنفاق الرأسمالي المرتفع تناسب مساحات SCZone (455 كم²) مع 0% جمارك على المعدات والخامات وخصم 50% ضريبي.',
       en: 'Capital-intensive manufacturing and petrochemicals fit SCZone 455 sq km industrial land scale, 0% equipment/input duties, and 50% capex tax relief.',
     },
-    sourceIds: ['mped_2025', 'sczone_law_83_2002', 'jafza_official', 'inp_2026_seminar'],
+    sourceIds: ['mped_2025', 'sczone_law_83_2002', 'jafza_official'],
   },
   {
     id: 'pharma_medical',
@@ -1751,7 +1639,7 @@ export const ELIGIBLE_ACTIVITIES_DATA: EligibleActivityProfile[] = [
       ar: 'النشاط الأساسي والأكثر نضجًا في جافزا (11,000+ شركة) مع 0% ضريبة شركات على الدخل المؤهل وخدمات جمركية داخلية فورية وحرية كاملة لتحويل الأرباح.',
       en: 'Core flagship activity in JAFZA (11,000+ companies) combining 0% tax on Qualifying Income, Onsite Customs, and frictionless profit repatriation.',
     },
-    sourceIds: ['jafza_official', 'uae_corp_tax_47_2022', 'usuaebusiness_jafza_2025'],
+    sourceIds: ['jafza_official', 'uae_corp_tax_47_2022'],
   },
   {
     id: 'logistics_sea_air',
@@ -1891,8 +1779,8 @@ export const OFFICIAL_DATA_GAPS_REGISTRY: DataGapItem[] = [
       en: 'Standalone Annual Time Series for JAFZA',
     },
     reason: {
-      ar: 'تنشر جافزا مؤشرات مرجعية إجمالية (أكثر من 11,000 شركة من 157 دولة، ونحو 160,000 وظيفة)، لكن لا تتوفر سلاسل سنوية تفصيلية مفصولة عن إجماليات إمارة دبي.',
-      en: 'JAFZA publishes headline aggregate benchmarks (11,000+ firms from 157 countries, nearly 160,000 jobs) without standalone annual breakdowns separated from Dubai totals.',
+      ar: 'تنشر جافزا مؤشرات مرجعية إجمالية (أكثر من 11,000 شركة من 157 دولة، ونحو 160,000 وظيفة، سبتمبر 2025)، لكن لا تتوفر سلاسل سنوية تفصيلية مفصولة عن إجماليات إمارة دبي.',
+      en: 'JAFZA publishes headline aggregate benchmarks (11,000+ firms from 157 countries, nearly 160,000 jobs, Sept 2025) without standalone annual breakdowns separated from Dubai totals.',
     },
     impactOnDecision: {
       ar: 'تعتمد المقارنة الكمية على المؤشرات الإجمالية المنشورة وتُبيّن السنوات المفصولة كبيانات غير متاحة.',
@@ -1901,5 +1789,219 @@ export const OFFICIAL_DATA_GAPS_REGISTRY: DataGapItem[] = [
     sourceIds: ['jafza_official'],
   },
 ];
+
+export const MICRO_INVESTMENT_CHANNELS = [
+  {
+    id: 'egypt_bank_cds',
+    name: {
+      ar: 'شهادات الادخار البنكية المعتمدة (البنك الأهلي / بنك مصر / البنوك المرخصة)',
+      en: 'Regulated Bank Savings Certificates (NBE / Banque Misr / CBE Banks)',
+    },
+    regulator: {
+      ar: 'البنك المركزي المصري (CBE)',
+      en: 'Central Bank of Egypt (CBE)',
+    },
+    officialUrl: 'https://www.cbe.org.eg',
+    supportedCurrencies: ['EGP', 'USD'],
+    minAmountEgp: 1000,
+    minAmountNote: {
+      ar: 'تبدأ من 1,000 ج.م ومضاعفاتها في معظم الشهادات الرسمية — مناسبة تمامًا لـ 10,000 ج.م.',
+      en: 'Starts from 1,000 EGP multiples in major public banks — fully accessible with 10,000 EGP.',
+    },
+    liquiditySummary: {
+      ar: 'ربط لمدة 1 إلى 3 سنوات؛ يمكن الاسترداد بعد 6 أشهر وفق جدول استرداد البنك.',
+      en: 'Typically 1–3 year tenor; early redemption allowed after 6 months per bank penalty schedule.',
+    },
+    riskLevel: 'low',
+    shariaOptionAvailable: true,
+    taxTreatment: {
+      ar: 'تُعفى عوائد شهادات الادخار للأفراد من ضريبة الدخل وفق قانون الضريبة على الدخل المصري (تأكد من شروط كل شهادة عند الإصدار).',
+      en: 'Individual bank deposit/CD interest is exempt under Egyptian Income Tax Law (confirm per product terms).',
+    },
+    whyRealAndVerified: {
+      ar: 'لا نثبت نسبة فائدة محفوظة لأن البنوك تحدّث الشهادات تبعًا لقرارات لجنة السياسة النقدية بالبنك المركزي — استخدم الاستعلام الرسمي المباشر لجلب النسبة المعلنة اليوم.',
+      en: 'No hardcoded yield is assumed because banks update certificate rates following CBE MPC decisions — use live official lookup for today’s published rate.',
+    },
+    officialLookupQuery:
+      'أحدث أسعار الفائدة على شهادات الادخار في البنك الأهلي المصري وبنك مصر والبنك المركزي المصري الآن بالمصادر الرسمية',
+    sourceId: 'cbe_official',
+  },
+  {
+    id: 'fra_mutual_funds',
+    name: {
+      ar: 'صناديق الاستثمار المرخصة (النقدية · الذهب · الأسهم/الشريعة — FRA/EGX)',
+      en: 'FRA-Licensed Mutual Funds (Money Market · Gold · Sharia Equity)',
+    },
+    regulator: {
+      ar: 'الهيئة العامة للرقابة المالية (FRA) والبورصة المصرية (EGX)',
+      en: 'Financial Regulatory Authority (FRA) & EGX',
+    },
+    officialUrl: 'https://fra.gov.eg',
+    supportedCurrencies: ['EGP'],
+    minAmountEgp: 500,
+    minAmountNote: {
+      ar: 'تقبل وثائق الصناديق النقدية أو صناديق الذهب أو المؤشرات من مبالغ صغيرة جدًا (أقل من 1,000 ج.م).',
+      en: 'Money-market, gold ETF/mutual funds, and index funds accept small retail subscriptions under 1,000 EGP.',
+    },
+    liquiditySummary: {
+      ar: 'سيولة عالية: استرداد يومي أو أسبوعي حسب نشرة الاكتتاب المعتمدة لكل صندوق.',
+      en: 'High liquidity: daily or weekly NAV redemption depending on fund prospectus.',
+    },
+    riskLevel: 'moderate',
+    shariaOptionAvailable: true,
+    taxTreatment: {
+      ar: 'تختلف المعاملة الضريبية بين الصناديق النقدية وصناديق الأسهم والذهب وفق قانون سوق المال 95/1992 وتعديلاته.',
+      en: 'Tax treatment varies across money-market, equity, and gold funds under Capital Market Law 95/1992.',
+    },
+    whyRealAndVerified: {
+      ar: 'تُقيّم يوميًا بسعر الوثيقة المعلن رسميًا ولا تضمن عائدًا ثابتًا — تحقق من نشرة الاكتتاب والرسوم الإدارية عبر موقع الرقابة المالية.',
+      en: 'Priced daily at official NAV without guaranteed fixed coupons — review official FRA prospectus and management fees.',
+    },
+    officialLookupQuery:
+      'أهم صناديق الاستثمار النقدية وصناديق الذهب وصناديق الشريعة المرخصة من الهيئة العامة للرقابة المالية في مصر والحد الأدنى للاكتتاب',
+    sourceId: 'fra_egx_official',
+  },
+  {
+    id: 'egypt_tbills',
+    name: {
+      ar: 'أذون الخزانة المصرية (آجال 3 – 12 شهرًا — البنك المركزي / وزارة المالية)',
+      en: 'Egyptian Treasury Bills (3–12 Months — CBE / Ministry of Finance)',
+    },
+    regulator: {
+      ar: 'البنك المركزي المصري ووزارة المالية المصرية',
+      en: 'Central Bank of Egypt & Ministry of Finance',
+    },
+    officialUrl: 'https://www.cbe.org.eg',
+    supportedCurrencies: ['EGP', 'USD'],
+    minAmountEgp: 25000,
+    minAmountNote: {
+      ar: 'حد أدنى رسمي 25,000 جنيه مصري ومضاعفاتها في العطاءات الأولية بالبنوك (غير متاحة مباشرة لميزانية 10,000 ج.م، والبديل المطابق هو الصناديق النقدية).',
+      en: 'Official primary auction minimum is 25,000 EGP multiples (exceeds a 10,000 EGP budget directly; use Money Market Funds instead).',
+    },
+    liquiditySummary: {
+      ar: 'آجال 91، 182، 273، 364 يومًا مع إمكانية البيع في السوق الثانوي عبر البنك.',
+      en: '91, 182, 273, or 364-day tenors with secondary-market liquidation via participating banks.',
+    },
+    riskLevel: 'low',
+    shariaOptionAvailable: false,
+    taxTreatment: {
+      ar: 'يخضع عائد أذون الخزانة لضريبة قطعية 20% تُخصم من المنبع وفق القانون المصري.',
+      en: 'Treasury Bill yields are subject to a 20% withholding tax deducted at source under Egyptian tax law.',
+    },
+    whyRealAndVerified: {
+      ar: 'نتائج العطاءات تتغير أسبوعيًا وتُنشر رسميًا على موقع البنك المركزي المصري.',
+      en: 'Weekly primary auction yields are published officially by the Central Bank of Egypt.',
+    },
+    officialLookupQuery:
+      'نتائج آخر عطاء أذون خزانة البنك المركزي المصري والعائد قبل وبعد ضريبة الـ 20% وموعد التقديم',
+    sourceId: 'cbe_official',
+  },
+  {
+    id: 'regulated_gold',
+    name: {
+      ar: 'سبائك وعملات الذهب المدموغة أو صناديق الذهب المرخصة',
+      en: 'Hallmarked Gold Bullion / Coins or FRA-Regulated Gold Funds',
+    },
+    regulator: {
+      ar: 'مصلحة دمغ المصوغات والموازين / الهيئة العامة للرقابة المالية',
+      en: 'Egypt Stamp & Weights Authority / FRA',
+    },
+    officialUrl: 'https://www.msit.gov.eg',
+    supportedCurrencies: ['EGP', 'USD', 'AED'],
+    minAmountEgp: 3500,
+    minAmountNote: {
+      ar: 'سبائك 1 جم و2.5 جم و5 جم أو وثائق صناديق الذهب تبدأ من بضع مئات من الجنيهات.',
+      en: '1g/2.5g bullion bars or Gold Fund units start well below 10,000 EGP.',
+    },
+    liquiditySummary: {
+      ar: 'قابل للتسييل الفوري بسعر السوق؛ مناسب للأفق متوسط وطويل الأجل بسبب فرق المصنعية.',
+      en: 'Liquid at market spot price; best for medium/long horizons to absorb making & spread costs.',
+    },
+    riskLevel: 'moderate',
+    shariaOptionAvailable: true,
+    taxTreatment: {
+      ar: 'أصل حفظ قيمة لا يدر دخلًا دوريًا؛ تختلف تكاليف المصنعية والدمغة حسب الوزن والجهة.',
+      en: 'Non-yielding store of value; carries retail hallmarking/making charges on physical bars.',
+    },
+    whyRealAndVerified: {
+      ar: 'يعتمد على السعر العالمي للأوقية وسعر الصرف الرسمي ولا يوزع عائدًا شهريًا ثابتًا.',
+      en: 'Tracks global gold spot and FX without fixed interest payments.',
+    },
+    officialLookupQuery:
+      'أسعار الذهب عيار 24 والسبائك في مصر اليوم وضوابط صناديق الذهب المرخصة من الرقابة المالية',
+    sourceId: 'stamp_weights_egypt',
+  },
+  {
+    id: 'msmeda_micro_enterprise',
+    name: {
+      ar: 'مشروع متناهي الصغر / تجارة إلكترونية مرخصة (قانون 152/2020 — MSMEDA)',
+      en: 'Licensed Micro-Enterprise / Home-Based Commerce (Law 152/2020 — MSMEDA)',
+    },
+    regulator: {
+      ar: 'جهاز تنمية المشروعات (MSMEDA) والهيئة العامة للاستثمار',
+      en: 'MSMEDA & GAFI One-Stop Shop',
+    },
+    officialUrl: 'https://www.msmeda.org.eg',
+    supportedCurrencies: ['EGP'],
+    minAmountEgp: 5000,
+    minAmountNote: {
+      ar: 'متاح لبدء أنشطة خدمات، تجارة إلكترونية، أو حرف برأس مال 10,000 ج.م فأكثر مع إمكانية التمويل الميسّر.',
+      en: 'Viable for small service/e-commerce/craft launches at 10,000 EGP+ with access to MSMEDA training and micro-loans.',
+    },
+    liquiditySummary: {
+      ar: 'رأس المال يدور داخل النشاط التجاري؛ العائد يعتمد كليًا على مبيعاتك وإدارة المصاريف.',
+      en: 'Capital is deployed into working stock/tools; returns depend directly on actual sales and OpEx discipline.',
+    },
+    riskLevel: 'high',
+    shariaOptionAvailable: true,
+    taxTreatment: {
+      ar: 'يستفيد عند الترخيص الرسمي من المعاملة الضريبية المبسطة لقانون تنمية المشروعات 152/2020 وحوافز التسجيل الرسمي.',
+      en: 'Eligible upon formal registration for simplified turnover-based MSME tax rules under Egypt Law 152/2020.',
+    },
+    whyRealAndVerified: {
+      ar: 'المنصة لا تخترع لك أرباحًا للمشروع؛ أدخل مبيعاتك ومصاريفك المتوقعة في الحاسبة لحساب صافي ربحك وفترة الاسترداد بدقة.',
+      en: 'We never invent business profits; enter your own realistic sales & costs in the Calculator to compute payback.',
+    },
+    officialLookupQuery:
+      'تيسيرات وضرائب المشروعات متناهية الصغر قانون 152 لسنة 2020 وجهاز تنمية المشروعات MSMEDA مصر',
+    sourceId: 'msmeda_official',
+  },
+  {
+    id: 'uae_retail_regulated',
+    name: {
+      ar: 'أدوات الادخار والاستثمار المنظمة للأفراد في الإمارات (الصكوك الوطنية / الأسواق المالية)',
+      en: 'UAE Regulated Retail Savings & Listed Funds (National Bonds / SCA)',
+    },
+    regulator: {
+      ar: 'هيئة الأوراق المالية والسلع (SCA) ومصرف الإمارات المركزي (CBUAE)',
+      en: 'Securities & Commodities Authority (SCA) & Central Bank of UAE',
+    },
+    officialUrl: 'https://www.sca.gov.ae',
+    supportedCurrencies: ['AED', 'USD'],
+    minAmountEgp: 1300,
+    minAmountNote: {
+      ar: 'تبدأ خطط الادخار في الصكوك الوطنية أو المنصات المرخصة بالدرهم من مبالغ شهرية صغيرة (نحو 100 درهم).',
+      en: 'Regulated AED retail savings plans and listed ETFs accept small entry amounts starting around 100 AED.',
+    },
+    liquiditySummary: {
+      ar: 'خطط مرنة أو تداول يومي في سوق دبي وأبوظبي المالي (DFM/ADX).',
+      en: 'Flexible redemption plans or daily liquidity on DFM/ADX exchanges.',
+    },
+    riskLevel: 'low',
+    shariaOptionAvailable: true,
+    taxTreatment: {
+      ar: '0% ضريبة دخل شخصي في دولة الإمارات للأفراد.',
+      en: '0% UAE personal income tax on individual investment returns.',
+    },
+    whyRealAndVerified: {
+      ar: 'مخصصة للمستثمرين المتعاملين بالدرهم الإماراتي؛ استعلم عن العوائد المعلنة حاليًا مباشرة من المصادر الرسمية.',
+      en: 'Geared toward AED retail investors; check latest published yields via live official lookup.',
+    },
+    officialLookupQuery:
+      'أحدث عوائد الصكوك الوطنية الإماراتي وبرامج الادخار المرخصة من هيئة الأوراق المالية والسلع الإمارات',
+    sourceId: 'cbuae_sca_official',
+  },
+] as const;
+
 
 

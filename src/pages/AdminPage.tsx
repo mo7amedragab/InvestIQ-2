@@ -416,14 +416,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
 
   if (!user || !isAdmin) {
     return (
-      <section className="bg-surface border border-line rounded-2xl p-8 sm:p-10 text-center space-y-4">
-        <div className="w-12 h-12 rounded-2xl bg-danger-soft text-danger flex items-center justify-center mx-auto">
+      <section className="bg-white border border-slate-200 rounded-2xl p-8 sm:p-10 text-center space-y-4">
+        <div className="w-12 h-12 rounded-2xl bg-red-50 text-red-700 flex items-center justify-center mx-auto">
           <Lock className="w-6 h-6" />
         </div>
-        <h2 className="text-xl font-bold text-ink">
+        <h2 className="text-xl font-bold text-[#0B192C]">
           {lang === 'ar' ? 'منطقة مخصصة لإدارة المنصة فقط' : 'Restricted Admin Governance Console'}
         </h2>
-        <p className="text-xs sm:text-sm text-ink-muted max-w-md mx-auto">
+        <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
           {lang === 'ar'
             ? 'لا تملك جلستك الحالية صلاحية الوصول إلى لوحة التحكم الإدارية. سجّل الدخول بحساب مدير النظام الموثق.'
             : 'Your active session does not hold administrator privileges. Sign in with an authorized verified admin account.'}
@@ -432,14 +432,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
           <MotionButton
             type="button"
             onClick={() => onNavigate('dashboard')}
-            className="min-h-[40px] px-4 py-2 rounded-xl bg-brand text-white text-xs font-semibold cursor-pointer"
+            className="min-h-[40px] px-4 py-2 rounded-xl bg-[#0B192C] text-white text-xs font-semibold cursor-pointer"
           >
             {t(UI_TEXT.common.openDashboard, lang)}
           </MotionButton>
           <MotionButton
             type="button"
             onClick={() => onNavigate('account')}
-            className="min-h-[40px] px-4 py-2 rounded-xl border border-line text-ink text-xs font-semibold cursor-pointer"
+            className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-200 text-[#0B192C] text-xs font-semibold cursor-pointer"
           >
             {t(UI_TEXT.nav.account, lang)}
           </MotionButton>
@@ -626,7 +626,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
   return (
     <div className="space-y-6">
       {/* Admin Header */}
-      <section className="bg-brand text-white rounded-2xl p-6 sm:p-7 border border-slate-800 space-y-4">
+      <section className="bg-[#0B192C] text-white rounded-2xl p-6 sm:p-7 border border-slate-800 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <AnimatedIconBadge className="w-11 h-11 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-300">
@@ -650,7 +650,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
           </MotionButton>
         </div>
 
-        <div className="flex items-center gap-1 p-1 bg-brand-2 rounded-xl overflow-x-auto no-scrollbar">
+        <div className="flex items-center gap-1 p-1 bg-[#11233D] rounded-xl overflow-x-auto no-scrollbar">
           {(
             [
               { id: 'zones', icon: Globe, ar: 'المناطق', en: 'Zones' },
@@ -670,11 +670,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                 type="button"
                 onClick={() => setTab(tItem.id)}
                 className={`relative min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer ${
-                  active ? 'text-ink' : 'text-slate-300 hover:text-white'
+                  active ? 'text-[#0B192C]' : 'text-slate-300 hover:text-white'
                 }`}
               >
                 {active && <SlidingTabPill layoutId="adminTabPill" />}
-                <Icon className={`w-3.5 h-3.5 relative z-10 ${active ? 'text-ink' : 'text-amber-300'}`} />
+                <Icon className={`w-3.5 h-3.5 relative z-10 ${active ? 'text-[#0B192C]' : 'text-amber-300'}`} />
                 <span className="relative z-10">{tItem[lang]}</span>
               </button>
             );
@@ -683,24 +683,24 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
       </section>
 
       {notice && (
-        <div className="bg-success-soft border border-success-line rounded-xl p-3.5 flex items-center gap-2 text-xs sm:text-sm text-success-ink">
-          <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
+        <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 flex items-center gap-2 text-xs sm:text-sm text-emerald-900">
+          <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
           <span>{notice}</span>
         </div>
       )}
 
       {errorMsg && (
-        <div className="bg-danger-soft border border-danger-line rounded-xl p-3.5 flex items-center gap-2 text-xs sm:text-sm text-danger-ink">
-          <ShieldAlert className="w-4 h-4 text-danger shrink-0" />
+        <div className="bg-red-50 border border-red-200 rounded-xl p-3.5 flex items-center gap-2 text-xs sm:text-sm text-red-900">
+          <ShieldAlert className="w-4 h-4 text-red-700 shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
 
       {/* TAB 1: ZONES MANAGEMENT */}
       {tab === 'zones' && (
-        <section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-soft pb-3">
-            <h3 className="text-base font-bold text-ink">
+        <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <h3 className="text-base font-bold text-[#0B192C]">
               {lang === 'ar' ? 'تحديث بيانات المناطق الاستثمارية وشارات التوثيق' : 'Update Zone Metadata & Verification Status'}
             </h3>
             <div className="flex items-center gap-2">
@@ -711,8 +711,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                   onClick={() => setSelectedZoneId(zid)}
                   className={`px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
                     selectedZoneId === zid
-                      ? 'bg-brand text-amber-300'
-                      : 'bg-surface-3 text-ink-muted'
+                      ? 'bg-[#0B192C] text-amber-300'
+                      : 'bg-slate-100 text-slate-600'
                   }`}
                 >
                   {zid.toUpperCase()}
@@ -724,95 +724,95 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
           <form onSubmit={(e) => void handleSaveZone(e)} className="space-y-4 text-xs">
             <div className="grid sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="block font-semibold text-ink-muted mb-1">Arabic Name</label>
+                <label className="block font-semibold text-slate-600 mb-1">Arabic Name</label>
                 <input
                   type="text"
                   required
                   value={zoneForm.nameAr}
                   onChange={(e) => setZoneForm((p) => ({ ...p, nameAr: e.target.value }))}
-                  className="w-full min-h-[40px] px-3 py-2 border border-line rounded-xl bg-surface-2"
+                  className="w-full min-h-[40px] px-3 py-2 border border-slate-200 rounded-xl bg-slate-50"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-ink-muted mb-1">English Name</label>
+                <label className="block font-semibold text-slate-600 mb-1">English Name</label>
                 <input
                   type="text"
                   required
                   value={zoneForm.nameEn}
                   onChange={(e) => setZoneForm((p) => ({ ...p, nameEn: e.target.value }))}
-                  className="w-full min-h-[40px] px-3 py-2 border border-line rounded-xl bg-surface-2"
+                  className="w-full min-h-[40px] px-3 py-2 border border-slate-200 rounded-xl bg-slate-50"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-ink-muted mb-1">Governing Authority (AR)</label>
+                <label className="block font-semibold text-slate-600 mb-1">Governing Authority (AR)</label>
                 <input
                   type="text"
                   value={zoneForm.authorityAr}
                   onChange={(e) => setZoneForm((p) => ({ ...p, authorityAr: e.target.value }))}
-                  className="w-full min-h-[40px] px-3 py-2 border border-line rounded-xl bg-surface-2"
+                  className="w-full min-h-[40px] px-3 py-2 border border-slate-200 rounded-xl bg-slate-50"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-ink-muted mb-1">Governing Authority (EN)</label>
+                <label className="block font-semibold text-slate-600 mb-1">Governing Authority (EN)</label>
                 <input
                   type="text"
                   value={zoneForm.authorityEn}
                   onChange={(e) => setZoneForm((p) => ({ ...p, authorityEn: e.target.value }))}
-                  className="w-full min-h-[40px] px-3 py-2 border border-line rounded-xl bg-surface-2"
+                  className="w-full min-h-[40px] px-3 py-2 border border-slate-200 rounded-xl bg-slate-50"
                 />
               </div>
             </div>
 
             <div className="grid sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="block font-semibold text-ink-muted mb-1">Summary (AR)</label>
+                <label className="block font-semibold text-slate-600 mb-1">Summary (AR)</label>
                 <textarea
                   rows={3}
                   value={zoneForm.summaryAr}
                   onChange={(e) => setZoneForm((p) => ({ ...p, summaryAr: e.target.value }))}
-                  className="w-full px-3 py-2 border border-line rounded-xl bg-surface-2"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-ink-muted mb-1">Summary (EN)</label>
+                <label className="block font-semibold text-slate-600 mb-1">Summary (EN)</label>
                 <textarea
                   rows={3}
                   value={zoneForm.summaryEn}
                   onChange={(e) => setZoneForm((p) => ({ ...p, summaryEn: e.target.value }))}
-                  className="w-full px-3 py-2 border border-line rounded-xl bg-surface-2"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50"
                 />
               </div>
             </div>
 
             <div className="grid sm:grid-cols-3 gap-3.5">
               <div>
-                <label className="block font-semibold text-ink-muted mb-1">Availability Note (AR)</label>
+                <label className="block font-semibold text-slate-600 mb-1">Availability Note (AR)</label>
                 <input
                   type="text"
                   maxLength={300}
                   value={zoneForm.areaNoteAr}
                   onChange={(e) => setZoneForm((p) => ({ ...p, areaNoteAr: e.target.value }))}
-                  className="w-full min-h-[40px] px-3 py-2 border border-line rounded-xl bg-surface-2"
+                  className="w-full min-h-[40px] px-3 py-2 border border-slate-200 rounded-xl bg-slate-50"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-ink-muted mb-1">Availability Note (EN)</label>
+                <label className="block font-semibold text-slate-600 mb-1">Availability Note (EN)</label>
                 <input
                   type="text"
                   maxLength={300}
                   value={zoneForm.areaNoteEn}
                   onChange={(e) => setZoneForm((p) => ({ ...p, areaNoteEn: e.target.value }))}
-                  className="w-full min-h-[40px] px-3 py-2 border border-line rounded-xl bg-surface-2"
+                  className="w-full min-h-[40px] px-3 py-2 border border-slate-200 rounded-xl bg-slate-50"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-ink-muted mb-1">Verification Badge</label>
+                <label className="block font-semibold text-slate-600 mb-1">Verification Badge</label>
                 <select
                   value={zoneForm.verificationStatus}
                   onChange={(e) =>
                     setZoneForm((p) => ({ ...p, verificationStatus: e.target.value as VerificationBadge }))
                   }
-                  className="w-full min-h-[40px] px-3 py-2 border border-line rounded-xl bg-surface-2"
+                  className="w-full min-h-[40px] px-3 py-2 border border-slate-200 rounded-xl bg-slate-50"
                 >
                   {BADGES.map((b) => (
                     <option key={b} value={b}>
@@ -838,9 +838,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
       {/* TAB 2: INCENTIVES MANAGEMENT */}
       {tab === 'incentives' && (
         <div className="grid lg:grid-cols-12 gap-6 items-start">
-          <section className="lg:col-span-5 bg-surface border border-line rounded-2xl p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-line-soft pb-2.5">
-              <h3 className="text-sm font-bold text-ink">
+          <section className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <h3 className="text-sm font-bold text-[#0B192C]">
                 {incForm.isNew
                   ? lang === 'ar'
                     ? 'إضافة حافز استثماري جديد'
@@ -852,7 +852,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
               <button
                 type="button"
                 onClick={() => setIncForm({ ...emptyIncentiveForm, id: `inc_${Date.now()}` })}
-                className="text-xs font-semibold text-success hover:underline inline-flex items-center gap-1 cursor-pointer"
+                className="text-xs font-semibold text-emerald-700 hover:underline inline-flex items-center gap-1 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>{lang === 'ar' ? 'جديد' : 'Reset'}</span>
@@ -864,7 +864,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                 <select
                   value={incForm.zoneId}
                   onChange={(e) => setIncForm((p) => ({ ...p, zoneId: e.target.value as ZoneId }))}
-                  className="min-h-[38px] px-2.5 py-1.5 border border-line rounded-xl bg-surface-2"
+                  className="min-h-[38px] px-2.5 py-1.5 border border-slate-200 rounded-xl bg-slate-50"
                 >
                   <option value="sczone">SCZone</option>
                   <option value="jafza">JAFZA</option>
@@ -874,7 +874,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                   onChange={(e) =>
                     setIncForm((p) => ({ ...p, category: e.target.value as IncentiveCategory }))
                   }
-                  className="min-h-[38px] px-2.5 py-1.5 border border-line rounded-xl bg-surface-2"
+                  className="min-h-[38px] px-2.5 py-1.5 border border-slate-200 rounded-xl bg-slate-50"
                 >
                   {CATEGORIES.map((c) => (
                     <option key={c} value={c}>
@@ -890,7 +890,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                 placeholder="Title (Arabic)"
                 value={incForm.titleAr}
                 onChange={(e) => setIncForm((p) => ({ ...p, titleAr: e.target.value }))}
-                className="w-full min-h-[38px] px-3 py-1.5 border border-line rounded-xl bg-surface-2"
+                className="w-full min-h-[38px] px-3 py-1.5 border border-slate-200 rounded-xl bg-slate-50"
               />
               <input
                 type="text"
@@ -898,21 +898,21 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                 placeholder="Title (English)"
                 value={incForm.titleEn}
                 onChange={(e) => setIncForm((p) => ({ ...p, titleEn: e.target.value }))}
-                className="w-full min-h-[38px] px-3 py-1.5 border border-line rounded-xl bg-surface-2"
+                className="w-full min-h-[38px] px-3 py-1.5 border border-slate-200 rounded-xl bg-slate-50"
               />
               <textarea
                 rows={2}
                 placeholder="Summary / Details (Arabic)"
                 value={incForm.summaryAr}
                 onChange={(e) => setIncForm((p) => ({ ...p, summaryAr: e.target.value }))}
-                className="w-full px-3 py-1.5 border border-line rounded-xl bg-surface-2"
+                className="w-full px-3 py-1.5 border border-slate-200 rounded-xl bg-slate-50"
               />
               <textarea
                 rows={2}
                 placeholder="Summary / Details (English)"
                 value={incForm.summaryEn}
                 onChange={(e) => setIncForm((p) => ({ ...p, summaryEn: e.target.value }))}
-                className="w-full px-3 py-1.5 border border-line rounded-xl bg-surface-2"
+                className="w-full px-3 py-1.5 border border-slate-200 rounded-xl bg-slate-50"
               />
 
               <div className="grid grid-cols-2 gap-2.5">
@@ -921,14 +921,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                   placeholder="Legal Basis (AR)"
                   value={incForm.legalBasisAr}
                   onChange={(e) => setIncForm((p) => ({ ...p, legalBasisAr: e.target.value }))}
-                  className="min-h-[38px] px-2.5 py-1.5 border border-line rounded-xl bg-surface-2"
+                  className="min-h-[38px] px-2.5 py-1.5 border border-slate-200 rounded-xl bg-slate-50"
                 />
                 <input
                   type="text"
                   placeholder="Legal Basis (EN)"
                   value={incForm.legalBasisEn}
                   onChange={(e) => setIncForm((p) => ({ ...p, legalBasisEn: e.target.value }))}
-                  className="min-h-[38px] px-2.5 py-1.5 border border-line rounded-xl bg-surface-2"
+                  className="min-h-[38px] px-2.5 py-1.5 border border-slate-200 rounded-xl bg-slate-50"
                 />
               </div>
 
@@ -938,7 +938,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                   onChange={(e) =>
                     setIncForm((p) => ({ ...p, statutoryStatus: e.target.value as IncentiveStatus }))
                   }
-                  className="min-h-[38px] px-2.5 py-1.5 border border-line rounded-xl bg-surface-2"
+                  className="min-h-[38px] px-2.5 py-1.5 border border-slate-200 rounded-xl bg-slate-50"
                 >
                   {STATUSES.map((st) => (
                     <option key={st} value={st}>
@@ -954,7 +954,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                       verificationBadge: e.target.value as VerificationBadge,
                     }))
                   }
-                  className="min-h-[38px] px-2.5 py-1.5 border border-line rounded-xl bg-surface-2"
+                  className="min-h-[38px] px-2.5 py-1.5 border border-slate-200 rounded-xl bg-slate-50"
                 >
                   {BADGES.map((b) => (
                     <option key={b} value={b}>
@@ -970,19 +970,19 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                   placeholder="Start Date (2025-01-01)"
                   value={incForm.effectiveStart}
                   onChange={(e) => setIncForm((p) => ({ ...p, effectiveStart: e.target.value }))}
-                  className="min-h-[38px] px-2.5 py-1.5 border border-line rounded-xl bg-surface-2 font-mono-num"
+                  className="min-h-[38px] px-2.5 py-1.5 border border-slate-200 rounded-xl bg-slate-50 font-mono-num"
                 />
                 <input
                   type="text"
                   placeholder="End / Ongoing"
                   value={incForm.effectiveEnd}
                   onChange={(e) => setIncForm((p) => ({ ...p, effectiveEnd: e.target.value }))}
-                  className="min-h-[38px] px-2.5 py-1.5 border border-line rounded-xl bg-surface-2 font-mono-num"
+                  className="min-h-[38px] px-2.5 py-1.5 border border-slate-200 rounded-xl bg-slate-50 font-mono-num"
                 />
               </div>
 
               <div>
-                <p className="font-semibold text-ink-muted mb-1">
+                <p className="font-semibold text-slate-600 mb-1">
                   {lang === 'ar' ? 'القطاعات المشمولة:' : 'Applicable Sectors:'}
                 </p>
                 <div className="flex flex-wrap gap-1.5">
@@ -1006,8 +1006,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                         }
                         className={`px-2 py-1 rounded-md text-[10px] font-semibold cursor-pointer border ${
                           checked
-                            ? 'bg-brand text-amber-300 border-brand'
-                            : 'bg-surface-2 text-ink-muted border-line'
+                            ? 'bg-[#0B192C] text-amber-300 border-[#0B192C]'
+                            : 'bg-slate-50 text-slate-600 border-slate-200'
                         }`}
                       >
                         {t(act.label, lang)}
@@ -1028,8 +1028,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
             </form>
           </section>
 
-          <section className="lg:col-span-7 bg-surface border border-line rounded-2xl p-5 space-y-3">
-            <h3 className="text-sm font-bold text-ink border-b border-line-soft pb-2.5">
+          <section className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
+            <h3 className="text-sm font-bold text-[#0B192C] border-b border-slate-100 pb-2.5">
               {lang === 'ar'
                 ? `سجل الحوافز الحي (${incentives.length})`
                 : `Live Incentives Registry (${incentives.length})`}
@@ -1040,21 +1040,21 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                 return (
                   <div
                     key={item.id}
-                    className="border border-line rounded-xl p-3.5 flex items-start justify-between gap-3 text-xs bg-surface-2/50"
+                    className="border border-slate-200 rounded-xl p-3.5 flex items-start justify-between gap-3 text-xs bg-slate-50/50"
                   >
                     <div className="space-y-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-bold text-ink">{item.zoneId.toUpperCase()}</span>
+                        <span className="font-bold text-[#0B192C]">{item.zoneId.toUpperCase()}</span>
                         <span>·</span>
-                        <span className="text-ink-muted">{t(UI_TEXT.categories[item.category], lang)}</span>
+                        <span className="text-slate-600">{t(UI_TEXT.categories[item.category], lang)}</span>
                         {isCustom && (
-                          <span className="px-1.5 py-0.5 rounded bg-warn-soft text-warn-ink border border-warn-line text-[10px] font-bold">
+                          <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">
                             Cloud Override
                           </span>
                         )}
                       </div>
-                      <p className="font-bold text-ink">{t(item.name, lang)}</p>
-                      <p className="text-ink-muted line-clamp-2">{t(item.description, lang)}</p>
+                      <p className="font-bold text-[#0B192C]">{t(item.name, lang)}</p>
+                      <p className="text-slate-600 line-clamp-2">{t(item.description, lang)}</p>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
@@ -1084,7 +1084,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                             lastVerified: item.lastVerified,
                           })
                         }
-                        className="p-1.5 rounded-lg border border-line hover:bg-surface-3 text-ink cursor-pointer"
+                        className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-[#0B192C] cursor-pointer"
                         title="Edit"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
@@ -1093,7 +1093,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                         <button
                           type="button"
                           onClick={() => void handleDeleteIncentive(item.id)}
-                          className="p-1.5 rounded-lg border border-danger-line hover:bg-danger-soft text-danger cursor-pointer"
+                          className="p-1.5 rounded-lg border border-red-200 hover:bg-red-50 text-red-700 cursor-pointer"
                           title="Delete custom override"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -1112,8 +1112,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
       {tab === 'regulations' && (
         <div className="grid lg:grid-cols-2 gap-6 items-start">
           {/* Regulations CRUD */}
-          <section className="bg-surface border border-line rounded-2xl p-5 space-y-4 text-xs">
-            <h3 className="text-sm font-bold text-ink border-b border-line-soft pb-2">
+          <section className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 text-xs">
+            <h3 className="text-sm font-bold text-[#0B192C] border-b border-slate-100 pb-2">
               {lang === 'ar' ? 'إدارة التشريعات والقوانين الحاكمة' : 'Governing Regulations CRUD'}
             </h3>
             <form onSubmit={(e) => void handleSaveRegulation(e)} className="space-y-2.5">
@@ -1121,7 +1121,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                 <select
                   value={regForm.zoneId}
                   onChange={(e) => setRegForm((p) => ({ ...p, zoneId: e.target.value as ZoneId | 'both' }))}
-                  className="min-h-[38px] px-2.5 py-1.5 border border-line rounded-xl bg-surface-2"
+                  className="min-h-[38px] px-2.5 py-1.5 border border-slate-200 rounded-xl bg-slate-50"
                 >
                   <option value="sczone">SCZone</option>
                   <option value="jafza">JAFZA</option>
@@ -1132,7 +1132,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                   placeholder="Law Ref (e.g. Law 72/2017)"
                   value={regForm.lawReference}
                   onChange={(e) => setRegForm((p) => ({ ...p, lawReference: e.target.value }))}
-                  className="min-h-[38px] px-2.5 py-1.5 border border-line rounded-xl bg-surface-2"
+                  className="min-h-[38px] px-2.5 py-1.5 border border-slate-200 rounded-xl bg-slate-50"
                 />
               </div>
               <input
@@ -1141,7 +1141,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                 placeholder="Regulation Title (AR)"
                 value={regForm.titleAr}
                 onChange={(e) => setRegForm((p) => ({ ...p, titleAr: e.target.value }))}
-                className="w-full min-h-[38px] px-3 py-1.5 border border-line rounded-xl bg-surface-2"
+                className="w-full min-h-[38px] px-3 py-1.5 border border-slate-200 rounded-xl bg-slate-50"
               />
               <input
                 type="text"
@@ -1149,21 +1149,21 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                 placeholder="Regulation Title (EN)"
                 value={regForm.titleEn}
                 onChange={(e) => setRegForm((p) => ({ ...p, titleEn: e.target.value }))}
-                className="w-full min-h-[38px] px-3 py-1.5 border border-line rounded-xl bg-surface-2"
+                className="w-full min-h-[38px] px-3 py-1.5 border border-slate-200 rounded-xl bg-slate-50"
               />
               <textarea
                 rows={2}
                 placeholder="Summary (AR)"
                 value={regForm.summaryAr}
                 onChange={(e) => setRegForm((p) => ({ ...p, summaryAr: e.target.value }))}
-                className="w-full px-3 py-1.5 border border-line rounded-xl bg-surface-2"
+                className="w-full px-3 py-1.5 border border-slate-200 rounded-xl bg-slate-50"
               />
               <textarea
                 rows={2}
                 placeholder="Summary (EN)"
                 value={regForm.summaryEn}
                 onChange={(e) => setRegForm((p) => ({ ...p, summaryEn: e.target.value }))}
-                className="w-full px-3 py-1.5 border border-line rounded-xl bg-surface-2"
+                className="w-full px-3 py-1.5 border border-slate-200 rounded-xl bg-slate-50"
               />
               <MotionButton
                 type="submit"
@@ -1174,21 +1174,21 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
               </MotionButton>
             </form>
 
-            <div className="space-y-2 pt-2 border-t border-line-soft">
+            <div className="space-y-2 pt-2 border-t border-slate-100">
               {regulations.map((reg) => (
-                <div key={reg.id} className="bg-surface-2 border border-line rounded-xl p-3 flex items-start justify-between gap-2">
+                <div key={reg.id} className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-start justify-between gap-2">
                   <div>
-                    <p className="font-bold text-ink">
+                    <p className="font-bold text-[#0B192C]">
                       {reg.zoneId.toUpperCase()} · {lang === 'ar' ? reg.titleAr : reg.titleEn}
                     </p>
-                    <p className="text-ink-subtle">{reg.lawReference}</p>
+                    <p className="text-slate-500">{reg.lawReference}</p>
                   </div>
                   <button
                     type="button"
                     onClick={() =>
                       void deleteCatalogRegulationAdmin(reg.id, adminEmail).then(() => reloadCatalog())
                     }
-                    className="p-1.5 text-danger hover:bg-danger-soft rounded-lg cursor-pointer"
+                    className="p-1.5 text-red-700 hover:bg-red-50 rounded-lg cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -1198,8 +1198,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
           </section>
 
           {/* Official Sources CRUD */}
-          <section className="bg-surface border border-line rounded-2xl p-5 space-y-4 text-xs">
-            <h3 className="text-sm font-bold text-ink border-b border-line-soft pb-2">
+          <section className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 text-xs">
+            <h3 className="text-sm font-bold text-[#0B192C] border-b border-slate-100 pb-2">
               {lang === 'ar' ? 'إدارة المصادر الرسمية وتواريخها' : 'Official Sources Registry'}
             </h3>
             <form onSubmit={(e) => void handleSaveSource(e)} className="space-y-2.5">
@@ -1210,7 +1210,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                   placeholder="Source Title (AR)"
                   value={srcForm.titleAr}
                   onChange={(e) => setSrcForm((p) => ({ ...p, titleAr: e.target.value }))}
-                  className="min-h-[38px] px-2.5 py-1.5 border border-line rounded-xl bg-surface-2"
+                  className="min-h-[38px] px-2.5 py-1.5 border border-slate-200 rounded-xl bg-slate-50"
                 />
                 <input
                   type="text"
@@ -1218,7 +1218,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                   placeholder="Source Title (EN)"
                   value={srcForm.titleEn}
                   onChange={(e) => setSrcForm((p) => ({ ...p, titleEn: e.target.value }))}
-                  className="min-h-[38px] px-2.5 py-1.5 border border-line rounded-xl bg-surface-2"
+                  className="min-h-[38px] px-2.5 py-1.5 border border-slate-200 rounded-xl bg-slate-50"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -1227,14 +1227,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                   placeholder="Authority Scope (AR)"
                   value={srcForm.authorityAr}
                   onChange={(e) => setSrcForm((p) => ({ ...p, authorityAr: e.target.value }))}
-                  className="min-h-[38px] px-2.5 py-1.5 border border-line rounded-xl bg-surface-2"
+                  className="min-h-[38px] px-2.5 py-1.5 border border-slate-200 rounded-xl bg-slate-50"
                 />
                 <input
                   type="text"
                   placeholder="Authority Scope (EN)"
                   value={srcForm.authorityEn}
                   onChange={(e) => setSrcForm((p) => ({ ...p, authorityEn: e.target.value }))}
-                  className="min-h-[38px] px-2.5 py-1.5 border border-line rounded-xl bg-surface-2"
+                  className="min-h-[38px] px-2.5 py-1.5 border border-slate-200 rounded-xl bg-slate-50"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -1243,33 +1243,33 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                   placeholder="https://..."
                   value={srcForm.url}
                   onChange={(e) => setSrcForm((p) => ({ ...p, url: e.target.value }))}
-                  className="min-h-[38px] px-2.5 py-1.5 border border-line rounded-xl bg-surface-2"
+                  className="min-h-[38px] px-2.5 py-1.5 border border-slate-200 rounded-xl bg-slate-50"
                 />
                 <input
                   type="text"
                   placeholder="Date (2026-04-01)"
                   value={srcForm.publishedDate}
                   onChange={(e) => setSrcForm((p) => ({ ...p, publishedDate: e.target.value }))}
-                  className="min-h-[38px] px-2.5 py-1.5 border border-line rounded-xl bg-surface-2 font-mono-num"
+                  className="min-h-[38px] px-2.5 py-1.5 border border-slate-200 rounded-xl bg-slate-50 font-mono-num"
                 />
               </div>
               <MotionButton
                 type="submit"
                 disabled={busy}
-                className="min-h-[38px] px-4 py-2 rounded-xl bg-brand text-white font-semibold cursor-pointer"
+                className="min-h-[38px] px-4 py-2 rounded-xl bg-[#0B192C] text-white font-semibold cursor-pointer"
               >
                 {lang === 'ar' ? 'إضافة / تحديث المصدر' : 'Save Official Source'}
               </MotionButton>
             </form>
 
-            <div className="space-y-2 pt-2 border-t border-line-soft max-h-[380px] overflow-y-auto">
+            <div className="space-y-2 pt-2 border-t border-slate-100 max-h-[380px] overflow-y-auto">
               {Object.values(sources).map((src) => {
                 const isCustom = customSourceIds.has(src.id);
                 return (
-                  <div key={src.id} className="bg-surface-2 border border-line rounded-xl p-3 flex items-start justify-between gap-2">
+                  <div key={src.id} className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-start justify-between gap-2">
                     <div>
-                      <p className="font-bold text-ink">{t(src.name, lang)}</p>
-                      <p className="text-ink-subtle font-mono-num">{src.lastVerified}</p>
+                      <p className="font-bold text-[#0B192C]">{t(src.name, lang)}</p>
+                      <p className="text-slate-500 font-mono-num">{src.lastVerified}</p>
                     </div>
                     {isCustom && (
                       <button
@@ -1277,7 +1277,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                         onClick={() =>
                           void deleteCatalogSourceAdmin(src.id, adminEmail).then(() => reloadCatalog())
                         }
-                        className="p-1.5 text-danger hover:bg-danger-soft rounded-lg cursor-pointer"
+                        className="p-1.5 text-red-700 hover:bg-red-50 rounded-lg cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -1292,17 +1292,17 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
 
       {/* TAB 4: SCORING CALIBRATION */}
       {tab === 'changes' && (
-        <section className="bg-surface border border-line rounded-2xl p-4 sm:p-6 space-y-4">
+        <section className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-4">
           <div className="space-y-1.5">
-            <h3 className="text-base font-bold text-ink">
+            <h3 className="text-base font-bold text-[#0B192C]">
               {lang === 'ar' ? 'تغييرات مقترحة من المصادر المنشورة' : 'Proposed changes from published sources'}
             </h3>
-            <p className="text-xs text-ink-muted leading-relaxed">
+            <p className="text-xs text-slate-600 leading-relaxed">
               {lang === 'ar'
                 ? 'الفحص بيقرأ صفحات المصادر الرسمية ويقارنها بالقيم المحفوظة. مفيش أي قيمة بتتغير لوحدها: كل تغيير بيظهر هنا كنص مقتبس من المصدر، وتقدر تفتح المصدر بنفسك، وبعدين تعتمد أو ترفض. الرفض بيتسجل عشان ميتقترحش تاني بنفس النص.'
                 : 'The check re-reads the official source pages and compares them with the stored values. Nothing changes on its own: every change appears here with the quoted source text, you can open the source yourself, then approve or reject. A rejection is recorded so the same text is not proposed again.'}
             </p>
-            <p className="text-[11px] text-ink-subtle">
+            <p className="text-[11px] text-slate-500">
               {lang === 'ar'
                 ? `المصادر المراقبة حالياً: ${MONITORED_SOURCES.length} مصادر (الحد الأدنى لرأس المال: SCZone، جافزا، دليل هيئة الاستثمار، قانون 159/1981).`
                 : `Currently monitored: ${MONITORED_SOURCES.length} sources (capital requirements: SCZone, JAFZA, GAFI guide, Law 159/1981).`}
@@ -1314,7 +1314,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
               type="button"
               disabled={checkingSources || busy}
               onClick={() => void handleCheckSources()}
-              className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand hover:bg-[#16294a] text-xs font-bold text-amber-300 cursor-pointer disabled:opacity-50"
+              className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B192C] hover:bg-[#16294a] text-xs font-bold text-amber-300 cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${checkingSources ? 'animate-spin' : ''}`} />
               <span>
@@ -1327,15 +1327,15 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                     : 'Check for updates'}
               </span>
             </MotionButton>
-            {checkNote && <span className="text-xs text-success-ink">{checkNote}</span>}
+            {checkNote && <span className="text-xs text-emerald-800">{checkNote}</span>}
           </div>
 
           {proposalsLoading ? (
-            <p className="text-xs text-ink-subtle">
+            <p className="text-xs text-slate-500">
               {lang === 'ar' ? 'جاري تحميل الاقتراحات...' : 'Loading proposals...'}
             </p>
           ) : proposals.length === 0 ? (
-            <p className="text-xs text-ink-subtle bg-surface-2 border border-line rounded-xl p-3">
+            <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-3">
               {lang === 'ar'
                 ? 'مفيش اقتراحات. اضغط «افحص التحديثات» عشان تقارن المصادر بالقيم الحالية.'
                 : 'No proposals yet. Press "Check for updates" to compare the sources with the stored values.'}
@@ -1347,18 +1347,18 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                   key={proposal.id}
                   className={`border rounded-xl p-4 space-y-2.5 ${
                     proposal.status === 'pending'
-                      ? 'border-warn-line bg-warn-soft/40'
+                      ? 'border-amber-300 bg-amber-50/40'
                       : proposal.status === 'approved'
-                        ? 'border-success-line bg-success-soft/40'
-                        : 'border-line bg-surface-2'
+                        ? 'border-emerald-200 bg-emerald-50/40'
+                        : 'border-slate-200 bg-slate-50'
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <p className="text-sm font-bold text-ink">
+                      <p className="text-sm font-bold text-[#0B192C]">
                         {proposal.fieldLabel[lang] || proposal.targetId}
                       </p>
-                      <p className="text-[11px] text-ink-subtle">
+                      <p className="text-[11px] text-slate-500">
                         {proposal.sourceName[lang] || proposal.sourceUrl}
                         {' · '}
                         {lang === 'ar' ? 'تاريخ الفحص: ' : 'checked '}
@@ -1368,10 +1368,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                     <span
                       className={`text-[11px] font-bold px-2 py-1 rounded-lg ${
                         proposal.status === 'pending'
-                          ? 'bg-amber-100 text-warn-ink'
+                          ? 'bg-amber-100 text-amber-900'
                           : proposal.status === 'approved'
-                            ? 'bg-emerald-100 text-success-ink'
-                            : 'bg-surface-3 text-ink-muted'
+                            ? 'bg-emerald-100 text-emerald-900'
+                            : 'bg-slate-200 text-slate-700'
                       }`}
                     >
                       {proposal.status === 'pending'
@@ -1389,19 +1389,19 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                   </div>
 
                   <div className="grid sm:grid-cols-2 gap-2 text-xs">
-                    <div className="bg-surface border border-line rounded-lg p-2.5">
-                      <p className="text-[11px] text-ink-subtle">
+                    <div className="bg-white border border-slate-200 rounded-lg p-2.5">
+                      <p className="text-[11px] text-slate-500">
                         {lang === 'ar' ? 'القيمة الحالية' : 'Current value'}
                       </p>
-                      <p className="text-ink leading-relaxed break-words">
+                      <p className="text-slate-800 leading-relaxed break-words">
                         {proposal.currentValue || '—'}
                       </p>
                     </div>
-                    <div className="bg-surface border border-line rounded-lg p-2.5">
-                      <p className="text-[11px] text-ink-subtle">
+                    <div className="bg-white border border-slate-200 rounded-lg p-2.5">
+                      <p className="text-[11px] text-slate-500">
                         {lang === 'ar' ? 'القيمة المقترحة' : 'Proposed value'}
                       </p>
-                      <p className="text-ink leading-relaxed break-words">
+                      <p className="text-slate-800 leading-relaxed break-words">
                         {proposal.proposedValue
                           ? proposal.proposedValue
                           : lang === 'ar'
@@ -1412,7 +1412,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                   </div>
 
                   {proposal.quote && (
-                    <blockquote className="text-xs text-ink-muted bg-surface border-s-4 border-amber-400 rounded-lg p-2.5 leading-relaxed">
+                    <blockquote className="text-xs text-slate-700 bg-white border-s-4 border-amber-400 rounded-lg p-2.5 leading-relaxed">
                       «{proposal.quote}»
                     </blockquote>
                   )}
@@ -1422,7 +1422,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                       href={proposal.sourceUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-[11px] text-success-ink underline break-all"
+                      className="text-[11px] text-emerald-800 underline break-all"
                     >
                       {lang === 'ar' ? 'افتح المصدر واتأكد بنفسك' : 'Open the source yourself'}
                     </a>
@@ -1441,7 +1441,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                           type="button"
                           disabled={busy}
                           onClick={() => void handleRejectProposal(proposal)}
-                          className="min-h-[34px] inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-surface hover:bg-surface-3 text-[11px] font-bold text-ink-muted border border-slate-300 cursor-pointer disabled:opacity-40"
+                          className="min-h-[34px] inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700 border border-slate-300 cursor-pointer disabled:opacity-40"
                         >
                           <XCircle className="w-3.5 h-3.5" />
                           <span>{lang === 'ar' ? 'رفض' : 'Reject'}</span>
@@ -1457,13 +1457,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
       )}
 
       {tab === 'scoring' && (
-        <section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-5">
-          <div className="flex items-center justify-between border-b border-line-soft pb-3">
+        <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div>
-              <h3 className="text-base font-bold text-ink">
+              <h3 className="text-base font-bold text-[#0B192C]">
                 {lang === 'ar' ? 'معايرة أوزان محرك التوصية والمقارنة' : 'Decision Engine Calibration Weights'}
               </h3>
-              <p className="text-xs text-ink-subtle">
+              <p className="text-xs text-slate-500">
                 {lang === 'ar'
                   ? 'اضبط معاملات الموازنة المؤسسية ومضاعفات المعايير لتحديث التوصيات الحية.'
                   : 'Adjust baseline zone calibrations and dimension multipliers applied across the engine.'}
@@ -1472,7 +1472,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
             <button
               type="button"
               onClick={() => setScoringForm(DEFAULT_SCORING_CONFIG)}
-              className="text-xs font-semibold text-ink-muted hover:text-ink cursor-pointer"
+              className="text-xs font-semibold text-slate-600 hover:text-[#0B192C] cursor-pointer"
             >
               {t(UI_TEXT.common.resetFilters, lang)}
             </button>
@@ -1481,7 +1481,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
           <form onSubmit={(e) => void handleSaveScoring(e)} className="space-y-4 text-xs">
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
-                <label className="block font-semibold text-ink-muted mb-1">
+                <label className="block font-semibold text-slate-600 mb-1">
                   SCZone Calibration (-15 to +15)
                 </label>
                 <input
@@ -1493,11 +1493,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                   onChange={(e) =>
                     setScoringForm((p) => ({ ...p, sczoneCalibration: Number(e.target.value) }))
                   }
-                  className="w-full min-h-[40px] px-3 py-2 border border-line rounded-xl bg-surface-2 font-mono-num"
+                  className="w-full min-h-[40px] px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 font-mono-num"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-ink-muted mb-1">
+                <label className="block font-semibold text-slate-600 mb-1">
                   JAFZA Calibration (-15 to +15)
                 </label>
                 <input
@@ -1509,11 +1509,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                   onChange={(e) =>
                     setScoringForm((p) => ({ ...p, jafzaCalibration: Number(e.target.value) }))
                   }
-                  className="w-full min-h-[40px] px-3 py-2 border border-line rounded-xl bg-surface-2 font-mono-num"
+                  className="w-full min-h-[40px] px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 font-mono-num"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-ink-muted mb-1">
+                <label className="block font-semibold text-slate-600 mb-1">
                   Incentive Multiplier (0.5 – 2.0)
                 </label>
                 <input
@@ -1528,11 +1528,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                       incentiveWeightMultiplier: Number(e.target.value),
                     }))
                   }
-                  className="w-full min-h-[40px] px-3 py-2 border border-line rounded-xl bg-surface-2 font-mono-num"
+                  className="w-full min-h-[40px] px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 font-mono-num"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-ink-muted mb-1">
+                <label className="block font-semibold text-slate-600 mb-1">
                   Logistics Multiplier (0.5 – 2.0)
                 </label>
                 <input
@@ -1547,11 +1547,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                       logisticsWeightMultiplier: Number(e.target.value),
                     }))
                   }
-                  className="w-full min-h-[40px] px-3 py-2 border border-line rounded-xl bg-surface-2 font-mono-num"
+                  className="w-full min-h-[40px] px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 font-mono-num"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-ink-muted mb-1">
+                <label className="block font-semibold text-slate-600 mb-1">
                   Infrastructure Multiplier (0.5 – 2.0)
                 </label>
                 <input
@@ -1566,17 +1566,17 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                       infrastructureWeightMultiplier: Number(e.target.value),
                     }))
                   }
-                  className="w-full min-h-[40px] px-3 py-2 border border-line rounded-xl bg-surface-2 font-mono-num"
+                  className="w-full min-h-[40px] px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 font-mono-num"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-ink-muted mb-1">Calibration Notes</label>
+                <label className="block font-semibold text-slate-600 mb-1">Calibration Notes</label>
                 <input
                   type="text"
                   maxLength={500}
                   value={scoringForm.notes}
                   onChange={(e) => setScoringForm((p) => ({ ...p, notes: e.target.value }))}
-                  className="w-full min-h-[40px] px-3 py-2 border border-line rounded-xl bg-surface-2"
+                  className="w-full min-h-[40px] px-3 py-2 border border-slate-200 rounded-xl bg-slate-50"
                 />
               </div>
             </div>
@@ -1595,8 +1595,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
 
       {/* TAB 5: USERS */}
       {tab === 'users' && (
-        <section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-4">
-          <h3 className="text-base font-bold text-ink">
+        <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+          <h3 className="text-base font-bold text-[#0B192C]">
             {lang === 'ar'
               ? `الحسابات المسجلة (${usersList.length})`
               : `Registered Accounts (${usersList.length})`}
@@ -1604,7 +1604,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-start border-collapse">
               <thead>
-                <tr className="border-b border-line text-ink-subtle">
+                <tr className="border-b border-slate-200 text-slate-500">
                   <th className="py-2.5 px-3 text-start">Name</th>
                   <th className="py-2.5 px-3 text-start">Email</th>
                   <th className="py-2.5 px-3 text-start">Role</th>
@@ -1612,18 +1612,18 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
                   <th className="py-2.5 px-3 text-start">Lang / Currency</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line-soft">
+              <tbody className="divide-y divide-slate-100">
                 {usersList.map((u) => (
-                  <tr key={u.uid} className="hover:bg-surface-2">
-                    <td className="py-2.5 px-3 font-semibold text-ink">{u.displayName}</td>
-                    <td className="py-2.5 px-3 font-mono-num text-ink-muted">{u.email}</td>
+                  <tr key={u.uid} className="hover:bg-slate-50">
+                    <td className="py-2.5 px-3 font-semibold text-[#0B192C]">{u.displayName}</td>
+                    <td className="py-2.5 px-3 font-mono-num text-slate-600">{u.email}</td>
                     <td className="py-2.5 px-3">
-                      <span className="px-2 py-0.5 rounded bg-surface-3 text-ink font-semibold">
+                      <span className="px-2 py-0.5 rounded bg-slate-100 text-[#0B192C] font-semibold">
                         {u.role}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 text-ink-muted">{u.companyName || '-'}</td>
-                    <td className="py-2.5 px-3 font-mono-num text-ink-muted">
+                    <td className="py-2.5 px-3 text-slate-600">{u.companyName || '-'}</td>
+                    <td className="py-2.5 px-3 font-mono-num text-slate-600">
                       {u.preferredLang?.toUpperCase()} · {u.defaultCurrency || 'USD'}
                     </td>
                   </tr>
@@ -1636,26 +1636,26 @@ export const AdminPage: React.FC<AdminPageProps> = ({ lang, onNavigate }) => {
 
       {/* TAB 6: UPDATE AUDIT LOG */}
       {tab === 'history' && (
-        <section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-4">
-          <h3 className="text-base font-bold text-ink flex items-center gap-2">
-            <Activity className="w-4 h-4 text-success" />
+        <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+          <h3 className="text-base font-bold text-[#0B192C] flex items-center gap-2">
+            <Activity className="w-4 h-4 text-emerald-700" />
             <span>{lang === 'ar' ? 'سجل التعديلات الإدارية غير القابل للحذف' : 'Immutable Admin Audit Trail'}</span>
           </h3>
           {historyList.length === 0 ? (
-            <p className="text-xs text-ink-subtle py-4">
+            <p className="text-xs text-slate-500 py-4">
               {lang === 'ar' ? 'لا توجد تعديلات مسجلة بعد.' : 'No audit log entries recorded yet.'}
             </p>
           ) : (
-            <div className="divide-y divide-line-soft text-xs">
+            <div className="divide-y divide-slate-100 text-xs">
               {historyList.map((entry) => (
                 <div key={entry.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="space-y-0.5">
-                    <p className="font-bold text-ink">
+                    <p className="font-bold text-[#0B192C]">
                       [{entry.entityType.toUpperCase()} · {entry.action.toUpperCase()}] {entry.summary}
                     </p>
-                    <p className="text-ink-subtle font-mono-num">{entry.adminEmail}</p>
+                    <p className="text-slate-500 font-mono-num">{entry.adminEmail}</p>
                   </div>
-                  <span className="text-ink-subtle font-mono-num shrink-0">
+                  <span className="text-slate-400 font-mono-num shrink-0">
                     {new Date(entry.createdAtMs).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}
                   </span>
                 </div>

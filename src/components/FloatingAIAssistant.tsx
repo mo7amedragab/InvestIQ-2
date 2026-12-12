@@ -1,8 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Globe,
-  ExternalLink,
-
   AlertCircle,
   AlertTriangle,
   ArrowUpLeft,
@@ -12,6 +9,7 @@ import {
   CheckCircle2,
   Compass,
   Copy,
+  ExternalLink,
   FileText,
   Lightbulb,
   Maximize2,
@@ -26,6 +24,7 @@ import {
   type AIChatMessage,
   useAIChat,
 } from '../context/AIChatContext';
+import { useInvestorProfile } from '../context/InvestorProfileContext';
 import { UI_TEXT, t } from '../i18n/translations';
 import { Language, PageId } from '../types';
 import { EASE_EXPO, MotionButton, SPRING_MAGNETIC, SPRING_SILK } from './MotionPrimitives';
@@ -43,7 +42,7 @@ function renderFormattedLines(text: string) {
     .filter((l) => l.length > 0);
 
   return (
-    <div className="space-y-2 text-[13px] text-ink-muted leading-relaxed">
+    <div className="space-y-2 text-[13px] text-slate-700 leading-relaxed">
       {lines.map((line, i) => {
         const cleanBold = line.replace(/\*\*(.*?)\*\*/g, '$1');
         const isBullet =
@@ -64,7 +63,7 @@ function renderFormattedLines(text: string) {
         const isHeading = cleanBold.endsWith(':') && cleanBold.length < 75;
         if (isHeading) {
           return (
-            <p key={i} className="font-bold text-ink pt-1">
+            <p key={i} className="font-bold text-[#0B192C] pt-1">
               {cleanBold}
             </p>
           );
@@ -95,6 +94,7 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
     submitQuery,
     resetChat,
   } = useAIChat();
+  const { investorTier } = useInvestorProfile();
 
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
@@ -176,13 +176,13 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 16, scale: 0.96 }}
             transition={SPRING_SILK}
-            className="no-print fixed z-50 bottom-[148px] lg:bottom-24 end-3 sm:end-6 w-[calc(100vw-1.5rem)] sm:w-[440px] md:w-[470px] h-[min(68dvh,calc(100dvh-212px),600px)] lg:h-[min(70vh,600px)] bg-surface/95 backdrop-blur-2xl border border-line/90 rounded-2xl shadow-[0_24px_64px_rgba(11,25,44,0.28)] flex flex-col overflow-hidden"
+            className="no-print fixed z-50 bottom-[148px] lg:bottom-24 end-3 sm:end-6 w-[calc(100vw-1.5rem)] sm:w-[440px] md:w-[470px] h-[min(68dvh,calc(100dvh-212px),600px)] lg:h-[min(70vh,600px)] bg-white/95 backdrop-blur-2xl border border-slate-200/90 rounded-2xl shadow-[0_24px_64px_rgba(11,25,44,0.28)] flex flex-col overflow-hidden"
           >
             {/* Header */}
-            <div className="bg-brand text-white px-4 py-3 border-b border-slate-800 space-y-2.5 shrink-0">
+            <div className="bg-[#0B192C] text-white px-4 py-3 border-b border-slate-800 space-y-2.5 shrink-0">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-9 h-9 rounded-full bg-success-soft0/20 border border-emerald-400/40 text-emerald-300 inline-flex items-center justify-center shrink-0">
+                  <span className="w-9 h-9 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 inline-flex items-center justify-center shrink-0">
                     <BotMessageSquare className="w-4 h-4" />
                   </span>
                   <div className="min-w-0">
@@ -248,7 +248,7 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                       onClick={() => setFocusMode(mode.id)}
                       className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         active
-                          ? 'bg-emerald-400 text-ink'
+                          ? 'bg-emerald-400 text-[#0B192C]'
                           : 'bg-white/8 text-slate-200 hover:bg-white/15'
                       }`}
                     >
@@ -260,17 +260,46 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
             </div>
 
             {/* Conversation Stream */}
-            <div className="flex-1 overflow-y-auto p-3.5 space-y-4 bg-surface">
+            <div className="flex-1 overflow-y-auto p-3.5 space-y-4 bg-white">
               {messages.length === 0 && !isLoading && (
-                <div className="h-full min-h-[220px] flex flex-col items-center justify-center text-center px-4">
-                  <div className="w-11 h-11 rounded-2xl bg-surface-3 inline-flex items-center justify-center mb-2.5">
-                    <BotMessageSquare className="w-5 h-5 text-success" />
+                <div className="h-full min-h-[220px] flex flex-col items-center justify-center text-center px-3 space-y-3">
+                  <div className="w-11 h-11 rounded-2xl bg-slate-100 inline-flex items-center justify-center">
+                    <BotMessageSquare className="w-5 h-5 text-emerald-700" />
                   </div>
-                  <p className="text-xs sm:text-sm font-medium text-ink-muted">
+                  <p className="text-xs sm:text-sm font-medium text-slate-600">
                     {lang === 'ar'
-                      ? 'اكتب سؤالك لبدء المحادثة والتحليل...'
-                      : 'Type your question to start chatting and analyzing...'}
+                      ? 'اسأل أي سؤال وسأجيبك بمصادر رسمية وبدون أرقام مختلقة:'
+                      : 'Ask any question for verified, source-grounded guidance:'}
                   </p>
+                  <div className="w-full space-y-1.5 text-start">
+                    {(investorTier === 'micro_retail'
+                      ? [
+                          lang === 'ar'
+                            ? 'معي 10,000 جنيه مصري، ما الخيارات الرسمية المتاحة قانونًا الآن؟'
+                            : 'I have 10,000 EGP; what official regulated options exist?',
+                          lang === 'ar'
+                            ? 'ما أحدث عائد رسمي معلن لشهادات البنوك المصرية وأذون الخزانة وضريبتها؟'
+                            : 'What are latest published Egyptian bank CD & T-bill yields and tax rules?',
+                        ]
+                      : [
+                          lang === 'ar'
+                            ? 'ما شروط خصم الـ50% في قانون 72/2017 داخل SCZone مقارنة بـ 0% في JAFZA؟'
+                            : 'Compare SCZone Law 72 50% CAPEX shield vs JAFZA 0% Qualifying Tax',
+                          lang === 'ar'
+                            ? 'أيهما أنسب لمصنع تصدير لأوروبا وأفريقيا: قناة السويس أم جبل علي؟'
+                            : 'Which zone fits an EU & Africa export manufacturing plant better?',
+                        ]
+                    ).map((q, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => void submitQuery(q)}
+                        className="w-full text-start px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-[#0B192C] hover:text-white text-[11px] font-medium text-slate-700 transition-colors cursor-pointer"
+                      >
+                        {q}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
               {messages.map((msg) => (
@@ -279,12 +308,12 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                   className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
                 >
                   {msg.role === 'user' ? (
-                    <div className="max-w-[88%] rounded-2xl rounded-ee-sm px-3.5 py-2.5 bg-brand text-white text-[13px] leading-relaxed shadow-xs">
+                    <div className="max-w-[88%] rounded-2xl rounded-ee-sm px-3.5 py-2.5 bg-[#0B192C] text-white text-[13px] leading-relaxed shadow-xs">
                       {msg.text}
                     </div>
                   ) : msg.isError ? (
-                    <div className="w-full rounded-xl p-3.5 bg-danger-soft border border-danger-line text-danger-ink space-y-2">
-                      <div className="flex items-center gap-2 font-bold text-xs text-danger">
+                    <div className="w-full rounded-xl p-3.5 bg-red-50 border border-red-200 text-red-900 space-y-2">
+                      <div className="flex items-center gap-2 font-bold text-xs text-red-700">
                         <AlertCircle className="w-4 h-4 shrink-0" />
                         <span>{lang === 'ar' ? 'تعذر إتمام الاستشارة' : 'Request Error'}</span>
                       </div>
@@ -293,7 +322,7 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                         <button
                           type="button"
                           onClick={() => void submitQuery(lastFailedQuery)}
-                          className="min-h-[34px] inline-flex items-center gap-1.5 text-xs font-semibold text-danger-ink hover:underline cursor-pointer"
+                          className="min-h-[34px] inline-flex items-center gap-1.5 text-xs font-semibold text-red-800 hover:underline cursor-pointer"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
                           <span>{lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}</span>
@@ -317,7 +346,7 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
 
                     if (isConversational || !hasExecutiveChrome) {
                       return (
-                        <div className="max-w-[90%] rounded-2xl rounded-es-sm border border-line bg-surface-2/90 px-3.5 py-2.5 space-y-2">
+                        <div className="max-w-[90%] rounded-2xl rounded-es-sm border border-slate-200 bg-slate-50/90 px-3.5 py-2.5 space-y-2">
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex-1 min-w-0">
                               {renderFormattedLines(msg.text)}
@@ -325,7 +354,7 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                             <button
                               type="button"
                               onClick={() => void handleCopy(msg)}
-                              className="min-h-[26px] min-w-[26px] inline-flex items-center justify-center rounded-md text-ink-subtle hover:text-ink hover:bg-surface-3/70 shrink-0 cursor-pointer"
+                              className="min-h-[26px] min-w-[26px] inline-flex items-center justify-center rounded-md text-slate-400 hover:text-[#0B192C] hover:bg-slate-200/70 shrink-0 cursor-pointer"
                               aria-label={lang === 'ar' ? 'نسخ الإجابة' : 'Copy answer'}
                             >
                               {copiedId === msg.id ? (
@@ -337,14 +366,14 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                           </div>
 
                           {msg.dataGapDisclosure && (
-                            <div className="rounded-lg bg-warn-soft border border-warn-line p-2 space-y-0.5 text-warn-ink">
-                              <div className="flex items-center gap-1.5 text-[11px] font-bold text-warn-ink">
-                                <AlertTriangle className="w-3 h-3 text-warn shrink-0" />
+                            <div className="rounded-lg bg-amber-50 border border-amber-200 p-2 space-y-0.5 text-amber-950">
+                              <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-900">
+                                <AlertTriangle className="w-3 h-3 text-amber-700 shrink-0" />
                                 <span>
                                   {lang === 'ar' ? 'إفصاح نقص البيانات' : 'Data-Gap Notice'}
                                 </span>
                               </div>
-                              <p className="text-[11px] leading-relaxed text-warn-ink">
+                              <p className="text-[11px] leading-relaxed text-amber-900">
                                 {msg.dataGapDisclosure}
                               </p>
                             </div>
@@ -357,7 +386,7 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                                 onClick={() =>
                                   handleNavigateAction(msg.recommendedAction!.pageId)
                                 }
-                                className="min-h-[32px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-success-soft0 text-white text-xs font-bold transition-colors cursor-pointer"
+                                className="min-h-[32px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors cursor-pointer"
                               >
                                 <span>{msg.recommendedAction.label}</span>
                                 <FollowUpArrow className="w-3 h-3 shrink-0" />
@@ -366,14 +395,14 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                           )}
 
                           {msg.followUps && msg.followUps.length > 0 && (
-                            <div className="pt-1.5 border-t border-line/70 flex flex-wrap gap-1.5">
+                            <div className="pt-1.5 border-t border-slate-200/70 flex flex-wrap gap-1.5">
                               {msg.followUps.map((fq, idx) => (
                                 <button
                                   key={idx}
                                   type="button"
                                   disabled={isLoading}
                                   onClick={() => void submitQuery(fq)}
-                                  className="min-h-[30px] inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-surface hover:bg-brand text-ink hover:text-white border border-line text-[11px] font-medium transition-colors text-start cursor-pointer disabled:opacity-50"
+                                  className="min-h-[30px] inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-[#0B192C] text-[#0B192C] hover:text-white border border-slate-200 text-[11px] font-medium transition-colors text-start cursor-pointer disabled:opacity-50"
                                 >
                                   <span>{fq}</span>
                                   <FollowUpArrow className="w-3 h-3 shrink-0 opacity-75" />
@@ -382,27 +411,31 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                             </div>
                           )}
 
-                          {msg.sources && msg.sources.length > 0 && (
-                            <div className="pt-1.5 border-t border-line/70 flex items-start gap-1.5 text-[10px] text-ink-subtle">
-                              <FileText className="w-3 h-3 text-ink-subtle shrink-0 mt-0.5" />
-                              <p className="leading-relaxed">{msg.sources.join(' · ')}</p>
-                            </div>
-                          )}
-                          {msg.webSources && msg.webSources.length > 0 && (
-                            <div className="pt-1.5 flex flex-wrap items-center gap-1 text-[10px] text-ink-subtle">
-                              <Globe className="w-3 h-3 shrink-0" />
-                              {msg.webSources.map((ws, idx) => (
-                                <a
-                                  key={`${ws.uri}-${idx}`}
-                                  href={ws.uri}
-                                  target="_blank"
-                                  rel="noreferrer noopener"
-                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-line bg-surface-2 hover:bg-surface-3 max-w-[200px] truncate"
-                                >
-                                  <ExternalLink className="w-2.5 h-2.5 shrink-0" />
-                                  <span className="truncate">{ws.title}</span>
-                                </a>
-                              ))}
+                          {((msg.sources && msg.sources.length > 0) ||
+                            (msg.webSources && msg.webSources.length > 0)) && (
+                            <div className="pt-1.5 border-t border-slate-200/70 space-y-1.5 text-[10px] text-slate-500">
+                              {msg.sources && msg.sources.length > 0 && (
+                                <div className="flex items-start gap-1.5">
+                                  <FileText className="w-3 h-3 text-slate-400 shrink-0 mt-0.5" />
+                                  <p className="leading-relaxed">{msg.sources.join(' · ')}</p>
+                                </div>
+                              )}
+                              {msg.webSources && msg.webSources.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5">
+                                  {msg.webSources.map((ws, idx) => (
+                                    <a
+                                      key={idx}
+                                      href={ws.uri}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-slate-200 text-emerald-700 hover:underline max-w-full"
+                                    >
+                                      <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                                      <span className="truncate max-w-[190px]">{ws.title}</span>
+                                    </a>
+                                  ))}
+                                </div>
+                              )}
                             </div>
                           )}
                         </div>
@@ -410,20 +443,20 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                     }
 
                     return (
-                    <article className="w-full rounded-xl border border-line bg-surface-2/70 overflow-hidden">
-                      <div className="px-3.5 py-2.5 bg-surface border-b border-line-soft flex items-center justify-between gap-2">
+                    <article className="w-full rounded-xl border border-slate-200 bg-slate-50/70 overflow-hidden">
+                      <div className="px-3.5 py-2.5 bg-white border-b border-slate-100 flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="w-6 h-6 rounded-full bg-success-soft text-success inline-flex items-center justify-center shrink-0">
+                          <span className="w-6 h-6 rounded-full bg-emerald-50 text-emerald-700 inline-flex items-center justify-center shrink-0">
                             <Compass className="w-3.5 h-3.5" />
                           </span>
-                          <h3 className="text-xs font-bold text-ink truncate">
+                          <h3 className="text-xs font-bold text-[#0B192C] truncate">
                             {msg.headline || (lang === 'ar' ? 'توجيه ZERRONM Invest AI' : 'ZERRONM Invest AI Brief')}
                           </h3>
                         </div>
                         <button
                           type="button"
                           onClick={() => void handleCopy(msg)}
-                          className="min-h-[30px] inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium text-ink-muted hover:text-ink hover:bg-surface-3 shrink-0 cursor-pointer"
+                          className="min-h-[30px] inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium text-slate-600 hover:text-[#0B192C] hover:bg-slate-100 shrink-0 cursor-pointer"
                           aria-label={lang === 'ar' ? 'نسخ الإجابة' : 'Copy answer'}
                         >
                           {copiedId === msg.id ? (
@@ -436,7 +469,7 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
 
                       <div className="p-3.5 space-y-3">
                         {msg.summary && (
-                          <p className="text-[13px] font-semibold text-ink leading-relaxed bg-success-soft/70 border border-success-line/80 rounded-lg p-2.5">
+                          <p className="text-[13px] font-semibold text-[#0B192C] leading-relaxed bg-emerald-50/70 border border-emerald-200/80 rounded-lg p-2.5">
                             {msg.summary}
                           </p>
                         )}
@@ -460,7 +493,7 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                                 onClick={() =>
                                   handleNavigateAction(msg.recommendedAction!.pageId)
                                 }
-                                className="mt-1.5 min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-success-soft0 hover:bg-emerald-400 text-ink text-xs font-bold transition-colors cursor-pointer"
+                                className="mt-1.5 min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#0B192C] text-xs font-bold transition-colors cursor-pointer"
                               >
                                 <span>{msg.recommendedAction.label}</span>
                                 <FollowUpArrow className="w-3.5 h-3.5 shrink-0" />
@@ -470,27 +503,27 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                         )}
 
                         {msg.dataGapDisclosure && (
-                          <div className="rounded-lg bg-warn-soft border border-warn-line p-2.5 space-y-1 text-warn-ink">
-                            <div className="flex items-center gap-1.5 text-[11px] font-bold text-warn-ink">
-                              <AlertTriangle className="w-3.5 h-3.5 text-warn shrink-0" />
+                          <div className="rounded-lg bg-amber-50 border border-amber-200 p-2.5 space-y-1 text-amber-950">
+                            <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-900">
+                              <AlertTriangle className="w-3.5 h-3.5 text-amber-700 shrink-0" />
                               <span>
                                 {lang === 'ar'
                                   ? 'إفصاح نقص البيانات وعدم التوافر'
                                   : 'Data-Gap & Availability Disclosure'}
                               </span>
                             </div>
-                            <p className="text-[11px] leading-relaxed text-warn-ink">
+                            <p className="text-[11px] leading-relaxed text-amber-900">
                               {msg.dataGapDisclosure}
                             </p>
                           </div>
                         )}
 
                         {msg.keyHighlights && msg.keyHighlights.length > 0 && (
-                          <div className="pt-2 border-t border-line/80 space-y-1.5">
+                          <div className="pt-2 border-t border-slate-200/80 space-y-1.5">
                             {msg.keyHighlights.map((item, idx) => (
                               <div
                                 key={idx}
-                                className="flex items-start gap-2 bg-surface border border-line/80 rounded-lg px-2.5 py-1.5 text-[11px] text-ink-muted leading-relaxed"
+                                className="flex items-start gap-2 bg-white border border-slate-200/80 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-700 leading-relaxed"
                               >
                                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
                                 <span>{item}</span>
@@ -500,14 +533,14 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                         )}
 
                         {msg.followUps && msg.followUps.length > 0 && (
-                          <div className="pt-2 border-t border-line/80 flex flex-wrap gap-1.5">
+                          <div className="pt-2 border-t border-slate-200/80 flex flex-wrap gap-1.5">
                             {msg.followUps.map((fq, idx) => (
                               <button
                                 key={idx}
                                 type="button"
                                 disabled={isLoading}
                                 onClick={() => void submitQuery(fq)}
-                                className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface hover:bg-brand text-ink hover:text-white border border-line text-[11px] font-medium transition-colors text-start cursor-pointer disabled:opacity-50"
+                                className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-[#0B192C] text-[#0B192C] hover:text-white border border-slate-200 text-[11px] font-medium transition-colors text-start cursor-pointer disabled:opacity-50"
                               >
                                 <span>{fq}</span>
                                 <FollowUpArrow className="w-3 h-3 shrink-0 opacity-75" />
@@ -522,10 +555,10 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                             (msg.factSplit.analyticalInterpretations?.length ?? 0) > 0 ||
                             (msg.factSplit.estimates?.length ?? 0) > 0 ||
                             (msg.factSplit.missingData?.length ?? 0) > 0) && (
-                            <div className="pt-2 border-t border-line/80 space-y-1.5 text-[11px]">
+                            <div className="pt-2 border-t border-slate-200/80 space-y-1.5 text-[11px]">
                               {(msg.factSplit.verifiedFacts?.length ?? 0) > 0 && (
-                                <div className="rounded-lg bg-success-soft/70 border border-success-line p-2">
-                                  <span className="font-bold text-success-ink">
+                                <div className="rounded-lg bg-emerald-50/70 border border-emerald-200 p-2">
+                                  <span className="font-bold text-emerald-900">
                                     {lang === 'ar' ? 'حقائق موثقة: ' : 'Verified Facts: '}
                                   </span>
                                   <span className="text-emerald-950">
@@ -534,21 +567,21 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                                 </div>
                               )}
                               {(msg.factSplit.analyticalInterpretations?.length ?? 0) > 0 && (
-                                <div className="rounded-lg bg-surface-3 border border-line p-2">
-                                  <span className="font-bold text-ink">
+                                <div className="rounded-lg bg-slate-100 border border-slate-200 p-2">
+                                  <span className="font-bold text-[#0B192C]">
                                     {lang === 'ar' ? 'تفسير تحليلي: ' : 'Analysis: '}
                                   </span>
-                                  <span className="text-ink-muted">
+                                  <span className="text-slate-700">
                                     {msg.factSplit.analyticalInterpretations!.join(' · ')}
                                   </span>
                                 </div>
                               )}
                               {(msg.factSplit.missingData?.length ?? 0) > 0 && (
-                                <div className="rounded-lg bg-warn-soft border border-warn-line p-2">
-                                  <span className="font-bold text-warn-ink">
+                                <div className="rounded-lg bg-amber-50 border border-amber-200 p-2">
+                                  <span className="font-bold text-amber-900">
                                     {lang === 'ar' ? 'بيانات غير متاحة: ' : 'Missing Data: '}
                                   </span>
-                                  <span className="text-warn-ink">
+                                  <span className="text-amber-950">
                                     {msg.factSplit.missingData!.join(' · ')}
                                   </span>
                                 </div>
@@ -556,10 +589,31 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                             </div>
                           )}
 
-                        {msg.sources && msg.sources.length > 0 && (
-                          <div className="pt-2 border-t border-line/80 flex items-start gap-1.5 text-[10px] text-ink-subtle">
-                            <FileText className="w-3 h-3 text-ink-subtle shrink-0 mt-0.5" />
-                            <p className="leading-relaxed">{msg.sources.join(' · ')}</p>
+                        {((msg.sources && msg.sources.length > 0) ||
+                          (msg.webSources && msg.webSources.length > 0)) && (
+                          <div className="pt-2 border-t border-slate-200/80 space-y-1.5 text-[10px] text-slate-500">
+                            {msg.sources && msg.sources.length > 0 && (
+                              <div className="flex items-start gap-1.5">
+                                <FileText className="w-3 h-3 text-slate-400 shrink-0 mt-0.5" />
+                                <p className="leading-relaxed">{msg.sources.join(' · ')}</p>
+                              </div>
+                            )}
+                            {msg.webSources && msg.webSources.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5">
+                                {msg.webSources.map((ws, idx) => (
+                                  <a
+                                    key={idx}
+                                    href={ws.uri}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-slate-200 text-emerald-700 hover:underline"
+                                  >
+                                    <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                                    <span className="truncate max-w-[200px]">{ws.title}</span>
+                                  </a>
+                                ))}
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>
@@ -570,7 +624,7 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
               ))}
 
               {isLoading && (
-                <div className="rounded-xl px-3.5 py-2.5 bg-surface-2 border border-line flex items-center gap-2.5 text-xs font-medium text-ink-muted">
+                <div className="rounded-xl px-3.5 py-2.5 bg-slate-50 border border-slate-200 flex items-center gap-2.5 text-xs font-medium text-slate-700">
                   <span className="inline-flex gap-1">
                     <motion.span
                       animate={{ opacity: [0.35, 1, 0.35] }}
@@ -604,7 +658,7 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                 e.preventDefault();
                 void submitQuery(input);
               }}
-              className="p-2.5 sm:p-3 border-t border-line bg-surface flex items-center gap-2 shrink-0"
+              className="p-2.5 sm:p-3 border-t border-slate-200 bg-white flex items-center gap-2 shrink-0"
             >
               <input
                 ref={inputRef}
@@ -617,7 +671,7 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                     ? 'اسأل أي سؤال حول الاستثمار أو الحوافز أو الجدوى...'
                     : 'Ask anything about zones, laws, costs, or ROI...'
                 }
-                className="flex-1 min-h-[44px] px-3.5 py-2 text-xs sm:text-sm border border-line rounded-xl bg-surface-2 focus:bg-surface focus:outline-none focus:border-brand disabled:opacity-60"
+                className="flex-1 min-h-[44px] px-3.5 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C] disabled:opacity-60"
               />
               <MotionButton
                 type="submit"
@@ -650,9 +704,9 @@ export const FloatingAIAssistant: React.FC<FloatingAIAssistantProps> = ({
                 ? 'اسأل المستشار الذكي ZERRONM Invest AI'
                 : 'Open ZERRONM Invest AI Advisor'
             }
-            className="no-print fixed z-50 bottom-[94px] lg:bottom-6 end-3.5 lg:end-6 min-h-[50px] inline-flex items-center gap-2.5 px-3.5 lg:px-4 rounded-full bg-brand/88 backdrop-blur-xl text-white border border-emerald-400/50 hover:bg-brand-3 shadow-[0_16px_42px_rgba(11,25,44,0.42)] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500"
+            className="no-print fixed z-50 bottom-[94px] lg:bottom-6 end-3.5 lg:end-6 min-h-[50px] inline-flex items-center gap-2.5 px-3.5 lg:px-4 rounded-full bg-[#0B192C]/88 backdrop-blur-xl text-white border border-emerald-400/50 hover:bg-[#13294B] shadow-[0_16px_42px_rgba(11,25,44,0.42)] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500"
           >
-            <span className="w-9 h-9 rounded-full bg-success-soft0 text-ink inline-flex items-center justify-center shrink-0 transition-colors">
+            <span className="w-9 h-9 rounded-full bg-emerald-500 text-[#0B192C] inline-flex items-center justify-center shrink-0 transition-colors">
               <BotMessageSquare className="w-5 h-5" strokeWidth={2.1} />
             </span>
             <span className="hidden lg:inline text-xs font-bold whitespace-nowrap pe-1">

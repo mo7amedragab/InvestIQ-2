@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { createApiApp } from '../server';
+// @ts-ignore - emitted by the build step from server.ts
+import { createApiApp } from '../server.js';
 
 /**
  * Serverless entry for Vercel.

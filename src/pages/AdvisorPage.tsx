@@ -1,5 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
-import { useExplainSnapshot } from '../context/ExplainContext';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -29,46 +28,21 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Square,
+  Wallet,
   XCircle,
 } from 'lucide-react';
 import { motion } from 'motion/react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { DecisionReportView } from '../components/DecisionReportView';
-import MicroInvestorCalculator from '../components/MicroInvestorCalculator';
-import { ResultGateCard } from '../components/ResultGateCard';
-
-// The chart library and the report panels are fetched and mounted after the
-// route's first paint. Each one sits in a placeholder of exactly its final
-// height, so nothing moves when it arrives.
-const ScoreChart = lazy(() =>
-  import('../components/AdvisorCharts').then((m) => ({ default: m.ScoreChart }))
-);
-const SimulatorChart = lazy(() =>
-  import('../components/AdvisorCharts').then((m) => ({ default: m.SimulatorChart }))
-);
-const DecisionReportViewLazy = lazy(() =>
-  import('../components/DecisionReportView').then((m) => ({ default: m.DecisionReportView }))
-);
-
-const DeferredBlock: React.FC<{ height: number; children: React.ReactNode }> = ({
-  height,
-  children,
-}) => {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    let inner = 0;
-    const outer = window.requestAnimationFrame(() => {
-      inner = window.requestAnimationFrame(() => setReady(true));
-    });
-    return () => {
-      window.cancelAnimationFrame(outer);
-      window.cancelAnimationFrame(inner);
-    };
-  }, []);
-  if (!ready) return <div style={{ height }} aria-hidden="true" />;
-  return <Suspense fallback={<div style={{ height }} aria-hidden="true" />}>{children}</Suspense>;
-};
-import { evaluateCapitalGate } from '../data/capitalRequirements';
-import { currencyUnit, formatMoney, fromUsd, toUsd } from '../utils/money';
 import {
   AnimatedIconBadge,
   AnimatedNumber,
@@ -78,6 +52,7 @@ import {
   StaggerCard,
   StaggerSection,
 } from '../components/MotionPrimitives';
+import { SmartAICopilotCard } from '../components/SmartAICopilotCard';
 import { useAuth } from '../context/AuthContext';
 import { useCatalog } from '../context/CatalogContext';
 import {
@@ -93,6 +68,7 @@ import {
   analyzeProjectFit,
   compareDecisionScenarios,
   DEFAULT_PRIORITIES,
+  evaluateMicroInvestorOptions,
   PRIORITY_PRESETS,
 } from '../engine/decisionEngine';
 import {
@@ -112,6 +88,9 @@ import {
   InvestorPriorityKey,
   InvestorProjectInput,
   Language,
+  MicroGoalId,
+  MicroLiquidityId,
+  MicroRiskTolerance,
   PageId,
   PrimaryGoalId,
   ProjectScaleId,
@@ -170,12 +149,12 @@ const PRESET_SCENARIOS: {
       activityId: 'green_energy',
       primaryGoal: 'industrial_localization',
       targetMarkets: ['eu_africa_fta', 'mena_gcc'],
-      capexUsd: 25000000,
+      capexUsd: 0,
       currency: 'USD',
       projectScale: 'mega_strategic',
       productsServices: 'Solar PV modules and green electrolyzer components for export',
       infrastructureNeed: 'industrial_land_port',
-      expectedJobs: 240,
+      expectedJobs: 0,
       productionWithinTwoYears: true,
       strategicGoldenLicense: true,
       importsHeavyEquipment: true,
@@ -203,12 +182,12 @@ const PRESET_SCENARIOS: {
       activityId: 'trade_reexport',
       primaryGoal: 'reexport_hub',
       targetMarkets: ['mena_gcc', 'asia_global'],
-      capexUsd: 3500000,
+      capexUsd: 0,
       currency: 'AED',
       projectScale: 'small_medium',
       productsServices: 'Regional bonded warehousing & sea-air re-export distribution',
       infrastructureNeed: 'sea_air_multimodal',
-      expectedJobs: 35,
+      expectedJobs: 0,
       productionWithinTwoYears: false,
       strategicGoldenLicense: false,
       importsHeavyEquipment: false,
@@ -236,12 +215,12 @@ const PRESET_SCENARIOS: {
       activityId: 'pharma_medical',
       primaryGoal: 'domestic_egypt_access',
       targetMarkets: ['egypt_domestic', 'eu_africa_fta', 'mena_gcc'],
-      capexUsd: 8000000,
+      capexUsd: 0,
       currency: 'USD',
       projectScale: 'large',
       productsServices: 'Sterile pharmaceuticals & cold-chain medical formulations',
       infrastructureNeed: 'industrial_land_port',
-      expectedJobs: 140,
+      expectedJobs: 0,
       productionWithinTwoYears: true,
       strategicGoldenLicense: false,
       importsHeavyEquipment: true,
@@ -290,42 +269,16 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
   const { user, emailVerified, refreshWorkspaceData, recordActivity } = useAuth();
   const { incentives, scoringConfig, sources } = useCatalog();
   const {
+    investorTier,
+    setInvestorTier,
+    microProfile,
+    setMicroProfile,
     profile: input,
-    setProfile: setProfileRaw,
+    setProfile: setInput,
     updatePriority,
     applyPriorityPreset,
     loadFromAssessment,
-    microProfile,
-    setMicroProfile,
   } = useInvestorProfile();
-
-  // Every write records which fields the investor actually changed, so the
-  // report can label the rest as platform defaults instead of his answers.
-  const setInput = useCallback(
-    (
-      updater:
-        | InvestorProjectInput
-        | ((prev: InvestorProjectInput) => InvestorProjectInput)
-    ) => {
-      setProfileRaw((prev) => {
-        const next =
-          typeof updater === 'function'
-            ? (updater as (p: InvestorProjectInput) => InvestorProjectInput)(prev)
-            : updater;
-        const changed = (Object.keys(next) as (keyof InvestorProjectInput)[]).filter(
-          (key) => key !== 'answeredFields' && next[key] !== prev[key]
-        );
-        if (changed.length === 0) return next;
-        const answered = new Set<string>([
-          ...(prev.answeredFields ?? []),
-          ...(next.answeredFields ?? []),
-          ...changed.map(String),
-        ]);
-        return { ...next, answeredFields: Array.from(answered) };
-      });
-    },
-    [setProfileRaw]
-  );
 
   const ArrowIcon = lang === 'ar' ? ArrowLeft : ArrowRight;
 
@@ -340,37 +293,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
       return true;
     }
   });
-  const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(() => {
-    try {
-      const raw = window.localStorage.getItem('zerronm_wizard_answers_v1');
-      const parsed = raw ? (JSON.parse(raw) as { sector?: boolean; budget?: boolean }) : null;
-      return parsed?.sector && parsed?.budget ? 2 : 1;
-    } catch {
-      return 1;
-    }
-  });
-  // The platform only scores a project the investor actually described.
-  const [answers, setAnswers] = useState<{ sector: boolean; budget: boolean }>(() => {
-    try {
-      const raw = window.localStorage.getItem('zerronm_wizard_answers_v1');
-      const parsed = raw ? (JSON.parse(raw) as { sector?: boolean; budget?: boolean }) : null;
-      return { sector: Boolean(parsed?.sector), budget: Boolean(parsed?.budget) };
-    } catch {
-      return { sector: false, budget: false };
-    }
-  });
-  const markAnswer = (key: 'sector' | 'budget') =>
-    setAnswers((prev) => {
-      if (prev[key]) return prev;
-      const next = { ...prev, [key]: true };
-      try {
-        window.localStorage.setItem('zerronm_wizard_answers_v1', JSON.stringify(next));
-      } catch {
-        /* storage blocked: keep the in-memory answer */
-      }
-      return next;
-    });
-  const hasAnswers = answers.sector && answers.budget;
+  const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1);
   const [simpleFocus, setSimpleFocus] = useState<'cost' | 'speed' | 'egypt_market' | 'balanced'>('balanced');
 
   const toggleGuidedMode = (next: boolean) => {
@@ -398,7 +321,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
   const [baselineInput, setBaselineInput] = useState<InvestorProjectInput>(() => ({ ...input }));
   const [whatIfInput, setWhatIfInput] = useState<InvestorProjectInput>(() => ({
     ...input,
-    capexUsd: input.capexUsd * 2,
+    capexUsd: input.capexUsd > 0 ? input.capexUsd * 2 : 0,
     needsSeaAirCorridor: !input.needsSeaAirCorridor,
   }));
 
@@ -416,19 +339,26 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [indicativeEgpRate, setIndicativeEgpRate] = useState<string>('50');
   const [capexDraft, setCapexDraft] = useState<string>(
-    String(Math.round(fromUsd(input.capexUsd, input.currency)))
+    input.capexUsd > 0 ? String(input.capexUsd) : ''
   );
   const [whatIfCapexDraft, setWhatIfCapexDraft] = useState<string>(
-    String(Math.round(fromUsd(input.capexUsd * 2, input.currency)))
+    input.capexUsd > 0 ? String(input.capexUsd * 2) : ''
+  );
+  const [microBudgetDraft, setMicroBudgetDraft] = useState<string>(
+    microProfile.budgetAmount > 0 ? String(microProfile.budgetAmount) : ''
   );
 
   useEffect(() => {
-    setCapexDraft(String(Math.round(fromUsd(input.capexUsd, input.currency))));
-  }, [input.capexUsd, input.currency]);
+    setCapexDraft(input.capexUsd > 0 ? String(input.capexUsd) : '');
+  }, [input.capexUsd]);
 
   useEffect(() => {
-    setWhatIfCapexDraft(String(Math.round(fromUsd(whatIfInput.capexUsd, whatIfInput.currency))));
-  }, [whatIfInput.capexUsd, whatIfInput.currency]);
+    setWhatIfCapexDraft(whatIfInput.capexUsd > 0 ? String(whatIfInput.capexUsd) : '');
+  }, [whatIfInput.capexUsd]);
+
+  useEffect(() => {
+    setMicroBudgetDraft(microProfile.budgetAmount > 0 ? String(microProfile.budgetAmount) : '');
+  }, [microProfile.budgetAmount]);
 
   const [aiLoading, setAiLoading] = useState(false);
   const [aiMemo, setAiMemo] = useState<AiAdvisoryMemo | null>(null);
@@ -438,7 +368,10 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
     if (!loadedAssessment) return;
     const merged = loadFromAssessment(loadedAssessment);
     setBaselineInput(merged);
-    setWhatIfInput({ ...merged, capexUsd: merged.capexUsd * 2 });
+    setWhatIfInput({
+      ...merged,
+      capexUsd: merged.capexUsd > 0 ? merged.capexUsd * 2 : 0,
+    });
     setAiMemo(null);
     setAiError(null);
     setSaveNotice(
@@ -454,50 +387,14 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
     () => analyzeProjectFit(input, { incentives, scoringConfig, sources }),
     [input, incentives, scoringConfig, sources]
   );
-  const capitalGate = useMemo(() => evaluateCapitalGate(input, lang), [input, lang]);
-  const gateCard =
-    !hasAnswers ? (
-      <ResultGateCard
-        lang={lang}
-        variant="empty"
-        onUseSaved={
-          input.capexUsd > 0 && input.projectName.trim().length > 0
-            ? () => {
-                markAnswer('sector');
-                markAnswer('budget');
-              }
-            : undefined
-        }
-      />
-    ) : !capitalGate.ok ? (
-      <ResultGateCard
-        lang={lang}
-        variant="capital"
-        gate={capitalGate}
-        activityId={input.activityId}
-        currency={input.currency}
-        onStart={() => setWizardStep(2)}
-      />
-    ) : null;
-
+  const microEvaluations = useMemo(
+    () => evaluateMicroInvestorOptions(microProfile),
+    [microProfile]
+  );
   const simComparison = useMemo(
     () => compareDecisionScenarios(baselineInput, whatIfInput, { incentives, scoringConfig, sources }),
     [baselineInput, whatIfInput, incentives, scoringConfig, sources]
   );
-
-  useExplainSnapshot('advisor', {
-    screen: 'Investor profile, weighted recommendation and report',
-    projectName: input.projectName,
-    activity: input.activityId,
-    capitalUsd: input.capexUsd,
-    expectedJobs: input.expectedJobs,
-    recommendedZone: result.recommendedZone,
-    sczoneScore: result.sczoneTotalScore,
-    jafzaScore: result.jafzaTotalScore,
-    marginLevel: result.marginLevel,
-    isInconclusive: result.isInconclusive,
-    topReasons: result.primaryReasons.slice(0, 3).map((r) => r.title.en),
-  });
 
   const applicableCount = useMemo(
     () =>
@@ -566,6 +463,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
     setInput((prev) => {
       const exists = prev.targetMarkets.includes(marketId);
       if (exists) {
+        if (prev.targetMarkets.length <= 1) return prev;
         return {
           ...prev,
           targetMarkets: prev.targetMarkets.filter((m) => m !== marketId),
@@ -599,8 +497,13 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
         case 'double_capex':
           return {
             ...input,
-            capexUsd: Math.min(500000000, input.capexUsd * 2),
-            projectScale: input.capexUsd * 2 >= 25000000 ? 'mega_strategic' : 'large',
+            capexUsd: input.capexUsd > 0 ? Math.min(500000000, input.capexUsd * 2) : 0,
+            projectScale:
+              input.capexUsd > 0
+                ? input.capexUsd * 2 >= 25000000
+                  ? 'mega_strategic'
+                  : 'large'
+                : 'mega_strategic',
             strategicGoldenLicense: true,
           };
         case 'switch_trade':
@@ -884,33 +787,37 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
           : lang === 'ar'
             ? 'كلا المنطقتين (ملاءمة مزدوجة)'
             : 'Dual-Hub Fit (SCZone & JAFZA)';
+    const budgetLabelAr =
+      input.capexUsd > 0 ? `$${input.capexUsd.toLocaleString('en-US')}` : 'غير محدد بعد';
+    const budgetLabelEn =
+      input.capexUsd > 0 ? `$${input.capexUsd.toLocaleString('en-US')} CAPEX` : 'unspecified CAPEX';
     const prompt =
       lang === 'ar'
-        ? `لدي مشروع «${input.projectName || t(result.activityProfile.label, lang)}» في نشاط ${t(result.activityProfile.label, lang)} باستثمار مبدئي ${formatMoney(input.capexUsd, input.currency, 'ar')}${input.expectedJobs > 0 ? ` و${input.expectedJobs} فرصة عمل` : ''}، وأظهر التقييم ${zoneLabel} (SCZone: ${result.sczoneTotalScore}/100 مقابل JAFZA: ${result.jafzaTotalScore}/100). ما أهم الشروط الضريبية والجمركية التي يجب التحقق منها قبل التأسيس؟`
-        : `I am evaluating "${input.projectName || t(result.activityProfile.label, lang)}" in ${t(result.activityProfile.label, lang)} with ${formatMoney(input.capexUsd, input.currency, 'en')} CAPEX${input.expectedJobs > 0 ? ` and ${input.expectedJobs} jobs` : ''}. The ZERRONM Invest Engine scored SCZone ${result.sczoneTotalScore}/100 vs JAFZA ${result.jafzaTotalScore}/100 (${zoneLabel}). Which statutory tax, customs, and compliance conditions should I verify next?`;
+        ? `لدي مشروع «${input.projectName || t(result.activityProfile.label, lang)}» في نشاط ${t(result.activityProfile.label, lang)} برأس مال (${budgetLabelAr}) و${input.expectedJobs} فرصة عمل، وأظهر التقييم ${zoneLabel} (SCZone: ${result.sczoneTotalScore}/100 مقابل JAFZA: ${result.jafzaTotalScore}/100). ما أهم الشروط الضريبية والجمركية التي يجب التحقق منها قبل التأسيس؟`
+        : `I am evaluating "${input.projectName || t(result.activityProfile.label, lang)}" in ${t(result.activityProfile.label, lang)} with ${budgetLabelEn} and ${input.expectedJobs} jobs. The ZERRONM Invest Engine scored SCZone ${result.sczoneTotalScore}/100 vs JAFZA ${result.jafzaTotalScore}/100 (${zoneLabel}). Which statutory tax, customs, and compliance conditions should I verify next?`;
     onOpenInAssistant(prompt);
   };
 
   const renderApplicabilityBadge = (status: IncentiveApplicabilityStatus) => {
     if (status === 'applicable') {
       return (
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-success-ink whitespace-nowrap">
-          <CheckCircle2 className="w-3.5 h-3.5 text-success shrink-0" />
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 whitespace-nowrap">
+          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
           <span>{lang === 'ar' ? 'منطبق على مشروعك' : 'Applicable'}</span>
         </span>
       );
     }
     if (status === 'conditional') {
       return (
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-warn-ink whitespace-nowrap">
-          <HelpCircle className="w-3.5 h-3.5 text-warn shrink-0" />
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 whitespace-nowrap">
+          <HelpCircle className="w-3.5 h-3.5 text-amber-700 shrink-0" />
           <span>{lang === 'ar' ? 'منطبق بشروط' : 'Conditional'}</span>
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-subtle whitespace-nowrap">
-        <XCircle className="w-3.5 h-3.5 text-ink-subtle shrink-0" />
+      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 whitespace-nowrap">
+        <XCircle className="w-3.5 h-3.5 text-slate-400 shrink-0" />
         <span>{lang === 'ar' ? 'غير منطبق / منتهٍ' : 'Not Applicable'}</span>
       </span>
     );
@@ -921,7 +828,40 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
       ? Number(indicativeEgpRate)
       : 50;
 
-  const eqBudgetText = formatMoney(input.capexUsd, input.currency, lang);
+  const eqBudgetText =
+    input.capexUsd <= 0
+      ? lang === 'ar'
+        ? 'لم يُدخل رأس المال بعد'
+        : 'CAPEX not entered yet'
+      : input.currency === 'EGP'
+        ? `≈ ${(input.capexUsd * parsedEgpFx).toLocaleString('en-US', { maximumFractionDigits: 0 })} EGP`
+        : input.currency === 'AED'
+          ? `≈ ${(input.capexUsd * 3.6725).toLocaleString('en-US', { maximumFractionDigits: 0 })} AED`
+          : `$${input.capexUsd.toLocaleString('en-US')} USD`;
+
+  const microInputsSummary = [
+    `Tier: micro_retail`,
+    `Investor: ${microProfile.investorName.trim() || 'Unspecified'}`,
+    `Budget: ${microProfile.budgetAmount > 0 ? `${microProfile.budgetAmount.toLocaleString('en-US')} ${microProfile.currency}` : 'Not entered yet'}`,
+    `Goal: ${microProfile.goal}`,
+    `Liquidity: ${microProfile.liquidityNeed}`,
+    `Risk: ${microProfile.riskTolerance}`,
+    `Sharia Preferred: ${microProfile.wantsIslamicSharia ? 'Yes' : 'No'}`,
+    `Business Idea: ${microProfile.businessIdea.trim() || 'None'}`,
+    `Top Match: ${microEvaluations[0]?.channel.name.en ?? 'None'} (${microEvaluations[0]?.fitScore ?? 0}/100)`,
+  ].join(' | ');
+
+  const enterpriseInputsSummary = [
+    `Tier: enterprise_zone`,
+    `Project: ${input.projectName.trim() || t(result.activityProfile.label, 'en')}`,
+    `Activity: ${t(result.activityProfile.label, 'en')}`,
+    `Scale: ${input.projectScale}`,
+    `CAPEX: ${input.capexUsd > 0 ? `$${input.capexUsd.toLocaleString('en-US')}` : 'Not entered yet'} (${input.currency})`,
+    `Jobs: ${input.expectedJobs}`,
+    `Primary Goal: ${input.primaryGoal}`,
+    `Markets: ${input.targetMarkets.join(', ')}`,
+    `Scores: SCZone ${result.sczoneTotalScore}/100 vs JAFZA ${result.jafzaTotalScore}/100 (Rec: ${result.recommendedZone})`,
+  ].join(' | ');
 
   const resolvedCalculatorSeed = useMemo<CalculatorSeedConfig>(() => {
     const base = result.calculatorSeed;
@@ -943,28 +883,86 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Executive Intro, Action Toolbar & 3-Mode Workspace Switcher */}
+      {/* Dual-Tier Mode Switcher Strip */}
+      <section className="no-print bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <span className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 inline-flex items-center justify-center shrink-0">
+            <Wallet className="w-4 h-4" />
+          </span>
+          <div>
+            <p className="text-xs sm:text-sm font-bold text-[#0B192C]">
+              {lang === 'ar' ? 'نطاق التقييم الاستثماري' : 'Investor Track'}
+            </p>
+            <p className="text-[11px] text-slate-500">
+              {lang === 'ar'
+                ? 'اختر مسارك: من 10,000 ج.م للمبتدئين أو تقييم المصانع والشركات بملايين الدولارات'
+                : 'Choose your track: 10,000 EGP+ retail/beginner or multi-million zone enterprises'}
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={() => {
+              setInvestorTier('micro_retail');
+              if (viewMode === 'simulator') setViewMode('analysis');
+            }}
+            className={`flex-1 sm:flex-initial min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+              investorTier === 'micro_retail'
+                ? 'bg-[#0B192C] text-amber-300 shadow-xs'
+                : 'text-slate-600 hover:text-[#0B192C]'
+            }`}
+          >
+            {lang === 'ar' ? 'مستثمر صغير / مبتدئ (10,000+ ج.م)' : 'Beginner / Small (10k EGP+)'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setInvestorTier('enterprise_zone')}
+            className={`flex-1 sm:flex-initial min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+              investorTier === 'enterprise_zone'
+                ? 'bg-[#0B192C] text-emerald-300 shadow-xs'
+                : 'text-slate-600 hover:text-[#0B192C]'
+            }`}
+          >
+            {lang === 'ar' ? 'شركات ومصانع (SCZone & JAFZA)' : 'Enterprise Zones'}
+          </button>
+        </div>
+      </section>
+
+      {/* Executive Intro, Action Toolbar & Mode Switcher */}
       <motion.section
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.28, ease: EASE_EXPO }}
-        className="bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-4"
+        className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4"
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <AnimatedIconBadge className="w-10 h-10 rounded-xl bg-success-soft text-success shrink-0 mt-0.5">
-              <Compass className="w-5 h-5" />
+            <AnimatedIconBadge className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 shrink-0 mt-0.5">
+              {investorTier === 'micro_retail' ? (
+                <Wallet className="w-5 h-5" />
+              ) : (
+                <Compass className="w-5 h-5" />
+              )}
             </AnimatedIconBadge>
             <div className="space-y-1">
-              <h2 className="text-lg sm:text-xl font-bold text-ink">
-                {lang === 'ar'
-                  ? 'الملف الاستثماري ومحرك التوصية ومحاكي القرار'
-                  : 'Investor Profile, Decision Engine & What-If Simulator'}
+              <h2 className="text-lg sm:text-xl font-bold text-[#0B192C]">
+                {investorTier === 'micro_retail'
+                  ? lang === 'ar'
+                    ? 'مستشار المستثمر الصغير والمبتدئ (بدءًا من 10,000 ج.م)'
+                    : 'Small & Beginner Investor Advisor (Starting 10,000 EGP+)'
+                  : lang === 'ar'
+                    ? 'الملف الاستثماري ومحرك التوصية ومحاكي القرار'
+                    : 'Investor Profile, Decision Engine & What-If Simulator'}
               </h2>
-              <p className="text-xs sm:text-sm text-ink-muted leading-relaxed max-w-3xl">
-                {lang === 'ar'
-                  ? 'حدّد مواصفات مشروعك وأوزان الأولويات التسع (1–5) ليحلّل ZERRONM Invest التوصية المرجّحة، ويختبر سيناريوهات «ماذا لو؟»، ويُصدر تقرير قرار شامل من 11 قسمًا.'
-                  : 'Configure your project profile and 9 priority weights (1–5). ZERRONM Invest computes priority-weighted fit, tests What-If scenarios, and exports an 11-section decision report.'}
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-3xl">
+                {investorTier === 'micro_retail'
+                  ? lang === 'ar'
+                    ? 'أدخل ميزانيتك الفعلية وهدفك ومستوى السيولة والمخاطرة ليطابق ZERRONM Invest ميزانيتك مع القنوات التنظيمية المرخصة رسميًا فقط دون أي أرقام محفوظة أو عوائد مختلقة.'
+                    : 'Enter your actual capital, goal, liquidity need, and risk tolerance to match officially regulated vehicles with zero hardcoded returns.'
+                  : lang === 'ar'
+                    ? 'حدّد مواصفات مشروعك وأوزان الأولويات التسع (1–5) ليحلّل ZERRONM Invest التوصية المرجّحة، ويختبر سيناريوهات «ماذا لو؟»، ويُصدر تقرير قرار شامل من 11 قسمًا.'
+                    : 'Configure your project profile and 9 priority weights (1–5). ZERRONM Invest computes priority-weighted fit, tests What-If scenarios, and exports an 11-section decision report.'}
               </p>
             </div>
           </div>
@@ -973,101 +971,119 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
             <MotionButton
               type="button"
               onClick={() => window.print()}
-              className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-line hover:bg-surface-2 text-xs font-semibold text-ink whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-[#0B192C] whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Printer className="w-3.5 h-3.5 text-success" />
+              <Printer className="w-3.5 h-3.5 text-emerald-700" />
               <span>{lang === 'ar' ? 'طباعة / PDF' : 'Print / PDF'}</span>
             </MotionButton>
 
-            <MotionButton
-              type="button"
-              onClick={handleExportCsv}
-              className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-line hover:bg-surface-2 text-xs font-semibold text-ink whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5 text-success" />
-              <span>{lang === 'ar' ? 'تصدير CSV' : 'Export CSV'}</span>
-            </MotionButton>
-
-            {loadedAssessment && user ? (
+            {investorTier === 'enterprise_zone' && (
               <>
                 <MotionButton
                   type="button"
-                  disabled={saving}
-                  onClick={() => void handleSaveAssessment('update')}
-                  className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand hover:bg-slate-800 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                  onClick={handleExportCsv}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-[#0B192C] whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <Save className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>
-                    {saving
-                      ? lang === 'ar'
-                        ? 'جاري التحديث...'
-                        : 'Updating...'
-                      : lang === 'ar'
-                        ? 'تحديث التقييم'
-                        : 'Update Assessment'}
-                  </span>
+                  <Download className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>{lang === 'ar' ? 'تصدير CSV' : 'Export CSV'}</span>
                 </MotionButton>
-                <MotionButton
-                  type="button"
-                  disabled={saving}
-                  onClick={() => void handleSaveAssessment('new')}
-                  className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
-                >
-                  <BookmarkPlus className="w-3.5 h-3.5" />
-                  <span>{lang === 'ar' ? 'حفظ كنسخة جديدة' : 'Save New Copy'}</span>
-                </MotionButton>
+
+                {loadedAssessment && user ? (
+                  <>
+                    <MotionButton
+                      type="button"
+                      disabled={saving}
+                      onClick={() => void handleSaveAssessment('update')}
+                      className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B192C] hover:bg-slate-800 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                    >
+                      <Save className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>
+                        {saving
+                          ? lang === 'ar'
+                            ? 'جاري التحديث...'
+                            : 'Updating...'
+                          : lang === 'ar'
+                            ? 'تحديث التقييم'
+                            : 'Update Assessment'}
+                      </span>
+                    </MotionButton>
+                    <MotionButton
+                      type="button"
+                      disabled={saving}
+                      onClick={() => void handleSaveAssessment('new')}
+                      className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                    >
+                      <BookmarkPlus className="w-3.5 h-3.5" />
+                      <span>{lang === 'ar' ? 'حفظ كنسخة جديدة' : 'Save New Copy'}</span>
+                    </MotionButton>
+                  </>
+                ) : (
+                  <MotionButton
+                    type="button"
+                    disabled={saving}
+                    onClick={() => void handleSaveAssessment('new')}
+                    className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                  >
+                    {user ? <BookmarkPlus className="w-3.5 h-3.5" /> : <LogIn className="w-3.5 h-3.5" />}
+                    <span>
+                      {saving
+                        ? lang === 'ar'
+                          ? 'جاري الحفظ...'
+                          : 'Saving...'
+                        : user
+                          ? lang === 'ar'
+                            ? 'حفظ التقييم في المحفظة'
+                            : 'Save to Portfolio'
+                          : lang === 'ar'
+                            ? 'سجّل الدخول للحفظ'
+                            : 'Sign In to Save'}
+                    </span>
+                  </MotionButton>
+                )}
               </>
-            ) : (
-              <MotionButton
-                type="button"
-                disabled={saving}
-                onClick={() => void handleSaveAssessment('new')}
-                className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
-              >
-                {user ? <BookmarkPlus className="w-3.5 h-3.5" /> : <LogIn className="w-3.5 h-3.5" />}
-                <span>
-                  {saving
-                    ? lang === 'ar'
-                      ? 'جاري الحفظ...'
-                      : 'Saving...'
-                    : user
-                      ? lang === 'ar'
-                        ? 'حفظ التقييم في المحفظة'
-                        : 'Save to Portfolio'
-                      : lang === 'ar'
-                        ? 'سجّل الدخول للحفظ'
-                        : 'Sign In to Save'}
-                </span>
-              </MotionButton>
             )}
           </div>
         </div>
 
-        {/* Mode Switcher + Sample Scenarios */}
-        <div className="pt-3 border-t border-line-soft flex flex-col lg:flex-row lg:items-center justify-between gap-3 no-print">
+        {/* Mode Switcher + Enterprise Templates */}
+        <div className="pt-3 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3 no-print">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 p-1 bg-surface-3 rounded-xl overflow-x-auto no-scrollbar">
-              {(
-                [
-                  {
-                    id: 'analysis' as const,
-                    icon: Compass,
-                    ar: 'مشروعك والتوصية',
-                    en: 'Project & Advice',
-                  },
-                  {
-                    id: 'simulator' as const,
-                    icon: FlaskConical,
-                    ar: 'تجربة «ماذا لو؟»',
-                    en: 'What-If Simulator',
-                  },
-                  {
-                    id: 'report' as const,
-                    icon: FileText,
-                    ar: 'التقرير الكامل',
-                    en: 'Full Report',
-                  },
-                ]
+            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl overflow-x-auto no-scrollbar">
+              {(investorTier === 'micro_retail'
+                ? ([
+                    {
+                      id: 'analysis' as const,
+                      icon: Wallet,
+                      ar: 'توصية الميزانية والقنوات',
+                      en: 'Budget & Vehicle Match',
+                    },
+                    {
+                      id: 'report' as const,
+                      icon: FileText,
+                      ar: 'تقرير المستثمر الصغير',
+                      en: 'Small Investor Report',
+                    },
+                  ] as const)
+                : ([
+                    {
+                      id: 'analysis' as const,
+                      icon: Compass,
+                      ar: 'مشروعك والتوصية',
+                      en: 'Project & Advice',
+                    },
+                    {
+                      id: 'simulator' as const,
+                      icon: FlaskConical,
+                      ar: 'تجربة «ماذا لو؟»',
+                      en: 'What-If Simulator',
+                    },
+                    {
+                      id: 'report' as const,
+                      icon: FileText,
+                      ar: 'التقرير الكامل',
+                      en: 'Full Report',
+                    },
+                  ] as const)
               ).map((mode) => {
                 const Icon = mode.icon;
                 const active = viewMode === mode.id;
@@ -1082,26 +1098,26 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                       setViewMode(mode.id);
                     }}
                     className={`relative min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg whitespace-nowrap cursor-pointer ${
-                      active ? 'text-ink' : 'text-ink-muted hover:text-ink'
+                      active ? 'text-[#0B192C]' : 'text-slate-600 hover:text-[#0B192C]'
                     }`}
                   >
                     {active && <SlidingTabPill layoutId="advisorViewModePill" />}
-                    <Icon className="w-3.5 h-3.5 relative z-10 text-success" />
+                    <Icon className="w-3.5 h-3.5 relative z-10 text-emerald-700" />
                     <span className="relative z-10">{mode[lang]}</span>
                   </button>
                 );
               })}
             </div>
 
-            {viewMode === 'analysis' && (
-              <div className="inline-flex items-center p-1 bg-warn-soft border border-warn-line rounded-xl text-[11px] font-semibold">
+            {investorTier === 'enterprise_zone' && viewMode === 'analysis' && (
+              <div className="inline-flex items-center p-1 bg-amber-50 border border-amber-200 rounded-xl text-[11px] font-semibold">
                 <button
                   type="button"
                   onClick={() => toggleGuidedMode(true)}
                   className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
                     guidedMode
-                      ? 'bg-brand text-amber-300'
-                      : 'text-ink-muted hover:text-ink'
+                      ? 'bg-[#0B192C] text-amber-300'
+                      : 'text-slate-700 hover:text-[#0B192C]'
                   }`}
                 >
                   {lang === 'ar' ? 'الوضع السهل (للمبتدئين)' : 'Simple Guide'}
@@ -1111,8 +1127,8 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                   onClick={() => toggleGuidedMode(false)}
                   className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
                     !guidedMode
-                      ? 'bg-brand text-amber-300'
-                      : 'text-ink-muted hover:text-ink'
+                      ? 'bg-[#0B192C] text-amber-300'
+                      : 'text-slate-700 hover:text-[#0B192C]'
                   }`}
                 >
                   {lang === 'ar' ? 'الوضع المتقدم' : 'Advanced Form'}
@@ -1121,17 +1137,17 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
             )}
           </div>
 
-          {(!guidedMode || viewMode !== 'analysis') && (
+          {investorTier === 'enterprise_zone' && (!guidedMode || viewMode !== 'analysis') && (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold text-ink-subtle">
-                {lang === 'ar' ? 'سيناريوهات نموذجية:' : 'Sample Profiles:'}
+              <span className="text-xs font-semibold text-slate-500">
+                {lang === 'ar' ? 'قوالب قطاعات (بدون أرقام محفوظة):' : 'Sector Templates (No Saved Budgets):'}
               </span>
               {PRESET_SCENARIOS.map((preset) => (
                 <MotionButton
                   key={preset.id}
                   type="button"
                   onClick={() => applyPreset(preset)}
-                  className="min-h-[36px] px-3 py-1.5 rounded-lg bg-surface-2 hover:bg-brand text-ink hover:text-white border border-line text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="min-h-[36px] px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-[#0B192C] text-[#0B192C] hover:text-white border border-slate-200 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {preset.label[lang]}
                 </MotionButton>
@@ -1145,55 +1161,481 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
         <motion.div
           initial={{ opacity: 0, y: -6 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-success-soft border border-success-line rounded-xl p-3.5 flex items-center gap-2.5 text-xs sm:text-sm text-success-ink"
+          className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 flex items-center gap-2.5 text-xs sm:text-sm text-emerald-900"
         >
-          <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
+          <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
           <span>{saveNotice}</span>
         </motion.div>
       )}
 
       {saveError && (
-        <div className="bg-danger-soft border border-danger-line rounded-xl p-3.5 text-xs sm:text-sm text-danger-ink">
+        <div className="bg-red-50 border border-red-200 rounded-xl p-3.5 text-xs sm:text-sm text-red-900">
           {saveError}
         </div>
       )}
 
-      {/* VIEW MODE 3: 11-SECTION DECISION REPORT */}
+      {/* VIEW MODE 3: DECISION REPORT (SUPPORTS BOTH MICRO_RETAIL & ENTERPRISE_ZONE) */}
       {viewMode === 'report' && (
-        gateCard ?? (
-          <DeferredBlock height={640}>
-            <DecisionReportViewLazy
-              lang={lang}
-              input={input}
-              result={result}
-              onNavigate={onNavigate}
-              onOpenInCalculator={(seed) =>
-                onOpenInCalculator(
-                  seed === result.calculatorSeed ? resolvedCalculatorSeed : seed
-                )
-              }
-            />
-          </DeferredBlock>
-        )
+        <DecisionReportView
+          lang={lang}
+          input={input}
+          result={result}
+          onNavigate={onNavigate}
+          onOpenInCalculator={(seed) =>
+            onOpenInCalculator(
+              seed === result.calculatorSeed ? resolvedCalculatorSeed : seed
+            )
+          }
+        />
       )}
 
-      {/* VIEW MODE 2: WHAT-IF DECISION SIMULATOR */}
-      {viewMode === 'simulator' && (
+      {/* MICRO_RETAIL: SMALL & BEGINNER INVESTOR ADVISOR */}
+      {investorTier === 'micro_retail' && viewMode !== 'report' && (
+        <div className="space-y-6">
+          <div className="grid lg:grid-cols-12 gap-6 items-start">
+            {/* Micro Investor Input Form */}
+            <section className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+              <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+                <span className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 inline-flex items-center justify-center">
+                  <Wallet className="w-4 h-4" />
+                </span>
+                <div>
+                  <h3 className="text-sm sm:text-base font-bold text-[#0B192C]">
+                    {lang === 'ar' ? 'بيانات ميزانيتك وأهدافك' : 'Your Budget & Preferences'}
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    {lang === 'ar'
+                      ? 'لا توجد أرقام مفروضة — أدخل المبلغ الفعلي المتاح معك'
+                      : 'No assumed amounts — enter your actual available capital'}
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  {lang === 'ar' ? 'اسم المستثمر أو الخطة (اختياري)' : 'Investor or Plan Name (optional)'}
+                </label>
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={microProfile.investorName}
+                  onChange={(e) =>
+                    setMicroProfile((prev) => ({ ...prev, investorName: e.target.value }))
+                  }
+                  placeholder={lang === 'ar' ? 'مثال: خطة ادخار واستثمار 2026' : 'e.g., Personal Savings Plan 2026'}
+                  className="w-full min-h-[42px] px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div className="col-span-2">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    {lang === 'ar' ? 'المبلغ المتاح للاستثمار' : 'Available Capital'}
+                  </label>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    step={1000}
+                    value={microBudgetDraft}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setMicroBudgetDraft(raw);
+                      const val = Number(raw);
+                      if (raw.trim() === '') {
+                        setMicroProfile((prev) => ({ ...prev, budgetAmount: 0 }));
+                      } else if (Number.isFinite(val) && val >= 0) {
+                        setMicroProfile((prev) => ({ ...prev, budgetAmount: val }));
+                      }
+                    }}
+                    placeholder={lang === 'ar' ? 'مثال: 10000' : 'e.g., 10000'}
+                    className="w-full min-h-[42px] px-3 py-2 text-xs sm:text-sm font-mono-num border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    {lang === 'ar' ? 'العملة' : 'Currency'}
+                  </label>
+                  <select
+                    value={microProfile.currency}
+                    onChange={(e) =>
+                      setMicroProfile((prev) => ({
+                        ...prev,
+                        currency: e.target.value as CurrencyCode,
+                      }))
+                    }
+                    className="w-full min-h-[42px] px-3 py-2 text-xs font-mono-num border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
+                  >
+                    <option value="EGP">EGP</option>
+                    <option value="AED">AED</option>
+                    <option value="USD">USD</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMicroProfile((prev) => ({ ...prev, budgetAmount: 10000, currency: 'EGP' }));
+                    setMicroBudgetDraft('10000');
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-[11px] font-semibold text-amber-900 cursor-pointer"
+                >
+                  {lang === 'ar' ? 'تطبيق 10,000 ج.م كميزانية' : 'Set 10,000 EGP'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMicroProfile((prev) => ({ ...prev, budgetAmount: 25000, currency: 'EGP' }));
+                    setMicroBudgetDraft('25000');
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                >
+                  {lang === 'ar' ? 'تطبيق 25,000 ج.م (حد أذون الخزانة)' : 'Set 25,000 EGP (T-Bill min)'}
+                </button>
+              </div>
+
+              {microProfile.currency === 'EGP' &&
+                microProfile.budgetAmount > 0 &&
+                microProfile.budgetAmount < 25000 && (
+                  <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-950 leading-relaxed flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                    <span>
+                      {lang === 'ar'
+                        ? 'ملاحظة تنظيمية: أذون الخزانة المصرية تشترط حدًا أدنى 25,000 ج.م ومضاعفاتها، لذا يُظهر المحرك بدائل تبدأ فعليًا من أقل من ذلك (الشهادات البنكية، الصناديق النقدية بالـ FRA، أو الذهب المدموغ).'
+                        : 'Regulatory note: Egyptian T-Bills require a 25,000 EGP minimum, so alternatives available below 25,000 EGP (Bank CDs, FRA Money Market Funds, Hallmarked Gold) are prioritized.'}
+                    </span>
+                  </div>
+                )}
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  {lang === 'ar' ? 'الهدف الأساسي من الاستثمار' : 'Primary Investment Goal'}
+                </label>
+                <select
+                  value={microProfile.goal}
+                  onChange={(e) =>
+                    setMicroProfile((prev) => ({ ...prev, goal: e.target.value as MicroGoalId }))
+                  }
+                  className="w-full min-h-[42px] px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
+                >
+                  <option value="capital_preservation_income">
+                    {lang === 'ar' ? 'حفظ رأس المال وعائد دوري ثابت' : 'Capital Preservation & Regular Income'}
+                  </option>
+                  <option value="balanced_growth">
+                    {lang === 'ar' ? 'نمو متوازن بسيولة مرنة' : 'Balanced Growth & Flexible Liquidity'}
+                  </option>
+                  <option value="inflation_hedge">
+                    {lang === 'ar' ? 'التحوط ضد التضخم وحفظ القوة الشرائية' : 'Inflation Hedge & Value Preservation'}
+                  </option>
+                  <option value="micro_business_launch">
+                    {lang === 'ar' ? 'بدء مشروع تجاري أو خدمي صغير' : 'Launch a Micro Business / Venture'}
+                  </option>
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    {lang === 'ar' ? 'احتياج السيولة (متى تحتاج المال؟)' : 'Liquidity Horizon'}
+                  </label>
+                  <select
+                    value={microProfile.liquidityNeed}
+                    onChange={(e) =>
+                      setMicroProfile((prev) => ({
+                        ...prev,
+                        liquidityNeed: e.target.value as MicroLiquidityId,
+                      }))
+                    }
+                    className="w-full min-h-[42px] px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50"
+                  >
+                    <option value="anytime">{lang === 'ar' ? 'سحب في أي وقت / يوميًا' : 'Anytime / Daily'}</option>
+                    <option value="short_6_12m">{lang === 'ar' ? 'من 6 إلى 12 شهرًا' : '6–12 Months'}</option>
+                    <option value="long_3y_plus">{lang === 'ar' ? '3 سنوات فأكثر' : '3+ Years'}</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    {lang === 'ar' ? 'تحمّل المخاطرة' : 'Risk Tolerance'}
+                  </label>
+                  <select
+                    value={microProfile.riskTolerance}
+                    onChange={(e) =>
+                      setMicroProfile((prev) => ({
+                        ...prev,
+                        riskTolerance: e.target.value as MicroRiskTolerance,
+                      }))
+                    }
+                    className="w-full min-h-[42px] px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50"
+                  >
+                    <option value="low">{lang === 'ar' ? 'منخفض (أولوية الأمان)' : 'Low (Safety First)'}</option>
+                    <option value="moderate">{lang === 'ar' ? 'متوسط ومتوازن' : 'Moderate'}</option>
+                    <option value="high">{lang === 'ar' ? 'مرتفع (مشروع/نمو)' : 'High (Growth/Business)'}</option>
+                  </select>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setMicroProfile((prev) => ({
+                    ...prev,
+                    wantsIslamicSharia: !prev.wantsIslamicSharia,
+                  }))
+                }
+                className={`w-full min-h-[40px] flex items-center gap-2.5 px-3 py-2 rounded-xl border text-xs text-start transition-colors cursor-pointer ${
+                  microProfile.wantsIslamicSharia
+                    ? 'bg-emerald-50 border-emerald-300 text-[#0B192C]'
+                    : 'bg-slate-50 border-slate-200 text-slate-600'
+                }`}
+              >
+                {microProfile.wantsIslamicSharia ? (
+                  <CheckSquare className="w-4 h-4 text-emerald-700 shrink-0" />
+                ) : (
+                  <Square className="w-4 h-4 text-slate-400 shrink-0" />
+                )}
+                <span>
+                  {lang === 'ar'
+                    ? 'تفضيل الأوعية المتوافقة مع الضوابط الشرعية'
+                    : 'Prefer Sharia-Compliant Vehicles'}
+                </span>
+              </button>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  {lang === 'ar' ? 'فكرة مشروع صغير أو ملاحظات (اختياري)' : 'Small Business Idea or Notes (optional)'}
+                </label>
+                <textarea
+                  rows={2}
+                  maxLength={400}
+                  value={microProfile.businessIdea}
+                  onChange={(e) =>
+                    setMicroProfile((prev) => ({ ...prev, businessIdea: e.target.value }))
+                  }
+                  placeholder={
+                    lang === 'ar'
+                      ? 'مثال: تجارة إلكترونية في مستلزمات التعبئة أو ادخار منتظم لشراء شهادة...'
+                      : 'e.g., E-commerce packaging resale or monthly savings toward a CD...'
+                  }
+                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
+                />
+              </div>
+
+              <div className="pt-2 border-t border-slate-100 grid grid-cols-2 gap-2.5">
+                <MotionButton
+                  type="button"
+                  onClick={() => onNavigate('calculator')}
+                  className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#0B192C] text-xs font-bold cursor-pointer"
+                >
+                  <Calculator className="w-3.5 h-3.5" />
+                  <span>{lang === 'ar' ? 'حاسبة العائد والتضخم' : 'Yield Calculator'}</span>
+                </MotionButton>
+                <MotionButton
+                  type="button"
+                  onClick={() => setViewMode('report')}
+                  className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#0B192C] hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+                >
+                  <FileText className="w-3.5 h-3.5 text-emerald-300" />
+                  <span>{lang === 'ar' ? 'فتح التقرير الكامل' : 'Open Full Report'}</span>
+                </MotionButton>
+              </div>
+            </section>
+
+            {/* Right: Evaluated Regulated Channels */}
+            <div className="lg:col-span-7 space-y-4">
+              {microProfile.budgetAmount <= 0 && (
+                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs sm:text-sm text-slate-700 leading-relaxed flex items-start gap-2.5">
+                  <Info className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                  <span>
+                    {lang === 'ar'
+                      ? 'لم تدخل مبلغ رأس المال بعد — تُرتَّب القنوات أدناه حسب هدفك والسيولة والمخاطرة، وعند إدخال المبلغ (مثل 10,000 ج.م) سيتم فحص الحد الأدنى القانوني لكل أداة تلقائيًا.'
+                      : 'No capital entered yet — vehicles below are ranked by your goal, liquidity, and risk. Enter your amount (e.g., 10,000 EGP) to validate official minimum thresholds.'}
+                  </span>
+                </div>
+              )}
+
+              {microEvaluations.map((ev, index) => (
+                <article
+                  key={ev.channel.id}
+                  className={`rounded-2xl border p-5 space-y-3 ${
+                    index === 0 && ev.eligibleForBudget
+                      ? 'bg-[#0B192C] text-white border-slate-800'
+                      : 'bg-white border-slate-200 text-[#0B192C]'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                        <span
+                          className={
+                            index === 0 && ev.eligibleForBudget
+                              ? 'text-amber-300'
+                              : 'text-emerald-700'
+                          }
+                        >
+                          #{index + 1} · {ev.channel.regulator[lang]}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span
+                          className={
+                            ev.eligibleForBudget
+                              ? index === 0
+                                ? 'text-emerald-300'
+                                : 'text-emerald-700'
+                              : 'text-amber-600'
+                          }
+                        >
+                          {ev.eligibleForBudget
+                            ? lang === 'ar'
+                              ? 'مؤهل لميزانيتك'
+                              : 'Eligible for Budget'
+                            : lang === 'ar'
+                              ? 'أقل من الحد الأدنى الرسمي'
+                              : 'Below Official Minimum'}
+                        </span>
+                      </div>
+                      <h4 className="text-base font-bold">{ev.channel.name[lang]}</h4>
+                    </div>
+
+                    <div
+                      className={`px-3 py-1.5 rounded-xl text-xs font-mono-num font-bold ${
+                        index === 0 && ev.eligibleForBudget
+                          ? 'bg-white/10 text-amber-300 border border-white/15'
+                          : 'bg-slate-100 text-[#0B192C]'
+                      }`}
+                    >
+                      {ev.fitScore}/100
+                    </div>
+                  </div>
+
+                  <p
+                    className={`text-xs leading-relaxed ${
+                      index === 0 && ev.eligibleForBudget ? 'text-slate-200' : 'text-slate-700'
+                    }`}
+                  >
+                    {ev.eligibilityReason[lang]}
+                  </p>
+
+                  <div className="grid sm:grid-cols-2 gap-2.5 text-xs">
+                    <div
+                      className={`rounded-xl p-3 border ${
+                        index === 0 && ev.eligibleForBudget
+                          ? 'bg-white/5 border-white/10 text-slate-200'
+                          : 'bg-slate-50 border-slate-200 text-slate-700'
+                      }`}
+                    >
+                      <p className="font-bold mb-0.5">
+                        {lang === 'ar' ? 'الحد الأدنى والسيولة:' : 'Minimum & Liquidity:'}
+                      </p>
+                      <p>
+                        {ev.channel.minAmountNote[lang]} — {ev.channel.liquiditySummary[lang]}
+                      </p>
+                    </div>
+                    <div
+                      className={`rounded-xl p-3 border ${
+                        index === 0 && ev.eligibleForBudget
+                          ? 'bg-white/5 border-white/10 text-slate-200'
+                          : 'bg-slate-50 border-slate-200 text-slate-700'
+                      }`}
+                    >
+                      <p className="font-bold mb-0.5">
+                        {lang === 'ar' ? 'المعاملة الضريبية والتحقق:' : 'Tax & Regulation:'}
+                      </p>
+                      <p>{ev.channel.taxTreatment[lang]}</p>
+                    </div>
+                  </div>
+
+                  <div
+                    className={`rounded-xl p-3 text-xs flex flex-wrap items-center justify-between gap-2 ${
+                      index === 0 && ev.eligibleForBudget
+                        ? 'bg-amber-500/15 border border-amber-400/30 text-amber-100'
+                        : 'bg-amber-50/70 border border-amber-200 text-amber-950'
+                    }`}
+                  >
+                    <span>
+                      <strong>{lang === 'ar' ? 'تنبيه:' : 'Caution:'}</strong> {ev.keyCaution[lang]}
+                    </span>
+                    <a
+                      href={ev.channel.officialUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`inline-flex items-center gap-1 font-bold hover:underline shrink-0 ${
+                        index === 0 && ev.eligibleForBudget ? 'text-amber-300' : 'text-emerald-800'
+                      }`}
+                    >
+                      <span>{lang === 'ar' ? 'البوابة الرسمية' : 'Official Portal'}</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+
+          <SmartAICopilotCard
+            lang={lang}
+            moduleContext="micro_investor_advisor"
+            titleAr="المحلل الذكي للمستثمر الصغير والمبتدئ (بحث حي في المصادر الرسمية)"
+            titleEn="Small & Beginner Investor AI Copilot (Live Official Portal Lookup)"
+            subtitleAr="اسأل عن كيفية توزيع ميزانيتك الفعلية أو استعلم مباشرًة عن أحدث عوائد البنوك وأذون الخزانة وأسعار الذهب والضوابط القانونية."
+            subtitleEn="Ask how to structure your actual budget or pull live official CBE bank rates, Ministry of Finance T-Bills, or gold references."
+            userInputsSummary={microInputsSummary}
+            officialLookupTopics={[
+              {
+                labelAr: 'فائدة البنك المركزي وشهادات البنوك المصرية اليوم',
+                labelEn: 'Live CBE Policy Rate & Egypt Bank CDs',
+                topic: 'Central Bank of Egypt CBE current policy interest rate and NBE Banque Misr certificates of deposit yield',
+              },
+              {
+                labelAr: 'أذون الخزانة المصرية اليوم وضريبة 20%',
+                labelEn: 'Egypt T-Bills Auctions & 20% Tax',
+                topic: 'Egypt Ministry of Finance CBE treasury bills latest auction yields 25000 EGP minimum and 20% withholding tax',
+              },
+              {
+                labelAr: 'سعر جرام الذهب عيار 24 و21 وصناديق الذهب',
+                labelEn: 'Egypt Gold Prices & FRA Gold Funds',
+                topic: 'Egypt official 24k 21k gold gram price today and FRA regulated gold investment funds',
+              },
+              {
+                labelAr: 'خيارات الادخار المرخصة بالدرهم في الإمارات',
+                labelEn: 'UAE CBUAE Retail Savings & National Bonds',
+                topic: 'UAE CBUAE retail savings certificates and National Bonds Sukuk options for small investors',
+              },
+            ]}
+            quickPrompts={[
+              {
+                ar: 'معايا الميزانية المدخلة حاليًا — ما التوزيع الآمن بين السيولة والعائد بدون مخاطر غير مبررة؟',
+                en: 'Given my entered budget, how do I balance liquidity and regulated yield safely?',
+                verifyWithSearch: true,
+              },
+              {
+                ar: 'لو بدأت مشروعًا صغيرًا عبر جهاز تنمية المشروعات، ما المستندات والتمويل الرسمي المتاح؟',
+                en: 'What official MSMEDA financing and licensing steps apply to a micro enterprise?',
+                verifyWithSearch: true,
+              },
+            ]}
+          />
+        </div>
+      )}
+
+      {/* VIEW MODE 2: WHAT-IF DECISION SIMULATOR (ENTERPRISE ZONE) */}
+      {investorTier === 'enterprise_zone' && viewMode === 'simulator' && (
         <div className="space-y-6">
           {/* Quick One-Click Test Scenarios */}
-          <section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line-soft pb-3">
+          <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2.5">
-                <AnimatedIconBadge className="w-9 h-9 rounded-xl bg-success-soft text-success">
+                <AnimatedIconBadge className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700">
                   <FlaskConical className="w-4 h-4" />
                 </AnimatedIconBadge>
                 <div>
-                  <h3 className="text-base font-bold text-ink">
+                  <h3 className="text-base font-bold text-[#0B192C]">
                     {lang === 'ar'
                       ? 'محاكي القرار «ماذا لو؟» — مقارنة السيناريو الأساسي بالسيناريو المعدّل'
                       : 'What-If Decision Simulator — Baseline vs. Mutated Scenario'}
                   </h3>
-                  <p className="text-xs text-ink-subtle">
+                  <p className="text-xs text-slate-500">
                     {lang === 'ar'
                       ? 'جرّب تغيير رأس المال أو النشاط أو الأسواق أو الأولويات وشاهد أثر ذلك فورًا على انعكاس القرار والحوافز.'
                       : 'Test CAPEX, sector, market, or priority mutations to observe live verdict flips and shifted incentives.'}
@@ -1206,15 +1648,15 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                   setBaselineInput({ ...input });
                   setWhatIfInput({ ...input });
                 }}
-                className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-line hover:bg-surface-2 text-xs font-semibold text-ink shrink-0 cursor-pointer"
+                className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-[#0B192C] shrink-0 cursor-pointer"
               >
-                <RefreshCw className="w-3.5 h-3.5 text-success" />
+                <RefreshCw className="w-3.5 h-3.5 text-emerald-700" />
                 <span>{lang === 'ar' ? 'مزامنة مع ملفي النشط' : 'Sync with Active Profile'}</span>
               </MotionButton>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold text-ink-subtle">
+              <span className="text-xs font-semibold text-slate-500">
                 {lang === 'ar' ? 'اختبارات سريعة بضغطة واحدة:' : 'One-Click Sensitivity Tests:'}
               </span>
               {[
@@ -1228,7 +1670,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                   key={btn.id}
                   type="button"
                   onClick={() => runQuickWhatIf(btn.id)}
-                  className="min-h-[36px] px-3 py-1.5 rounded-xl bg-surface-2 hover:bg-brand hover:text-white text-ink border border-line text-xs font-semibold transition-colors cursor-pointer"
+                  className="min-h-[36px] px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-[#0B192C] hover:text-white text-[#0B192C] border border-slate-200 text-xs font-semibold transition-colors cursor-pointer"
                 >
                   {btn[lang]}
                 </MotionButton>
@@ -1238,14 +1680,14 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
 
           <div className="grid lg:grid-cols-12 gap-6 items-start">
             {/* Scenario B Mutation Controls */}
-            <section className="lg:col-span-5 bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-4">
-              <h4 className="text-sm font-bold text-ink border-b border-line-soft pb-2.5">
+            <section className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+              <h4 className="text-sm font-bold text-[#0B192C] border-b border-slate-100 pb-2.5">
                 {lang === 'ar' ? 'تعديل متغيرات سيناريو المحاكاة (B)' : 'Edit What-If Scenario (B) Parameters'}
               </h4>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-ink-muted mb-1">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
                     {lang === 'ar' ? 'النشاط الاقتصادي (B)' : 'Activity (Scenario B)'}
                   </label>
                   <select
@@ -1256,7 +1698,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                         activityId: e.target.value as ActivityId,
                       }))
                     }
-                    className="w-full min-h-[42px] px-3 py-2 text-xs border border-line rounded-xl bg-surface-2"
+                    className="w-full min-h-[42px] px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50"
                   >
                     {ELIGIBLE_ACTIVITIES_DATA.map((a) => (
                       <option key={a.id} value={a.id}>
@@ -1267,7 +1709,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-ink-muted mb-1">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
                     {lang === 'ar' ? 'البنية التحتية والموانئ (B)' : 'Infrastructure & Port Need (B)'}
                   </label>
                   <select
@@ -1278,7 +1720,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                         infrastructureNeed: e.target.value as InfrastructureNeedId,
                       }))
                     }
-                    className="w-full min-h-[42px] px-3 py-2 text-xs border border-line rounded-xl bg-surface-2"
+                    className="w-full min-h-[42px] px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50"
                   >
                     {(Object.keys(UI_TEXT.infrastructureNeeds) as InfrastructureNeedId[]).map(
                       (infraId) => (
@@ -1293,19 +1735,24 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-ink-muted mb-1">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
                     {lang === 'ar' ? 'رأس المال USD (B)' : 'CAPEX USD (B)'}
                   </label>
                   <input
                     type="number"
-                    min={10000}
-                    step={500000}
+                    min={0}
+                    step={100000}
                     value={whatIfCapexDraft}
+                    placeholder={lang === 'ar' ? 'أدخل رأس المال بالدولار' : 'Enter CAPEX in USD'}
                     onChange={(e) => {
                       const raw = e.target.value;
                       setWhatIfCapexDraft(raw);
+                      if (raw.trim() === '') {
+                        setWhatIfInput((prev) => ({ ...prev, capexUsd: 0 }));
+                        return;
+                      }
                       const parsedVal = Number(raw);
-                      if (raw.trim().length > 0 && Number.isFinite(parsedVal) && parsedVal >= 10000) {
+                      if (Number.isFinite(parsedVal) && parsedVal >= 0) {
                         setWhatIfInput((prev) => ({
                           ...prev,
                           capexUsd: parsedVal,
@@ -1313,17 +1760,21 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                       }
                     }}
                     onBlur={() => {
+                      if (whatIfCapexDraft.trim() === '') {
+                        setWhatIfInput((prev) => ({ ...prev, capexUsd: 0 }));
+                        return;
+                      }
                       const parsedVal = Number(whatIfCapexDraft);
                       const normalized =
-                        Number.isFinite(parsedVal) && parsedVal >= 10000 ? parsedVal : 10000;
-                      setWhatIfCapexDraft(String(normalized));
+                        Number.isFinite(parsedVal) && parsedVal >= 0 ? parsedVal : 0;
+                      setWhatIfCapexDraft(normalized > 0 ? String(normalized) : '');
                       setWhatIfInput((prev) => ({ ...prev, capexUsd: normalized }));
                     }}
-                    className="w-full min-h-[42px] px-3 py-2 text-xs font-mono-num border border-line rounded-xl bg-surface-2"
+                    className="w-full min-h-[42px] px-3 py-2 text-xs font-mono-num border border-slate-200 rounded-xl bg-slate-50"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-ink-muted mb-1">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
                     {lang === 'ar' ? 'أولوية الضريبة (B)' : 'Tax Priority (B)'}
                   </label>
                   <select
@@ -1334,7 +1785,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                         taxPriority: e.target.value as InvestorProjectInput['taxPriority'],
                       }))
                     }
-                    className="w-full min-h-[42px] px-3 py-2 text-xs border border-line rounded-xl bg-surface-2"
+                    className="w-full min-h-[42px] px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50"
                   >
                     <option value="capex_deduction">{lang === 'ar' ? 'خصم 50% CAPEX' : '50% CAPEX Deduction'}</option>
                     <option value="ongoing_zero_qualifying">{lang === 'ar' ? '0% مستمر مؤهل' : '0% Qualifying Tax'}</option>
@@ -1344,7 +1795,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-ink-muted">
+                <label className="block text-xs font-semibold text-slate-600">
                   {lang === 'ar' ? 'الأسواق المستهدفة (B)' : 'Target Markets (B)'}
                 </label>
                 <div className="flex flex-wrap gap-1.5">
@@ -1368,8 +1819,8 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                         }
                         className={`min-h-[34px] px-2.5 py-1 rounded-lg border text-[11px] font-medium cursor-pointer ${
                           active
-                            ? 'bg-brand text-white border-brand'
-                            : 'bg-surface-2 text-ink-muted border-line'
+                            ? 'bg-[#0B192C] text-white border-[#0B192C]'
+                            : 'bg-slate-50 text-slate-600 border-slate-200'
                         }`}
                       >
                         {t(m.label, lang)}
@@ -1381,7 +1832,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-ink-muted mb-1">
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
                       {lang === 'ar' ? 'حجم المشروع (B)' : 'Project Scale (B)'}
                     </label>
                     <select
@@ -1392,7 +1843,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                           projectScale: e.target.value as ProjectScaleId,
                         }))
                       }
-                      className="w-full min-h-[42px] px-3 py-2 text-xs border border-line rounded-xl bg-surface-2"
+                      className="w-full min-h-[42px] px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50"
                     >
                       {(['small_medium', 'large', 'mega_strategic'] as const).map((sc) => (
                         <option key={sc} value={sc}>
@@ -1402,31 +1853,34 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-ink-muted mb-1">
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
                       {lang === 'ar' ? 'العمالة المتوقعة (B)' : 'Expected Jobs (B)'}
                     </label>
                     <input
                       type="number"
-                      min={1}
+                      min={0}
                       max={50000}
                       value={whatIfInput.expectedJobs > 0 ? whatIfInput.expectedJobs : ''}
-                      placeholder={lang === 'ar' ? 'غير محددة' : 'Not specified'}
+                      placeholder="0"
                       onChange={(e) => {
                         const raw = e.target.value;
+                        if (raw.trim() === '') {
+                          setWhatIfInput((prev) => ({ ...prev, expectedJobs: 0 }));
+                          return;
+                        }
                         const val = Math.round(Number(raw));
                         setWhatIfInput((prev) => ({
                           ...prev,
-                          expectedJobs:
-                            raw.trim().length === 0 || !Number.isFinite(val) || val < 0 ? 0 : val,
+                          expectedJobs: Number.isFinite(val) ? Math.max(0, val) : 0,
                         }));
                       }}
-                      className="w-full min-h-[42px] px-3 py-2 text-xs font-mono-num border border-line rounded-xl bg-surface-2"
+                      className="w-full min-h-[42px] px-3 py-2 text-xs font-mono-num border border-slate-200 rounded-xl bg-slate-50"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-ink-muted mb-1">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
                     {lang === 'ar' ? 'الهدف التشغيلي (B)' : 'Primary Objective (B)'}
                   </label>
                   <select
@@ -1437,7 +1891,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                         primaryGoal: e.target.value as PrimaryGoalId,
                       }))
                     }
-                    className="w-full min-h-[42px] px-3 py-2 text-xs border border-line rounded-xl bg-surface-2"
+                    className="w-full min-h-[42px] px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50"
                   >
                     {PRIMARY_GOALS.map((g) => (
                       <option key={g.id} value={g.id}>
@@ -1447,15 +1901,15 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                   </select>
                 </div>
 
-                <div className="space-y-2 pt-2 border-t border-line-soft">
-                  <p className="text-xs font-semibold text-ink-muted">
+                <div className="space-y-2 pt-2 border-t border-slate-100">
+                  <p className="text-xs font-semibold text-slate-600">
                     {lang === 'ar' ? 'تعديل أوزان الأولويات الحاسمة (B):' : 'Adjust Key Priority Weights (B):'}
                   </p>
                   {(['tax', 'logistics', 'operating_costs', 'market_access', 'infrastructure'] as const).map((pk) => {
                     const currentW = (whatIfInput.priorities ?? DEFAULT_PRIORITIES)[pk] ?? 3;
                     return (
                       <div key={pk} className="flex items-center justify-between gap-2 text-xs">
-                        <span className="text-ink-muted font-medium">{t(UI_TEXT.priorities[pk], lang)}</span>
+                        <span className="text-slate-700 font-medium">{t(UI_TEXT.priorities[pk], lang)}</span>
                         <div className="flex items-center gap-1">
                           {[1, 2, 3, 4, 5].map((w) => (
                             <button
@@ -1474,7 +1928,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                               className={`w-7 h-7 rounded-md text-xs font-mono-num font-bold cursor-pointer ${
                                 currentW === w
                                   ? 'bg-emerald-700 text-white'
-                                  : 'bg-surface-3 text-ink-muted hover:bg-surface-3'
+                                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                               }`}
                             >
                               {w}
@@ -1496,14 +1950,14 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                   }
                   className={`w-full min-h-[40px] flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-medium cursor-pointer ${
                     whatIfInput.needsSeaAirCorridor
-                      ? 'bg-success-soft border-success-line text-ink'
-                      : 'bg-surface-2 border-line text-ink-muted'
+                      ? 'bg-emerald-50 border-emerald-300 text-[#0B192C]'
+                      : 'bg-slate-50 border-slate-200 text-slate-600'
                   }`}
                 >
                   {whatIfInput.needsSeaAirCorridor ? (
-                    <CheckSquare className="w-4 h-4 text-success shrink-0" />
+                    <CheckSquare className="w-4 h-4 text-emerald-700 shrink-0" />
                   ) : (
-                    <Square className="w-4 h-4 text-ink-subtle shrink-0" />
+                    <Square className="w-4 h-4 text-slate-400 shrink-0" />
                   )}
                   <span>{lang === 'ar' ? 'تفعيل شرط الربط البحري-الجوي (Sea-Air)' : 'Require Sea-Air Corridor'}</span>
                 </button>
@@ -1529,7 +1983,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                     type="button"
                     disabled={simSaving}
                     onClick={() => void handleSaveSimulation()}
-                    className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-brand hover:bg-brand-3 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                    className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-[#0B192C] hover:bg-[#13294B] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                   >
                     <BookmarkPlus className="w-4 h-4 text-amber-300" />
                     <span>
@@ -1551,7 +2005,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
 
             {/* Simulator Comparison Output */}
             <div className="lg:col-span-7 space-y-5">
-              <section className="bg-brand text-white rounded-2xl p-6 border border-slate-800 space-y-4">
+              <section className="bg-[#0B192C] text-white rounded-2xl p-6 border border-slate-800 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="space-y-1">
                     <span className="text-xs font-semibold text-emerald-300">
@@ -1566,7 +2020,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                     <h4 className="text-lg font-bold text-white">
                       {lang === 'ar' ? 'الأساس: ' : 'Baseline: '}
                       {simComparison.baseline.recommendedZone.toUpperCase()}
-                      <span className="mx-2 text-ink-subtle">→</span>
+                      <span className="mx-2 text-slate-400">→</span>
                       {lang === 'ar' ? 'المحاكاة: ' : 'What-If: '}
                       <span className="text-emerald-300">
                         {simComparison.simulated.recommendedZone.toUpperCase()}
@@ -1574,15 +2028,15 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                     </h4>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3 bg-brand-2 border border-slate-700 rounded-xl p-3 text-xs">
+                  <div className="grid grid-cols-2 gap-3 bg-[#11233D] border border-slate-700 rounded-xl p-3 text-xs">
                     <div>
-                      <p className="text-ink-subtle">Δ SCZone</p>
+                      <p className="text-slate-400">Δ SCZone</p>
                       <p className="text-lg font-bold font-mono-num text-white">
                         {simComparison.sczoneDelta >= 0 ? `+${simComparison.sczoneDelta}` : simComparison.sczoneDelta}
                       </p>
                     </div>
                     <div className="border-s border-slate-700 ps-3">
-                      <p className="text-ink-subtle">Δ JAFZA</p>
+                      <p className="text-slate-400">Δ JAFZA</p>
                       <p className="text-lg font-bold font-mono-num text-emerald-300">
                         {simComparison.jafzaDelta >= 0 ? `+${simComparison.jafzaDelta}` : simComparison.jafzaDelta}
                       </p>
@@ -1597,21 +2051,29 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                 </div>
               </section>
 
-              <section className="bg-surface border border-line rounded-2xl p-5 space-y-4">
-                <h4 className="text-sm font-bold text-ink">
+              <section className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
+                <h4 className="text-sm font-bold text-[#0B192C]">
                   {lang === 'ar' ? 'مقارنة الدرجات الإجمالية بين السيناريوهين' : 'Baseline vs. What-If Total Score Comparison'}
                 </h4>
-                <DeferredBlock height={208}>
-                  <div className="h-52 w-full" dir="ltr">
-                    <SimulatorChart data={simulatorChartData} maxScore={100} barSize={44} />
-                  </div>
-                </DeferredBlock>
+                <div className="h-52 w-full" dir="ltr">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={simulatorChartData} margin={{ top: 8, right: 12, left: 0, bottom: 5 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                      <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#334155' }} />
+                      <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#475569' }} />
+                      <Tooltip />
+                      <Legend wrapperStyle={{ fontSize: '12px' }} />
+                      <Bar dataKey="SCZone" fill="#0B192C" radius={[4, 4, 0, 0]} maxBarSize={44} />
+                      <Bar dataKey="JAFZA" fill="#15803D" radius={[4, 4, 0, 0]} maxBarSize={44} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
 
                 <div className="grid sm:grid-cols-2 gap-3 text-xs">
                   {simComparison.criterionDeltas.map((cd) => (
-                    <div key={cd.id} className="bg-surface-2 border border-line rounded-xl p-3 flex items-center justify-between gap-2">
-                      <span className="font-semibold text-ink">{t(cd.label, lang)}</span>
-                      <span className="font-mono-num text-ink-muted">
+                    <div key={cd.id} className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#0B192C]">{t(cd.label, lang)}</span>
+                      <span className="font-mono-num text-slate-600">
                         SCZ {cd.sczoneDelta >= 0 ? `+${cd.sczoneDelta}` : cd.sczoneDelta} · JAF {cd.jafzaDelta >= 0 ? `+${cd.jafzaDelta}` : cd.jafzaDelta}
                       </span>
                     </div>
@@ -1620,17 +2082,17 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
               </section>
 
               {simComparison.shiftedIncentives.length > 0 && (
-                <section className="bg-surface border border-line rounded-2xl p-5 space-y-3">
-                  <h4 className="text-sm font-bold text-ink">
+                <section className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
+                  <h4 className="text-sm font-bold text-[#0B192C]">
                     {lang === 'ar' ? 'الحوافز التي تغير انطباقها في هذا السيناريو' : 'Incentives Whose Eligibility Shifted'}
                   </h4>
                   <div className="space-y-2 text-xs">
                     {simComparison.shiftedIncentives.map((sh) => (
-                      <div key={sh.incentiveId} className="bg-warn-soft/60 border border-warn-line rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-semibold text-ink">
+                      <div key={sh.incentiveId} className="bg-amber-50/60 border border-amber-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-[#0B192C]">
                           {sh.zoneId.toUpperCase()} · {t(sh.name, lang)}
                         </span>
-                        <span className="font-mono-num text-warn-ink font-semibold">
+                        <span className="font-mono-num text-amber-900 font-semibold">
                           {sh.fromStatus} → {sh.toStatus}
                         </span>
                       </div>
@@ -1640,16 +2102,33 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
               )}
             </div>
           </div>
+
+          <SmartAICopilotCard
+            lang={lang}
+            moduleContext="enterprise_simulator"
+            titleAr="المحلل الذكي لنتائج محاكاة «ماذا لو؟»"
+            titleEn="What-If Decision Sensitivity AI Copilot"
+            subtitleAr="اسأل الذكاء الاصطناعي عن أثر تغيير رأس المال أو الممر البحري-الجوي على الضرائب والجمارك بناءً على النصوص القانونية."
+            subtitleEn="Ask how CAPEX or Sea-Air corridor changes affect statutory taxes and incentives under SCZone/JAFZA law."
+            userInputsSummary={`${enterpriseInputsSummary} | Simulator Baseline=${simComparison.baseline.recommendedZone} (${simComparison.baseline.sczoneTotalScore}/${simComparison.baseline.jafzaTotalScore}) -> Simulated=${simComparison.simulated.recommendedZone} (${simComparison.simulated.sczoneTotalScore}/${simComparison.simulated.jafzaTotalScore})`}
+            quickPrompts={[
+              {
+                ar: 'اشرح لماذا تغيّر أو استقر القرار بين السيناريو الأساسي وسيناريو المحاكاة وفقًا للقانون؟',
+                en: 'Explain why the baseline vs. what-if recommendation flipped or held under statutory rules.',
+                verifyWithSearch: true,
+              },
+            ]}
+          />
         </div>
       )}
 
-      {/* VIEW MODE 1: INVESTOR PROFILE & ANALYTICAL RECOMMENDATION */}
-      {viewMode === 'analysis' && guidedMode && (
+      {/* VIEW MODE 1: INVESTOR PROFILE & ANALYTICAL RECOMMENDATION (ENTERPRISE ZONE) */}
+      {investorTier === 'enterprise_zone' && viewMode === 'analysis' && guidedMode && (
         <div className="grid lg:grid-cols-12 gap-6 items-start">
           {/* Left: 3-Step Friendly Wizard */}
-          <section className="lg:col-span-7 bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-5">
+          <section className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5">
             {/* Step Progress Pills */}
-            <div className="flex items-center justify-between gap-2 border-b border-line-soft pb-4">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-4">
               <div className="flex items-center gap-2">
                 {([
                   { step: 1 as const, ar: '1. فكرة مشروعك', en: '1. Project Idea' },
@@ -1662,17 +2141,17 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                     onClick={() => setWizardStep(s.step)}
                     className={`px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                       wizardStep === s.step
-                        ? 'bg-brand text-amber-300'
+                        ? 'bg-[#0B192C] text-amber-300'
                         : wizardStep > s.step
-                          ? 'bg-success-soft text-success-ink border border-success-line'
-                          : 'bg-surface-3 text-ink-muted hover:bg-surface-3'
+                          ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                     }`}
                   >
                     {s[lang]}
                   </button>
                 ))}
               </div>
-              <span className="text-xs font-mono-num text-ink-subtle">
+              <span className="text-xs font-mono-num text-slate-500">
                 {wizardStep}/3
               </span>
             </div>
@@ -1680,63 +2159,20 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
             {wizardStep === 1 && (
               <div className="space-y-5">
                 <div className="space-y-1">
-                  <h3 className="text-base sm:text-lg font-bold text-ink">
+                  <h3 className="text-base sm:text-lg font-bold text-[#0B192C]">
                     {lang === 'ar'
                       ? 'الخطوة 1: احكِ لنا عن مشروعك ببساطة'
                       : 'Step 1: What kind of business are you starting?'}
                   </h3>
-                  <p className="text-xs text-ink-subtle">
+                  <p className="text-xs text-slate-500">
                     {lang === 'ar'
                       ? 'مش محتاج تكتب دراسة جدوى، بس اختر المجال الأقرب لفكرتك.'
                       : 'No complex paperwork needed—just pick the closest business category.'}
                   </p>
                 </div>
 
-                {hasAnswers && (
-                  <div className="bg-success-soft border border-success-line rounded-xl p-3.5 space-y-2 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-bold text-success-ink">
-                        {lang === 'ar' ? 'بياناتك المحفوظة' : 'Your saved answers'}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setWizardStep(2)}
-                        className="text-[11px] font-semibold text-success-ink underline cursor-pointer"
-                      >
-                        {lang === 'ar' ? 'تعديل الميزانية والأسواق' : 'Edit budget & markets'}
-                      </button>
-                    </div>
-                    <div className="grid sm:grid-cols-2 gap-x-4 gap-y-1 text-success-ink">
-                      <p className="flex justify-between gap-2">
-                        <span>{lang === 'ar' ? 'المجال' : 'Field'}</span>
-                        <span className="font-semibold">
-                          {t(result.activityProfile.label, lang)}
-                        </span>
-                      </p>
-                      <p className="flex justify-between gap-2">
-                        <span>{lang === 'ar' ? 'الميزانية' : 'Budget'}</span>
-                        <span className="font-semibold font-mono-num">
-                          {formatMoney(input.capexUsd, input.currency, lang)}
-                        </span>
-                      </p>
-                      <p className="flex justify-between gap-2">
-                        <span>{lang === 'ar' ? 'الأسواق' : 'Markets'}</span>
-                        <span className="font-semibold">
-                          {result.matchedMarkets.map((m) => t(m.label, lang)).join(' · ')}
-                        </span>
-                      </p>
-                      <p className="flex justify-between gap-2">
-                        <span>{lang === 'ar' ? 'اسم المشروع' : 'Project name'}</span>
-                        <span className="font-semibold">
-                          {input.projectName.trim() || (lang === 'ar' ? 'بدون اسم' : 'No name')}
-                        </span>
-                      </p>
-                    </div>
-                  </div>
-                )}
-
                 <div>
-                  <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                     {lang === 'ar' ? 'اسم مشروعك (اختياري)' : 'Project Name (optional)'}
                   </label>
                   <input
@@ -1745,12 +2181,12 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                     value={input.projectName}
                     onChange={(e) => setInput((prev) => ({ ...prev, projectName: e.target.value }))}
                     placeholder={lang === 'ar' ? 'مثال: مصنع تعبئة أو شركة تجارة' : 'e.g., Small Packaging Factory or Trading Co.'}
-                    className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-line rounded-xl bg-surface-2 focus:bg-surface focus:outline-none focus:border-brand"
+                    className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
                   />
                 </div>
 
                 <div className="space-y-2">
-                  <label className="block text-xs font-semibold text-ink-muted">
+                  <label className="block text-xs font-semibold text-slate-700">
                     {lang === 'ar' ? 'اختر مجال المشروع:' : 'Choose your business field:'}
                   </label>
                   <div className="grid sm:grid-cols-2 gap-2.5">
@@ -1760,32 +2196,23 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                         <button
                           key={act.id}
                           type="button"
-                          onClick={() => {
+                          onClick={() =>
                             setInput((prev) => ({
                               ...prev,
                               activityId: act.id,
-                            }));
-                            markAnswer('sector');
-                          }}
+                            }))
+                          }
                           className={`p-3.5 rounded-xl border text-start transition-colors cursor-pointer ${
                             active
-                              ? 'bg-brand text-white border-brand'
-                              : 'bg-surface-2 hover:bg-surface-3 text-ink border-line'
+                              ? 'bg-[#0B192C] text-white border-[#0B192C]'
+                              : 'bg-slate-50 hover:bg-slate-100 text-[#0B192C] border-slate-200'
                           }`}
                         >
                           <p className="text-xs sm:text-sm font-bold leading-snug">
                             {t(act.label, lang)}
                           </p>
-                          <p
-                            className={`text-[11px] mt-1 leading-relaxed ${active ? 'text-slate-300' : 'text-ink-subtle'}`}
-                            style={{
-                              display: '-webkit-box',
-                              WebkitLineClamp: 3,
-                              WebkitBoxOrient: 'vertical',
-                              overflow: 'hidden',
-                            }}
-                          >
-                            {t(act.eligibilitySummary, lang)}
+                          <p className={`text-[11px] mt-1 leading-relaxed ${active ? 'text-slate-300' : 'text-slate-500'}`}>
+                            {t(act.eligibilitySummary, lang).slice(0, 95)}...
                           </p>
                         </button>
                       );
@@ -1797,7 +2224,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                   <MotionButton
                     type="button"
                     onClick={() => setWizardStep(2)}
-                    className="min-h-[44px] inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-warn-soft0 hover:bg-amber-400 text-ink text-xs sm:text-sm font-bold cursor-pointer"
+                    className="min-h-[44px] inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#0B192C] text-xs sm:text-sm font-bold cursor-pointer"
                   >
                     <span>{lang === 'ar' ? 'التالي: الميزانية والأسواق' : 'Next: Budget & Markets'}</span>
                     <ArrowIcon className="w-4 h-4" />
@@ -1809,12 +2236,12 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
             {wizardStep === 2 && (
               <div className="space-y-5">
                 <div className="space-y-1">
-                  <h3 className="text-base sm:text-lg font-bold text-ink">
+                  <h3 className="text-base sm:text-lg font-bold text-[#0B192C]">
                     {lang === 'ar'
                       ? 'الخطوة 2: ميزانيتك التقريبية وهتبيع لمين؟'
                       : 'Step 2: What is your budget & who are your customers?'}
                   </h3>
-                  <p className="text-xs text-ink-subtle">
+                  <p className="text-xs text-slate-500">
                     {lang === 'ar'
                       ? 'اختر الميزانية الأقرب لك؛ مش لازم رقم دقيق 100%.'
                       : 'Pick the closest budget tier—no exact financial model required yet.'}
@@ -1822,60 +2249,49 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                 </div>
 
                 <div className="space-y-2">
-                  <label className="block text-xs font-semibold text-ink-muted">
-                    {lang === 'ar' ? 'حجم الميزانية التقريبي (رأس المال):' : 'Approximate Project Budget:'}
+                  <label className="block text-xs font-semibold text-slate-700">
+                    {lang === 'ar' ? 'تصنيف حجم المشروع ورأس المال الفعلي:' : 'Project Scale & Your Actual Capital:'}
                   </label>
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="grid sm:grid-cols-3 gap-2.5">
                     {(
                       [
                         {
-                          id: 'micro',
-                          capex: 150000,
-                          label: { ar: 'مشروع صغير', en: 'Small project' },
+                          scale: 'small_medium' as ProjectScaleId,
+                          ar: 'مشروع صغير / متوسط',
+                          en: 'Small / Medium Enterprise',
                         },
                         {
-                          id: 'medium',
-                          capex: 750000,
-                          label: { ar: 'مشروع متوسط', en: 'Medium project' },
+                          scale: 'large' as ProjectScaleId,
+                          ar: 'مصنع / شركة كبرى',
+                          en: 'Large Industrial / Hub',
                         },
                         {
-                          id: 'large',
-                          capex: 5000000,
-                          label: { ar: 'مشروع كبير', en: 'Large project' },
-                        },
-                        {
-                          id: 'mega',
-                          capex: 25000000,
-                          label: { ar: 'مشروع ضخم', en: 'Mega project' },
+                          scale: 'mega_strategic' as ProjectScaleId,
+                          ar: 'مشروع استراتيجي ضخم (مؤهل للرخصة الذهبية)',
+                          en: 'Mega Strategic (Golden License Track)',
                         },
                       ] as const
                     ).map((tier) => {
-                      const active =
-                        (tier.id === 'micro' && input.capexUsd < 400000) ||
-                        (tier.id === 'medium' && input.capexUsd >= 400000 && input.capexUsd < 2500000) ||
-                        (tier.id === 'large' && input.capexUsd >= 2500000 && input.capexUsd < 15000000) ||
-                        (tier.id === 'mega' && input.capexUsd >= 15000000);
+                      const active = (input.projectScale ?? 'large') === tier.scale;
                       return (
                         <button
-                          key={tier.id}
+                          key={tier.scale}
                           type="button"
-                          onClick={() => {
+                          onClick={() =>
                             setInput((prev) => ({
                               ...prev,
-                              capexUsd: tier.capex,
-                            }));
-                            markAnswer('budget');
-                          }}
+                              projectScale: tier.scale,
+                              strategicGoldenLicense:
+                                tier.scale === 'mega_strategic' ? true : prev.strategicGoldenLicense,
+                            }))
+                          }
                           className={`p-3 rounded-xl border text-xs font-bold text-start transition-colors cursor-pointer ${
                             active
-                              ? 'bg-brand text-amber-300 border-brand'
-                              : 'bg-surface-2 hover:bg-surface-3 text-ink border-line'
+                              ? 'bg-[#0B192C] text-amber-300 border-[#0B192C]'
+                              : 'bg-slate-50 hover:bg-slate-100 text-[#0B192C] border-slate-200'
                           }`}
                         >
-                          <span className="block">{tier.label[lang]}</span>
-                          <span className="block text-[11px] font-mono-num opacity-80 mt-0.5">
-                            {formatMoney(tier.capex, input.currency, lang)}
-                          </span>
+                          {tier[lang]}
                         </button>
                       );
                     })}
@@ -1883,34 +2299,33 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
 
                   <div className="grid grid-cols-2 gap-3 pt-2">
                     <div>
-                      <label className="block text-[11px] font-semibold text-ink-muted mb-1">
-                        {lang === 'ar'
-                          ? `أو اكتب المبلغ (${currencyUnit(input.currency, lang)}):`
-                          : `Or enter the exact amount (${currencyUnit(input.currency, lang)}):`}
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                        {lang === 'ar' ? 'رأس المال الفعلي بالدولار (أدخله بنفسك):' : 'Actual CAPEX in USD:'}
                       </label>
                       <input
                         type="number"
                         inputMode="numeric"
-                        min={1}
-                        step={1000}
+                        min={0}
+                        step={50000}
                         value={capexDraft}
+                        placeholder={lang === 'ar' ? 'أدخل رأس المال بالدولار...' : 'Enter USD CAPEX...'}
                         onChange={(e) => {
                           const raw = e.target.value;
                           setCapexDraft(raw);
+                          if (raw.trim() === '') {
+                            setInput((prev) => ({ ...prev, capexUsd: 0 }));
+                            return;
+                          }
                           const val = Number(raw);
-                          if (raw.trim().length > 0 && Number.isFinite(val) && val > 0) {
-                            setInput((prev) => ({
-                              ...prev,
-                              capexUsd: toUsd(val, prev.currency),
-                            }));
-                            markAnswer('budget');
+                          if (Number.isFinite(val) && val >= 0) {
+                            setInput((prev) => ({ ...prev, capexUsd: val }));
                           }
                         }}
-                        className="w-full min-h-[42px] px-3 py-2 text-xs font-mono-num border border-line rounded-xl bg-surface-2 focus:bg-surface focus:outline-none focus:border-brand"
+                        className="w-full min-h-[42px] px-3 py-2 text-xs font-mono-num border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-ink-muted mb-1">
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                         {lang === 'ar' ? 'العملة المفضلة:' : 'Preferred Currency:'}
                       </label>
                       <select
@@ -1921,7 +2336,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                             currency: e.target.value as CurrencyCode,
                           }))
                         }
-                        className="w-full min-h-[42px] px-3 py-2 text-xs font-mono-num border border-line rounded-xl bg-surface-2 focus:bg-surface focus:outline-none focus:border-brand"
+                        className="w-full min-h-[42px] px-3 py-2 text-xs font-mono-num border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
                       >
                         <option value="USD">USD ($)</option>
                         <option value="EGP">{lang === 'ar' ? 'EGP (جنيه مصري)' : 'EGP'}</option>
@@ -1932,7 +2347,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                 </div>
 
                 <div className="space-y-2">
-                  <label className="block text-xs font-semibold text-ink-muted">
+                  <label className="block text-xs font-semibold text-slate-700">
                     {lang === 'ar' ? 'لمن ستبيع منتجاتك أو خدماتك؟ (يمكنك اختيار أكثر من سوق)' : 'Where are your target customers?'}
                   </label>
                   <div className="grid sm:grid-cols-2 gap-2">
@@ -1946,13 +2361,13 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                           className={`min-h-[44px] flex items-center gap-2 px-3 py-2 rounded-xl border text-xs text-start transition-colors cursor-pointer ${
                             selected
                               ? 'bg-emerald-700 text-white border-emerald-700'
-                              : 'bg-surface-2 text-ink-muted border-line hover:bg-surface-3'
+                              : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                           }`}
                         >
                           {selected ? (
                             <CheckSquare className="w-4 h-4 shrink-0" />
                           ) : (
-                            <Square className="w-4 h-4 text-ink-subtle shrink-0" />
+                            <Square className="w-4 h-4 text-slate-400 shrink-0" />
                           )}
                           <span className="font-semibold leading-snug">{t(m.label, lang)}</span>
                         </button>
@@ -1965,14 +2380,14 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                   <button
                     type="button"
                     onClick={() => setWizardStep(1)}
-                    className="min-h-[40px] px-4 py-2 rounded-xl border border-line text-xs font-semibold text-ink-muted hover:bg-surface-2 cursor-pointer"
+                    className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
                   >
                     {lang === 'ar' ? 'السابق' : 'Back'}
                   </button>
                   <MotionButton
                     type="button"
                     onClick={() => setWizardStep(3)}
-                    className="min-h-[44px] inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-warn-soft0 hover:bg-amber-400 text-ink text-xs sm:text-sm font-bold cursor-pointer"
+                    className="min-h-[44px] inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#0B192C] text-xs sm:text-sm font-bold cursor-pointer"
                   >
                     <span>{lang === 'ar' ? 'التالي: أهم أولوية لك' : 'Next: Your Top Priority'}</span>
                     <ArrowIcon className="w-4 h-4" />
@@ -1984,12 +2399,12 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
             {wizardStep === 3 && (
               <div className="space-y-5">
                 <div className="space-y-1">
-                  <h3 className="text-base sm:text-lg font-bold text-ink">
+                  <h3 className="text-base sm:text-lg font-bold text-[#0B192C]">
                     {lang === 'ar'
                       ? 'الخطوة 3: إيه أهم حاجة بتدور عليها لمشروعك؟'
                       : 'Step 3: What matters most for your business?'}
                   </h3>
-                  <p className="text-xs text-ink-subtle">
+                  <p className="text-xs text-slate-500">
                     {lang === 'ar'
                       ? 'اختيارك هيضبط أوزان المقارنة الـ 9 تلقائياً بدون تعقيد.'
                       : 'Your choice automatically configures all 9 priority weights for you.'}
@@ -2081,14 +2496,14 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                         }}
                         className={`p-4 rounded-xl border text-start transition-colors cursor-pointer ${
                           active
-                            ? 'bg-brand text-white border-brand'
-                            : 'bg-surface-2 hover:bg-surface-3 text-ink border-line'
+                            ? 'bg-[#0B192C] text-white border-[#0B192C]'
+                            : 'bg-slate-50 hover:bg-slate-100 text-[#0B192C] border-slate-200'
                         }`}
                       >
                         <p className="text-xs sm:text-sm font-bold leading-snug">
                           {lang === 'ar' ? opt.arTitle : opt.enTitle}
                         </p>
-                        <p className={`text-[11px] mt-1.5 leading-relaxed ${active ? 'text-slate-300' : 'text-ink-muted'}`}>
+                        <p className={`text-[11px] mt-1.5 leading-relaxed ${active ? 'text-slate-300' : 'text-slate-600'}`}>
                           {lang === 'ar' ? opt.arDesc : opt.enDesc}
                         </p>
                       </button>
@@ -2100,14 +2515,14 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                   <button
                     type="button"
                     onClick={() => setWizardStep(2)}
-                    className="min-h-[40px] px-4 py-2 rounded-xl border border-line text-xs font-semibold text-ink-muted hover:bg-surface-2 cursor-pointer"
+                    className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
                   >
                     {lang === 'ar' ? 'السابق' : 'Back'}
                   </button>
                   <button
                     type="button"
                     onClick={() => toggleGuidedMode(false)}
-                    className="text-xs font-semibold text-success hover:text-ink cursor-pointer"
+                    className="text-xs font-semibold text-emerald-700 hover:text-[#0B192C] cursor-pointer"
                   >
                     {lang === 'ar'
                       ? 'عايز تعدّل التفاصيل الدقيقة بنفسك؟ افتح الوضع المتقدم'
@@ -2119,20 +2534,13 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
           </section>
 
           {/* Right: Live Plain-Language Recommendation Result */}
-          {gateCard && <div className="lg:col-span-5">{gateCard}</div>}
-          <section
-            className={`lg:col-span-5 bg-brand text-white border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5 ${gateCard ? 'hidden' : ''}`}
-          >
+          <section className="lg:col-span-5 bg-[#0B192C] text-white border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5">
             <div className="space-y-1.5 border-b border-white/10 pb-4">
               <p className="text-xs font-bold text-amber-300">
                 {lang === 'ar' ? 'النتيجة الفورية لمشروعك' : 'Your Live Recommendation'}
               </p>
               <h3 className="text-xl font-bold text-white leading-snug">
-                {result.partialComparison
-                  ? lang === 'ar'
-                    ? `مقارنة جزئية: محسوب ${result.scoringCoverage?.computed ?? 0} من ${result.scoringCoverage?.total ?? 9} أبعاد — مفيش توصية نهائية`
-                    : `Partial comparison: ${result.scoringCoverage?.computed ?? 0} of ${result.scoringCoverage?.total ?? 9} dimensions — no final recommendation`
-                  : result.recommendedZone === 'sczone'
+                {result.recommendedZone === 'sczone'
                   ? lang === 'ar'
                     ? 'الأفضل لمشروعك: قناة السويس — مصر (SCZone)'
                     : 'Best Match: SCZone (Egypt)'
@@ -2185,7 +2593,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
             </div>
 
             {result.missingDataGaps.length > 0 && (
-              <div className="rounded-xl bg-warn-soft0/15 border border-amber-400/30 p-3 text-[11px] text-amber-200 leading-relaxed">
+              <div className="rounded-xl bg-amber-500/15 border border-amber-400/30 p-3 text-[11px] text-amber-200 leading-relaxed">
                 <strong>{lang === 'ar' ? 'معلومة مهمة:' : 'Note:'}</strong>{' '}
                 {t(result.missingDataGaps[0].reason, lang)}
               </div>
@@ -2195,7 +2603,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
               <MotionButton
                 type="button"
                 onClick={() => onOpenInCalculator(resolvedCalculatorSeed)}
-                className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-warn-soft0 hover:bg-amber-400 text-ink text-xs font-bold cursor-pointer"
+                className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#0B192C] text-xs font-bold cursor-pointer"
               >
                 <Calculator className="w-3.5 h-3.5" />
                 <span>{lang === 'ar' ? 'احسب الأرباح المتوقعة' : 'Estimate Profits'}</span>
@@ -2203,7 +2611,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
               <MotionButton
                 type="button"
                 onClick={() => onNavigate('incentives')}
-                className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-success-soft0 text-white text-xs font-bold cursor-pointer"
+                className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
               >
                 <Award className="w-3.5 h-3.5" />
                 <span>{lang === 'ar' ? 'شوف الإعفاءات المتاحة' : 'View Incentives'}</span>
@@ -2229,41 +2637,68 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
         </div>
       )}
 
-      {viewMode === 'analysis' && !guidedMode && (
+      {investorTier === 'enterprise_zone' && viewMode === 'analysis' && guidedMode && (
+        <SmartAICopilotCard
+          lang={lang}
+          moduleContext="enterprise_guided_advisor"
+          titleAr="المحلل الذكي للوضع السهل (تحقق فوري من قوانين SCZone و JAFZA)"
+          titleEn="Guided Enterprise AI Copilot (Live SCZone & JAFZA Verification)"
+          subtitleAr="تأكد من أي اشتراطات حالية للتراخيص أو الحوافز الضريبية أو الرسوم الجمركية مباشرة من البوابات الرسمية."
+          subtitleEn="Verify current licensing requirements, tax rules, or customs regimes directly from official portals."
+          userInputsSummary={enterpriseInputsSummary}
+          officialLookupTopics={[
+            {
+              labelAr: 'حوافز قانون الاستثمار 72/2017 والرخصة الذهبية',
+              labelEn: 'Egypt Law 72/2017 & SCZone Incentives',
+              topic: 'SCZone Egypt Law 83/2002 and Investment Law 72/2017 50% Sector A deduction and Golden License latest status',
+            },
+            {
+              labelAr: 'نظام الضريبة 0% للكيانات المؤهلة في جافزا',
+              labelEn: 'JAFZA UAE 0% Qualifying Free Zone Tax',
+              topic: 'UAE Federal Corporate Tax 0% Qualifying Free Zone Person rules in JAFZA Dubai',
+            },
+          ]}
+        />
+      )}
+
+      {investorTier === 'enterprise_zone' && viewMode === 'analysis' && !guidedMode && (
         <>
-          <MicroInvestorCalculator
-            lang={lang}
-            budgetAmount={microProfile.budgetAmount}
-            currency={microProfile.currency}
-            onBudgetChange={(value) =>
-              setMicroProfile((prev) => ({
-                ...prev,
-                budgetAmount: typeof value === 'number' && value > 0 ? value : null,
-              }))
-            }
-            onCurrencyChange={(value) =>
-              setMicroProfile((prev) => ({ ...prev, currency: value }))
-            }
-            compact
-          />
           <div className="grid lg:grid-cols-12 gap-6 items-start">
             {/* Left: Complete Investor Profile Form */}
-            <section className="lg:col-span-5 bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-5">
-              <div className="flex items-center justify-between gap-2 border-b border-line-soft pb-3">
+            <section className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2.5">
-                  <AnimatedIconBadge className="w-8 h-8 rounded-lg bg-surface-3 text-ink">
+                  <AnimatedIconBadge className="w-8 h-8 rounded-lg bg-slate-100 text-[#0B192C]">
                     <SlidersHorizontal className="w-4 h-4" />
                   </AnimatedIconBadge>
-                  <h3 className="text-base font-bold text-ink">
+                  <h3 className="text-base font-bold text-[#0B192C]">
                     {lang === 'ar' ? 'الملف الاستثماري وأولوياتك التسع' : 'Investor Profile & 9 Priorities'}
                   </h3>
                 </div>
+                <span className="text-xs font-mono-num font-semibold text-emerald-800">
+                  {result.dataCompletenessPct}%
+                </span>
+              </div>
+
+              {/* Completeness Bar */}
+              <div className="space-y-1">
+                <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-600 transition-all duration-300"
+                    style={{ width: `${result.dataCompletenessPct}%` }}
+                  />
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  {lang === 'ar'
+                    ? `اكتمال بيانات الملف الاستثماري: ${result.dataCompletenessPct}%`
+                    : `Investor Profile Completeness: ${result.dataCompletenessPct}%`}
+                </p>
               </div>
 
               <div className="space-y-4">
                 {/* Project Name */}
                 <div>
-                  <label className="block text-xs font-semibold text-ink-muted mb-1">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
                     {lang === 'ar' ? 'اسم المشروع أو المبادرة' : 'Project Name'}
                   </label>
                   <input
@@ -2276,13 +2711,13 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                     placeholder={
                       lang === 'ar' ? 'مثال: مصنع مكونات طاقة متجددة' : 'e.g., Clean-Tech Assembly Plant'
                     }
-                    className="w-full min-h-[44px] px-3 py-2 text-sm border border-line rounded-xl bg-surface-2 focus:bg-surface focus:outline-none focus:border-brand"
+                    className="w-full min-h-[44px] px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
                   />
                 </div>
 
                 {/* Project Description */}
                 <div>
-                  <label className="block text-xs font-semibold text-ink-muted mb-1">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
                     {lang === 'ar' ? 'وصف المشروع ونموذج التشغيل' : 'Project Description & Operating Model'}
                   </label>
                   <textarea
@@ -2297,14 +2732,14 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                         ? 'صف فكرة المشروع ومراحله وسلسلة الإمداد المستهدفة...'
                         : 'Describe your project scope, production stages, and supply chain...'
                     }
-                    className="w-full px-3 py-2 text-xs border border-line rounded-xl bg-surface-2 focus:bg-surface focus:outline-none focus:border-brand"
+                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
                   />
                 </div>
 
                 {/* Activity & Scale */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
-                    <label className="block text-xs font-semibold text-ink-muted mb-1">
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
                       {lang === 'ar' ? 'النشاط الاقتصادي' : 'Economic Activity'}
                     </label>
                     <select
@@ -2315,7 +2750,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                           activityId: e.target.value as ActivityId,
                         }))
                       }
-                      className="w-full min-h-[44px] px-3 py-2 text-xs border border-line rounded-xl bg-surface-2 focus:bg-surface focus:outline-none focus:border-brand"
+                      className="w-full min-h-[44px] px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
                     >
                       {ELIGIBLE_ACTIVITIES_DATA.map((act) => (
                         <option key={act.id} value={act.id}>
@@ -2326,7 +2761,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-ink-muted mb-1">
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
                       {lang === 'ar' ? 'حجم المشروع' : 'Project Scale'}
                     </label>
                     <select
@@ -2337,7 +2772,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                           projectScale: e.target.value as ProjectScaleId,
                         }))
                       }
-                      className="w-full min-h-[44px] px-3 py-2 text-xs border border-line rounded-xl bg-surface-2 focus:bg-surface focus:outline-none focus:border-brand"
+                      className="w-full min-h-[44px] px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
                     >
                       {(['small_medium', 'large', 'mega_strategic'] as const).map((sc) => (
                         <option key={sc} value={sc}>
@@ -2350,7 +2785,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
 
                 {/* Products & Services Nature */}
                 <div>
-                  <label className="block text-xs font-semibold text-ink-muted mb-1">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
                     {lang === 'ar' ? 'طبيعة المنتجات أو الخدمات المستهدفة' : 'Target Products or Services'}
                   </label>
                   <input
@@ -2365,14 +2800,14 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                         ? 'مثال: تصنيع ألواح شمسية / توزيع قطع غيار مبردة'
                         : 'e.g., Solar PV assembly / regional cold-chain distribution'
                     }
-                    className="w-full min-h-[44px] px-3 py-2 text-xs border border-line rounded-xl bg-surface-2 focus:bg-surface focus:outline-none focus:border-brand"
+                    className="w-full min-h-[44px] px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
                   />
                 </div>
 
                 {/* Primary Operational Goal & Infrastructure Need */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
-                    <label className="block text-xs font-semibold text-ink-muted mb-1">
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
                       {lang === 'ar' ? 'الهدف التشغيلي الأساسي' : 'Primary Objective'}
                     </label>
                     <select
@@ -2383,7 +2818,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                           primaryGoal: e.target.value as PrimaryGoalId,
                         }))
                       }
-                      className="w-full min-h-[44px] px-3 py-2 text-xs border border-line rounded-xl bg-surface-2 focus:bg-surface focus:outline-none focus:border-brand"
+                      className="w-full min-h-[44px] px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
                     >
                       {PRIMARY_GOALS.map((g) => (
                         <option key={g.id} value={g.id}>
@@ -2394,7 +2829,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-ink-muted mb-1">
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
                       {lang === 'ar' ? 'احتياج البنية والموانئ' : 'Infrastructure Need'}
                     </label>
                     <select
@@ -2405,7 +2840,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                           infrastructureNeed: e.target.value as InfrastructureNeedId,
                         }))
                       }
-                      className="w-full min-h-[44px] px-3 py-2 text-xs border border-line rounded-xl bg-surface-2 focus:bg-surface focus:outline-none focus:border-brand"
+                      className="w-full min-h-[44px] px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
                     >
                       {(
                         [
@@ -2426,7 +2861,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                 {/* Transport, Shipping & Port Access Requirements */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-ink-muted mb-1">
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
                       {lang === 'ar' ? 'متطلبات النقل البري/الداخلي' : 'Transportation Requirements'}
                     </label>
                     <input
@@ -2437,11 +2872,11 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                         setInput((prev) => ({ ...prev, transportRequirements: e.target.value }))
                       }
                       placeholder={lang === 'ar' ? 'شاحنات مبردة / سكك حديدية' : 'Fleet / rail / highways'}
-                      className="w-full min-h-[42px] px-3 py-2 text-xs border border-line rounded-xl bg-surface-2 focus:bg-surface focus:outline-none focus:border-brand"
+                      className="w-full min-h-[42px] px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-ink-muted mb-1">
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
                       {lang === 'ar' ? 'متطلبات الشحن والتخليص' : 'Shipping Requirements'}
                     </label>
                     <input
@@ -2452,11 +2887,11 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                         setInput((prev) => ({ ...prev, shippingRequirements: e.target.value }))
                       }
                       placeholder={lang === 'ar' ? 'حاويات 40 قدم / شحن جوي' : 'FCL containers / air freight'}
-                      className="w-full min-h-[42px] px-3 py-2 text-xs border border-line rounded-xl bg-surface-2 focus:bg-surface focus:outline-none focus:border-brand"
+                      className="w-full min-h-[42px] px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-ink-muted mb-1">
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
                       {lang === 'ar' ? 'متطلبات الوصول للموانئ' : 'Port Access Requirements'}
                     </label>
                     <input
@@ -2467,7 +2902,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                         setInput((prev) => ({ ...prev, portAccessNeed: e.target.value }))
                       }
                       placeholder={lang === 'ar' ? 'رصيف حاويات عميق / رورو' : 'Deep-water berth / Ro-Ro'}
-                      className="w-full min-h-[42px] px-3 py-2 text-xs border border-line rounded-xl bg-surface-2 focus:bg-surface focus:outline-none focus:border-brand"
+                      className="w-full min-h-[42px] px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
                     />
                   </div>
                 </div>
@@ -2475,7 +2910,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                 {/* Currency, CAPEX & Jobs */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-ink-muted mb-1">
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
                       {lang === 'ar' ? 'عملة الجدوى' : 'Currency'}
                     </label>
                     <select
@@ -2486,7 +2921,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                           currency: e.target.value as CurrencyCode,
                         }))
                       }
-                      className="w-full min-h-[44px] px-3 py-2 text-xs font-mono-num border border-line rounded-xl bg-surface-2 focus:bg-surface focus:outline-none focus:border-brand"
+                      className="w-full min-h-[44px] px-3 py-2 text-xs font-mono-num border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
                     >
                       <option value="USD">USD</option>
                       <option value="EGP">EGP</option>
@@ -2495,65 +2930,74 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-ink-muted mb-1">
-                      {lang === 'ar'
-                        ? `رأس المال (${currencyUnit(input.currency, lang)})`
-                        : `CAPEX (${currencyUnit(input.currency, lang)})`}
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
+                      {lang === 'ar' ? 'رأس المال (USD)' : 'CAPEX (USD)'}
                     </label>
                     <input
                       type="number"
                       inputMode="numeric"
-                      min={1}
-                      step={1000}
+                      min={0}
+                      step={100000}
                       value={capexDraft}
+                      placeholder={lang === 'ar' ? 'أدخل رأس المال...' : 'Enter CAPEX...'}
                       onChange={(e) => {
                         const raw = e.target.value;
                         setCapexDraft(raw);
+                        if (raw.trim() === '') {
+                          setInput((prev) => ({ ...prev, capexUsd: 0 }));
+                          return;
+                        }
                         const val = Number(raw);
-                        if (raw.trim().length > 0 && Number.isFinite(val) && val > 0) {
+                        if (Number.isFinite(val) && val >= 0) {
                           setInput((prev) => ({
                             ...prev,
-                            capexUsd: toUsd(val, prev.currency),
+                            capexUsd: val,
                           }));
-                          markAnswer('budget');
                         }
                       }}
                       onBlur={() => {
+                        if (capexDraft.trim() === '') {
+                          setInput((prev) => ({ ...prev, capexUsd: 0 }));
+                          return;
+                        }
                         const val = Number(capexDraft);
-                        const normalized = Number.isFinite(val) && val > 0 ? val : 0;
-                        setCapexDraft(String(normalized));
-                        setInput((prev) => ({ ...prev, capexUsd: toUsd(normalized, prev.currency) }));
+                        const normalized = Number.isFinite(val) && val >= 0 ? val : 0;
+                        setCapexDraft(normalized > 0 ? String(normalized) : '');
+                        setInput((prev) => ({ ...prev, capexUsd: normalized }));
                       }}
-                      className="w-full min-h-[44px] px-3 py-2 text-xs font-mono-num border border-line rounded-xl bg-surface-2 focus:bg-surface focus:outline-none focus:border-brand"
+                      className="w-full min-h-[44px] px-3 py-2 text-xs font-mono-num border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-ink-muted mb-1">
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
                       {lang === 'ar' ? 'العمالة المتوقعة' : 'Direct Jobs'}
                     </label>
                     <input
                       type="number"
                       inputMode="numeric"
-                      min={1}
+                      min={0}
                       max={50000}
                       value={input.expectedJobs > 0 ? input.expectedJobs : ''}
-                      placeholder={lang === 'ar' ? 'غير محددة' : 'Not specified'}
+                      placeholder="0"
                       onChange={(e) => {
                         const raw = e.target.value;
+                        if (raw.trim() === '') {
+                          setInput((prev) => ({ ...prev, expectedJobs: 0 }));
+                          return;
+                        }
                         const val = Math.round(Number(raw));
                         setInput((prev) => ({
                           ...prev,
-                          expectedJobs:
-                            raw.trim().length === 0 || !Number.isFinite(val) || val < 0 ? 0 : val,
+                          expectedJobs: Number.isFinite(val) ? Math.max(0, val) : 0,
                         }));
                       }}
-                      className="w-full min-h-[44px] px-3 py-2 text-xs font-mono-num border border-line rounded-xl bg-surface-2 focus:bg-surface focus:outline-none focus:border-brand"
+                      className="w-full min-h-[44px] px-3 py-2 text-xs font-mono-num border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
                     />
                   </div>
                 </div>
                 {input.currency && input.currency !== 'USD' && (
-                  <div className="bg-surface-2 border border-line rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
                     <span className="font-mono-num">
                       {lang === 'ar'
                         ? `المعادل الاسترشادي للحاسبة: ${eqBudgetText} (يُستخدم لتوحيد عملة الجدوى)`
@@ -2568,7 +3012,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                           step="0.5"
                           value={indicativeEgpRate}
                           onChange={(e) => setIndicativeEgpRate(e.target.value)}
-                          className="w-16 px-2 py-0.5 text-[11px] bg-surface border border-slate-300 rounded-md focus:outline-none focus:border-brand"
+                          className="w-16 px-2 py-0.5 text-[11px] bg-white border border-slate-300 rounded-md focus:outline-none focus:border-[#0B192C]"
                         />
                         <span>EGP</span>
                       </label>
@@ -2578,7 +3022,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
 
                 {/* Target Markets Multi-Select */}
                 <div className="space-y-2">
-                  <label className="block text-xs font-semibold text-ink-muted">
+                  <label className="block text-xs font-semibold text-slate-600">
                     {lang === 'ar'
                       ? 'الأسواق المستهدفة للتصدير أو البيع:'
                       : 'Target Sales & Export Markets:'}
@@ -2593,14 +3037,14 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                           onClick={() => toggleMarket(m.id)}
                           className={`w-full min-h-[40px] flex items-center gap-2.5 px-3 py-2 rounded-xl border text-xs text-start transition-colors cursor-pointer ${
                             selected
-                              ? 'bg-brand text-white border-brand'
-                              : 'bg-surface-2 text-ink-muted border-line hover:bg-surface-3'
+                              ? 'bg-[#0B192C] text-white border-[#0B192C]'
+                              : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                           }`}
                         >
                           {selected ? (
                             <CheckSquare className="w-4 h-4 text-emerald-400 shrink-0" />
                           ) : (
-                            <Square className="w-4 h-4 text-ink-subtle shrink-0" />
+                            <Square className="w-4 h-4 text-slate-400 shrink-0" />
                           )}
                           <span className="font-medium leading-snug">{t(m.label, lang)}</span>
                         </button>
@@ -2610,9 +3054,9 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                 </div>
 
                 {/* 9 Priority Weights Matrix (1–5) + Live Importance Ranking */}
-                <div className="pt-2 border-t border-line-soft space-y-2.5">
+                <div className="pt-2 border-t border-slate-100 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-bold text-ink">
+                    <p className="text-xs font-bold text-[#0B192C]">
                       {lang === 'ar'
                         ? 'ترتيب وأوزان الأولويات التسع (1 = منخفض · 5 = حاسم):'
                         : '9 Investor Priorities (1 = Low · 5 = Critical):'}
@@ -2624,7 +3068,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                         className={`px-2 py-1 rounded-md text-[10px] font-semibold transition-colors cursor-pointer border ${
                           sortPrioritiesByRank
                             ? 'bg-emerald-700 text-white border-emerald-700'
-                            : 'bg-surface text-ink-muted border-line hover:bg-surface-2'
+                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                         }`}
                       >
                         {lang === 'ar' ? 'ترتيب حسب الأهمية' : 'Sort by Rank'}
@@ -2634,7 +3078,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                           key={pid}
                           type="button"
                           onClick={() => applyPriorityPreset(pid)}
-                          className="px-2 py-1 rounded-md bg-surface-3 hover:bg-brand hover:text-white text-[10px] font-semibold text-ink-muted transition-colors cursor-pointer"
+                          className="px-2 py-1 rounded-md bg-slate-100 hover:bg-[#0B192C] hover:text-white text-[10px] font-semibold text-slate-700 transition-colors cursor-pointer"
                         >
                           {t(PRIORITY_PRESETS[pid].label, lang)}
                         </button>
@@ -2653,13 +3097,13 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                         return (
                           <div
                             key={key}
-                            className="flex items-center justify-between gap-2 bg-surface-2 border border-line/80 rounded-lg px-2.5 py-1.5"
+                            className="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200/80 rounded-lg px-2.5 py-1.5"
                           >
                             <div className="flex items-center gap-1.5 min-w-0">
-                              <span className="inline-flex items-center justify-center min-w-[22px] h-5 px-1 rounded bg-surface border border-line text-[10px] font-mono-num font-bold text-ink-muted shrink-0">
+                              <span className="inline-flex items-center justify-center min-w-[22px] h-5 px-1 rounded bg-white border border-slate-200 text-[10px] font-mono-num font-bold text-slate-600 shrink-0">
                                 #{rankNum}
                               </span>
-                              <span className="text-[11px] font-medium text-ink truncate">
+                              <span className="text-[11px] font-medium text-[#0B192C] truncate">
                                 {t(UI_TEXT.priorities[key], lang)}
                               </span>
                             </div>
@@ -2671,8 +3115,8 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                                   onClick={() => updatePriority(key, num)}
                                   className={`w-6 h-6 rounded text-[11px] font-mono-num font-bold transition-colors cursor-pointer ${
                                     val === num
-                                      ? 'bg-brand text-white'
-                                      : 'bg-surface text-ink-subtle border border-line hover:bg-surface-3'
+                                      ? 'bg-[#0B192C] text-white'
+                                      : 'bg-white text-slate-500 border border-slate-200 hover:bg-slate-100'
                                   }`}
                                 >
                                   {num}
@@ -2689,7 +3133,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                 {/* Tax & Cost Priorities */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
-                    <label className="block text-xs font-semibold text-ink-muted mb-1">
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
                       {lang === 'ar' ? 'الأولوية الضريبية' : 'Tax Structure Priority'}
                     </label>
                     <select
@@ -2700,7 +3144,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                           taxPriority: e.target.value as InvestorProjectInput['taxPriority'],
                         }))
                       }
-                      className="w-full min-h-[44px] px-3 py-2 text-xs border border-line rounded-xl bg-surface-2 focus:bg-surface focus:outline-none focus:border-brand"
+                      className="w-full min-h-[44px] px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
                     >
                       <option value="capex_deduction">
                         {lang === 'ar' ? 'خصم رأسمالي 50% (7 سنوات)' : '50% CAPEX Deduction (7 yrs)'}
@@ -2715,7 +3159,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-ink-muted mb-1">
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
                       {lang === 'ar' ? 'التكلفة مقابل السرعة' : 'Cost vs. Speed Sensitivity'}
                     </label>
                     <select
@@ -2726,7 +3170,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                           costSensitivity: e.target.value as InvestorProjectInput['costSensitivity'],
                         }))
                       }
-                      className="w-full min-h-[44px] px-3 py-2 text-xs border border-line rounded-xl bg-surface-2 focus:bg-surface focus:outline-none focus:border-brand"
+                      className="w-full min-h-[44px] px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
                     >
                       <option value="capex_opex_relief">
                         {lang === 'ar' ? 'خفض تكلفة الأرض والتشغيل' : 'Lower Land & Operating Cost'}
@@ -2742,8 +3186,8 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                 </div>
 
                 {/* Regulatory & Eligibility Checkboxes */}
-                <div className="pt-2 border-t border-line-soft space-y-2">
-                  <p className="text-xs font-semibold text-ink-muted">
+                <div className="pt-2 border-t border-slate-100 space-y-2">
+                  <p className="text-xs font-semibold text-slate-600">
                     {lang === 'ar'
                       ? 'معايير وشروط الأهلية التشغيلية:'
                       : 'Operational & Statutory Conditions:'}
@@ -2805,14 +3249,14 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                         }
                         className={`w-full min-h-[40px] flex items-center gap-2.5 px-3 py-2 rounded-xl border text-xs text-start transition-colors cursor-pointer ${
                           checked
-                            ? 'bg-success-soft border-success-line text-ink'
-                            : 'bg-surface border-line text-ink-muted hover:bg-surface-2'
+                            ? 'bg-emerald-50 border-emerald-300 text-[#0B192C]'
+                            : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                         }`}
                       >
                         {checked ? (
-                          <CheckSquare className="w-4 h-4 text-success shrink-0" />
+                          <CheckSquare className="w-4 h-4 text-emerald-700 shrink-0" />
                         ) : (
-                          <Square className="w-4 h-4 text-ink-subtle shrink-0" />
+                          <Square className="w-4 h-4 text-slate-400 shrink-0" />
                         )}
                         <span className="leading-snug">{t(item.label, lang)}</span>
                       </button>
@@ -2822,7 +3266,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
 
                 {/* Custom Notes */}
                 <div>
-                  <label className="block text-xs font-semibold text-ink-muted mb-1">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
                     {lang === 'ar' ? 'ملاحظات إضافية للمشروع (اختياري)' : 'Project Notes (Optional)'}
                   </label>
                   <textarea
@@ -2837,18 +3281,17 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                         ? 'أي متطلبات مساحية أو تمويلية أو زمنية خاصة...'
                         : 'Any specific space, utility, or timeline requirements...'
                     }
-                    className="w-full px-3 py-2 text-xs border border-line rounded-xl bg-surface-2 focus:bg-surface focus:outline-none focus:border-brand"
+                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0B192C]"
                   />
                 </div>
               </div>
             </section>
 
             {/* Right: Analytical Recommendation & Priority Matrix Output */}
-            {gateCard && <div className="lg:col-span-7">{gateCard}</div>}
-            <div className={`lg:col-span-7 space-y-6 ${gateCard ? 'hidden' : ''}`}>
+            <div className="lg:col-span-7 space-y-6">
               {result.isInconclusive && result.inconclusiveReason && (
-                <div className="bg-warn-soft border border-warn-line rounded-2xl p-4 flex items-start gap-3 text-xs sm:text-sm text-warn-ink">
-                  <ShieldAlert className="w-5 h-5 text-warn shrink-0 mt-0.5" />
+                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-3 text-xs sm:text-sm text-amber-950">
+                  <ShieldAlert className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
                   <div className="space-y-1">
                     <p className="font-bold">
                       {lang === 'ar'
@@ -2866,7 +3309,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                 initial={{ opacity: 0.92, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.24, ease: EASE_EXPO }}
-                className="bg-brand text-white rounded-2xl p-6 sm:p-7 border border-slate-800 space-y-5"
+                className="bg-[#0B192C] text-white rounded-2xl p-6 sm:p-7 border border-slate-800 space-y-5"
               >
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                   <div className="space-y-2 max-w-2xl">
@@ -2910,19 +3353,19 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                   </div>
 
                   {/* Dual Score Comparison Block */}
-                  <div className="grid grid-cols-2 gap-3 shrink-0 bg-brand-2 border border-slate-700/80 rounded-xl p-3.5 w-full sm:w-auto sm:min-w-[210px]">
+                  <div className="grid grid-cols-2 gap-3 shrink-0 bg-[#11233D] border border-slate-700/80 rounded-xl p-3.5 w-full sm:w-auto sm:min-w-[210px]">
                     <div className="space-y-0.5">
-                      <p className="text-[11px] text-ink-subtle">SCZone</p>
+                      <p className="text-[11px] text-slate-400">SCZone</p>
                       <p className="text-2xl font-bold font-mono-num text-white">
                         <AnimatedNumber value={result.sczoneTotalScore} />
-                        <span className="text-xs text-ink-subtle font-normal">/100</span>
+                        <span className="text-xs text-slate-400 font-normal">/100</span>
                       </p>
                     </div>
                     <div className="space-y-0.5 border-s border-slate-700 ps-3">
-                      <p className="text-[11px] text-ink-subtle">JAFZA</p>
+                      <p className="text-[11px] text-slate-400">JAFZA</p>
                       <p className="text-2xl font-bold font-mono-num text-emerald-300">
                         <AnimatedNumber value={result.jafzaTotalScore} />
-                        <span className="text-xs text-ink-subtle font-normal">/100</span>
+                        <span className="text-xs text-slate-400 font-normal">/100</span>
                       </p>
                     </div>
                   </div>
@@ -2930,7 +3373,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
 
                 {/* Recommended Sub-Hub & Complementary Option */}
                 <div className="grid sm:grid-cols-2 gap-3 pt-1">
-                  <div className="bg-brand-2 border border-slate-700/70 rounded-xl p-4 space-y-1">
+                  <div className="bg-[#11233D] border border-slate-700/70 rounded-xl p-4 space-y-1">
                     <p className="text-[11px] font-semibold text-emerald-300">
                       {lang === 'ar' ? 'النطاق / المجمع المقترح داخل المنطقة' : 'Suggested Cluster / Sub-Hub'}
                     </p>
@@ -2938,7 +3381,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                       {t(result.recommendedSubHub, lang)}
                     </p>
                   </div>
-                  <div className="bg-brand-2 border border-slate-700/70 rounded-xl p-4 space-y-1">
+                  <div className="bg-[#11233D] border border-slate-700/70 rounded-xl p-4 space-y-1">
                     <p className="text-[11px] font-semibold text-slate-300">
                       {lang === 'ar' ? 'الدور البديل أو المكمّل للمنطقة الأخرى' : 'Complementary Alternative Role'}
                     </p>
@@ -2953,7 +3396,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                   <MotionButton
                     type="button"
                     onClick={() => onOpenInCalculator(resolvedCalculatorSeed)}
-                    className="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-success-soft0 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                    className="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Calculator className="w-4 h-4" />
                     <span>
@@ -2977,9 +3420,9 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                     type="button"
                     disabled={aiLoading}
                     onClick={() => void handleGenerateAiMemo()}
-                    className="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-surface text-ink hover:bg-surface-3 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                    className="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white text-[#0B192C] hover:bg-slate-100 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
                   >
-                    <FileText className="w-4 h-4 text-success" />
+                    <FileText className="w-4 h-4 text-emerald-700" />
                     <span>
                       {aiLoading
                         ? lang === 'ar'
@@ -3005,8 +3448,8 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
               </motion.section>
 
               {aiError && (
-                <div className="bg-warn-soft border border-warn-line rounded-xl p-4 flex items-start gap-2.5 text-xs sm:text-sm text-warn-ink">
-                  <AlertTriangle className="w-4 h-4 text-warn shrink-0 mt-0.5" />
+                <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-start gap-2.5 text-xs sm:text-sm text-amber-950">
+                  <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                   <span>{aiError}</span>
                 </div>
               )}
@@ -3015,43 +3458,43 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                 <motion.section
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="bg-surface border border-success-line rounded-2xl p-5 sm:p-6 space-y-4"
+                  className="bg-white border border-emerald-300 rounded-2xl p-5 sm:p-6 space-y-4"
                 >
-                  <div className="flex items-start justify-between gap-3 border-b border-line-soft pb-3">
+                  <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
                     <div className="space-y-1">
-                      <p className="text-[11px] font-semibold text-success">
+                      <p className="text-[11px] font-semibold text-emerald-700">
                         {lang === 'ar' ? 'مذكرة تنفيذية مولّدة بالذكاء الاصطناعي' : 'AI-Drafted Executive Advisory Memo'}
                       </p>
-                      <h4 className="text-base font-bold text-ink">
+                      <h4 className="text-base font-bold text-[#0B192C]">
                         {aiMemo.advisoryHeadline}
                       </h4>
                     </div>
                   </div>
-                  <p className="text-sm text-ink-muted leading-relaxed">
+                  <p className="text-sm text-slate-700 leading-relaxed">
                     {aiMemo.recommendationSummary}
                   </p>
                   <div className="grid md:grid-cols-3 gap-4 text-xs">
-                    <div className="bg-surface-2 border border-line rounded-xl p-3.5 space-y-2">
-                      <p className="font-bold text-ink">
+                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2">
+                      <p className="font-bold text-[#0B192C]">
                         {lang === 'ar' ? 'دوافع القرار' : 'Key Drivers'}
                       </p>
-                      <ul className="space-y-1.5 text-ink-muted leading-relaxed">
+                      <ul className="space-y-1.5 text-slate-700 leading-relaxed">
                         {aiMemo.keyDrivers.map((d, i) => (
                           <li key={i}>• {d}</li>
                         ))}
                       </ul>
                     </div>
-                    <div className="bg-warn-soft/70 border border-warn-line rounded-xl p-3.5 space-y-2">
-                      <p className="font-bold text-warn-ink">
+                    <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3.5 space-y-2">
+                      <p className="font-bold text-amber-950">
                         {lang === 'ar' ? 'تحققات تنظيمية لازمة' : 'Compliance Checks'}
                       </p>
-                      <ul className="space-y-1.5 text-warn-ink leading-relaxed">
+                      <ul className="space-y-1.5 text-amber-950 leading-relaxed">
                         {aiMemo.complianceChecks.map((c, i) => (
                           <li key={i}>• {c}</li>
                         ))}
                       </ul>
                     </div>
-                    <div className="bg-success-soft/60 border border-success-line rounded-xl p-3.5 space-y-2">
+                    <div className="bg-emerald-50/60 border border-emerald-200 rounded-xl p-3.5 space-y-2">
                       <p className="font-bold text-emerald-950">
                         {lang === 'ar' ? 'الخطوات العملية التالية' : 'Next Steps'}
                       </p>
@@ -3063,8 +3506,8 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                     </div>
                   </div>
                   {aiMemo.sources.length > 0 && (
-                    <p className="text-[11px] text-ink-subtle pt-1 border-t border-line-soft">
-                      <span className="font-semibold text-ink-muted">
+                    <p className="text-[11px] text-slate-500 pt-1 border-t border-slate-100">
+                      <span className="font-semibold text-slate-700">
                         {lang === 'ar' ? 'المصادر المستند إليها: ' : 'Cited Authorities: '}
                       </span>
                       {aiMemo.sources.join(' · ')}
@@ -3074,11 +3517,11 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
               )}
 
               {/* 4-Dimension Score Breakdown & Chart */}
-              <section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-line-soft pb-3">
+              <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
                   <div className="flex items-center gap-2">
-                    <Scale className="w-4 h-4 text-success" />
-                    <h3 className="text-base font-bold text-ink">
+                    <Scale className="w-4 h-4 text-emerald-700" />
+                    <h3 className="text-base font-bold text-[#0B192C]">
                       {lang === 'ar'
                         ? 'تفصيل درجات الملاءمة عبر المحاور الأربعة (25 نقطة لكل محور)'
                         : 'Weighted Alignment Breakdown Across 4 Criteria (25 pts each)'}
@@ -3086,43 +3529,51 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                   </div>
                 </div>
 
-                <DeferredBlock height={224}>
-                  <div className="h-56 w-full" dir="ltr">
-                    <ScoreChart data={chartData} maxScore={25} showOutOf />
-                  </div>
-                </DeferredBlock>
+                <div className="h-56 w-full" dir="ltr">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 5 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                      <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#334155' }} />
+                      <YAxis domain={[0, 25]} tick={{ fontSize: 11, fill: '#475569' }} />
+                      <Tooltip formatter={(v) => [`${Number(v ?? 0)}/25`, undefined]} />
+                      <Legend wrapperStyle={{ fontSize: '12px' }} />
+                      <Bar dataKey="SCZone" fill="#0B192C" radius={[4, 4, 0, 0]} maxBarSize={36} />
+                      <Bar dataKey="JAFZA" fill="#15803D" radius={[4, 4, 0, 0]} maxBarSize={36} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
 
                 <div className="grid sm:grid-cols-2 gap-3.5">
                   {result.criteriaBreakdown.map((c) => (
                     <div
                       key={c.id}
-                      className="bg-surface-2 border border-line rounded-xl p-4 space-y-2.5"
+                      className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2.5"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <h4 className="text-xs font-bold text-ink">{t(c.label, lang)}</h4>
-                        <span className="text-[11px] font-mono-num text-ink-muted shrink-0">
+                        <h4 className="text-xs font-bold text-[#0B192C]">{t(c.label, lang)}</h4>
+                        <span className="text-[11px] font-mono-num text-slate-600 shrink-0">
                           {c.sczoneScore} vs {c.jafzaScore} /{c.maxScore}
                         </span>
                       </div>
                       <div className="space-y-1.5">
                         <div className="flex items-center gap-2 text-[11px]">
-                          <span className="w-14 text-ink-muted font-semibold">SCZone</span>
-                          <div className="flex-1 h-2 bg-surface-3 rounded-full overflow-hidden">
+                          <span className="w-14 text-slate-600 font-semibold">SCZone</span>
+                          <div className="flex-1 h-2 bg-slate-200 rounded-full overflow-hidden">
                             <motion.div
                               initial={{ scaleX: 0 }}
                               animate={{ scaleX: Math.max(0.04, c.sczoneScore / c.maxScore) }}
                               transition={{ duration: 0.72, ease: EASE_EXPO }}
-                              className="w-full h-full bg-brand rounded-full will-change-transform"
+                              className="w-full h-full bg-[#0B192C] rounded-full will-change-transform"
                               style={{ transformOrigin: 'inline-start' }}
                             />
                           </div>
-                          <span className="font-mono-num font-semibold text-ink">
+                          <span className="font-mono-num font-semibold text-[#0B192C]">
                             {c.sczoneScore}
                           </span>
                         </div>
                         <div className="flex items-center gap-2 text-[11px]">
-                          <span className="w-14 text-success font-semibold">JAFZA</span>
-                          <div className="flex-1 h-2 bg-surface-3 rounded-full overflow-hidden">
+                          <span className="w-14 text-emerald-700 font-semibold">JAFZA</span>
+                          <div className="flex-1 h-2 bg-slate-200 rounded-full overflow-hidden">
                             <motion.div
                               initial={{ scaleX: 0 }}
                               animate={{ scaleX: Math.max(0.04, c.jafzaScore / c.maxScore) }}
@@ -3131,12 +3582,12 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                               style={{ transformOrigin: 'inline-start' }}
                             />
                           </div>
-                          <span className="font-mono-num font-semibold text-success">
+                          <span className="font-mono-num font-semibold text-emerald-700">
                             {c.jafzaScore}
                           </span>
                         </div>
                       </div>
-                      <p className="text-xs text-ink-muted leading-relaxed">
+                      <p className="text-xs text-slate-600 leading-relaxed">
                         {t(c.rationale, lang)}
                       </p>
                     </div>
@@ -3145,14 +3596,14 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
               </section>
 
               {/* 9-Priority Alignment Breakdown */}
-              <section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-3.5">
-                <div className="flex items-center justify-between gap-2 border-b border-line-soft pb-2.5">
-                  <h3 className="text-sm font-bold text-ink">
+              <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-3.5">
+                <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                  <h3 className="text-sm font-bold text-[#0B192C]">
                     {lang === 'ar'
                       ? 'تأثير أوزان أولوياتك التسع على التقييم المرجّح'
                       : 'How Your 9 Priority Weights Shaped the Score'}
                   </h3>
-                  <span className="text-[11px] font-mono-num text-ink-subtle">
+                  <span className="text-[11px] font-mono-num text-slate-500">
                     SCZone {result.sczoneTotalScore} vs JAFZA {result.jafzaTotalScore}
                   </span>
                 </div>
@@ -3160,15 +3611,15 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                   {result.weightedDimensions.map((d) => (
                     <div
                       key={d.key}
-                      className="bg-surface-2 border border-line rounded-xl p-3 space-y-1"
+                      className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1"
                     >
                       <div className="flex items-center justify-between gap-1">
-                        <span className="font-semibold text-ink truncate">{t(d.label, lang)}</span>
-                        <span className="text-[11px] font-mono-num font-bold text-success shrink-0">
+                        <span className="font-semibold text-[#0B192C] truncate">{t(d.label, lang)}</span>
+                        <span className="text-[11px] font-mono-num font-bold text-emerald-700 shrink-0">
                           ×{d.weight}
                         </span>
                       </div>
-                      <p className="text-[11px] font-mono-num text-ink-muted">
+                      <p className="text-[11px] font-mono-num text-slate-600">
                         SCZ {d.sczoneWeightedScore} · JAF {d.jafzaWeightedScore}
                       </p>
                     </div>
@@ -3178,19 +3629,19 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
 
               {/* Reasons & Compliance Caveats */}
               <StaggerSection className="grid md:grid-cols-2 gap-4">
-                <StaggerCard className="bg-surface border border-line rounded-2xl p-5 space-y-3.5">
-                  <div className="flex items-center gap-2 text-ink border-b border-line-soft pb-2.5">
-                    <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
+                <StaggerCard className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3.5">
+                  <div className="flex items-center gap-2 text-[#0B192C] border-b border-slate-100 pb-2.5">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
                     <h3 className="text-sm font-bold">
                       {lang === 'ar' ? 'أسباب التوصية المستندة للبيانات' : 'Why This Zone Fits Your Project'}
                     </h3>
                   </div>
                   <div className="space-y-3">
                     {result.primaryReasons.map((reason, idx) => (
-                      <div key={idx} className="space-y-1 pb-3 border-b border-line-soft last:border-b-0 last:pb-0">
-                        <p className="text-xs font-bold text-ink">{t(reason.title, lang)}</p>
-                        <p className="text-xs text-ink-muted leading-relaxed">{t(reason.detail, lang)}</p>
-                        <p className="text-[11px] text-ink-subtle">
+                      <div key={idx} className="space-y-1 pb-3 border-b border-slate-100 last:border-b-0 last:pb-0">
+                        <p className="text-xs font-bold text-[#0B192C]">{t(reason.title, lang)}</p>
+                        <p className="text-xs text-slate-600 leading-relaxed">{t(reason.detail, lang)}</p>
+                        <p className="text-[11px] text-slate-400">
                           {reason.sourceIds
                             .map((id) => RESEARCH_SOURCES[id]?.name[lang])
                             .filter(Boolean)
@@ -3201,19 +3652,19 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                   </div>
                 </StaggerCard>
 
-                <StaggerCard className="bg-surface border border-line rounded-2xl p-5 space-y-3.5">
-                  <div className="flex items-center gap-2 text-ink border-b border-line-soft pb-2.5">
-                    <AlertTriangle className="w-4 h-4 text-warn shrink-0" />
+                <StaggerCard className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3.5">
+                  <div className="flex items-center gap-2 text-[#0B192C] border-b border-slate-100 pb-2.5">
+                    <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
                     <h3 className="text-sm font-bold">
                       {lang === 'ar' ? 'قيود واشتراطات يجب التحقق منها' : 'Key Caveats & Compliance Checks'}
                     </h3>
                   </div>
                   <div className="space-y-3">
                     {result.caveatsAndRisks.map((caveat, idx) => (
-                      <div key={idx} className="space-y-1 pb-3 border-b border-line-soft last:border-b-0 last:pb-0">
-                        <p className="text-xs font-bold text-ink">{t(caveat.title, lang)}</p>
-                        <p className="text-xs text-ink-muted leading-relaxed">{t(caveat.detail, lang)}</p>
-                        <p className="text-[11px] text-ink-subtle">
+                      <div key={idx} className="space-y-1 pb-3 border-b border-slate-100 last:border-b-0 last:pb-0">
+                        <p className="text-xs font-bold text-[#0B192C]">{t(caveat.title, lang)}</p>
+                        <p className="text-xs text-slate-600 leading-relaxed">{t(caveat.detail, lang)}</p>
+                        <p className="text-[11px] text-slate-400">
                           {caveat.sourceIds
                             .map((id) => RESEARCH_SOURCES[id]?.name[lang])
                             .filter(Boolean)
@@ -3228,18 +3679,18 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
           </div>
 
           {/* Incentive-by-Incentive Condition Evaluation Section */}
-          <section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-5">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-line-soft pb-4">
+          <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <Award className="w-5 h-5 text-success" />
-                  <h3 className="text-base sm:text-lg font-bold text-ink">
+                  <Award className="w-5 h-5 text-emerald-700" />
+                  <h3 className="text-base sm:text-lg font-bold text-[#0B192C]">
                     {lang === 'ar'
                       ? 'تقييم الحوافز المناسبة ومدى انطباق شروطها على مشروعك'
                       : 'Tailored Incentive Eligibility & Condition Matching'}
                   </h3>
                 </div>
-                <p className="text-xs text-ink-subtle">
+                <p className="text-xs text-slate-500">
                   {lang === 'ar'
                     ? `منطبق: ${applicableCount} · منطبق بشروط: ${conditionalCount} · إجمالي الحوافز المفحوصة: ${result.incentiveEvaluations.length}`
                     : `Applicable: ${applicableCount} · Conditional: ${conditionalCount} · Total evaluated: ${result.incentiveEvaluations.length}`}
@@ -3247,7 +3698,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <div className="flex items-center gap-1 p-1 bg-surface-3 rounded-xl">
+                <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl">
                   {(['all', 'sczone', 'jafza'] as const).map((zf) => {
                     const active = incentiveZoneFilter === zf;
                     return (
@@ -3256,7 +3707,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                         type="button"
                         onClick={() => setIncentiveZoneFilter(zf)}
                         className={`relative min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                          active ? 'text-ink' : 'text-ink-muted hover:text-ink'
+                          active ? 'text-[#0B192C]' : 'text-slate-600 hover:text-[#0B192C]'
                         }`}
                       >
                         {active && <SlidingTabPill layoutId="advisorZoneFilterPill" />}
@@ -3282,7 +3733,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                     )
                   }
                   aria-label={lang === 'ar' ? 'تصفية حسب الانطباق' : 'Filter by applicability'}
-                  className="min-h-[40px] px-3 py-1.5 text-xs font-semibold border border-line rounded-xl bg-surface-2 text-ink"
+                  className="min-h-[40px] px-3 py-1.5 text-xs font-semibold border border-slate-200 rounded-xl bg-slate-50 text-[#0B192C]"
                 >
                   <option value="all">
                     {lang === 'ar' ? 'كل الحالات' : 'All Statuses'}
@@ -3304,12 +3755,12 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
               {filteredEvaluations.map((ev) => (
                 <div
                   key={ev.incentive.id}
-                  className="border border-line rounded-xl p-4 sm:p-5 space-y-3 flex flex-col justify-between bg-surface-2/40"
+                  className="border border-slate-200 rounded-xl p-4 sm:p-5 space-y-3 flex flex-col justify-between bg-slate-50/40"
                 >
                   <div className="space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 text-xs text-ink-subtle">
-                        <span className="font-bold text-ink">
+                      <div className="flex items-center gap-2 text-xs text-slate-500">
+                        <span className="font-bold text-[#0B192C]">
                           {ev.incentive.zoneId === 'sczone' ? 'SCZone' : 'JAFZA'}
                         </span>
                         <span aria-hidden="true">·</span>
@@ -3318,24 +3769,24 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                       {renderApplicabilityBadge(ev.applicability)}
                     </div>
 
-                    <h4 className="text-sm font-bold text-ink">
+                    <h4 className="text-sm font-bold text-[#0B192C]">
                       {t(ev.incentive.name, lang)}
                     </h4>
 
-                    <p className="text-xs text-ink-muted leading-relaxed">
+                    <p className="text-xs text-slate-700 leading-relaxed">
                       {t(ev.reason, lang)}
                     </p>
 
-                    <div className="bg-surface border border-line/80 rounded-lg p-2.5 flex items-start gap-2 text-xs text-ink-muted">
-                      <Info className="w-3.5 h-3.5 text-success shrink-0 mt-0.5" />
+                    <div className="bg-white border border-slate-200/80 rounded-lg p-2.5 flex items-start gap-2 text-xs text-slate-600">
+                      <Info className="w-3.5 h-3.5 text-emerald-700 shrink-0 mt-0.5" />
                       <span>{t(ev.actionNote, lang)}</span>
                     </div>
                   </div>
 
-                  <div className="pt-2.5 border-t border-line/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-subtle">
+                  <div className="pt-2.5 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
                     <span>{t(ev.incentive.legalBasis, lang)}</span>
                     {ev.source && (
-                      <span className="font-medium text-ink-muted">
+                      <span className="font-medium text-slate-600">
                         {t(ev.source.name, lang)}
                       </span>
                     )}
@@ -3346,18 +3797,18 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
           </section>
 
           {/* Matched Cost Factors, Target Markets & Eligible Activity Breakdown */}
-          <section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line-soft pb-4">
+          <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
               <div className="flex items-center gap-2">
-                <Layers className="w-5 h-5 text-success" />
-                <h3 className="text-base font-bold text-ink">
+                <Layers className="w-5 h-5 text-emerald-700" />
+                <h3 className="text-base font-bold text-[#0B192C]">
                   {lang === 'ar'
                     ? 'التكاليف المرتبطة بالاستثمار، الأسواق المستهدفة، وأهلية النشاط'
                     : 'Investment Costs, Target Markets & Activity Eligibility'}
                 </h3>
               </div>
 
-              <div className="flex items-center gap-1 p-1 bg-surface-3 rounded-xl overflow-x-auto no-scrollbar">
+              <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl overflow-x-auto no-scrollbar">
                 {(
                   [
                     { id: 'costs', ar: 'التكاليف والتسهيلات', en: 'Costs & Facilities' },
@@ -3372,7 +3823,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                       type="button"
                       onClick={() => setDetailTab(tab.id)}
                       className={`relative min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-lg whitespace-nowrap cursor-pointer ${
-                        active ? 'text-ink' : 'text-ink-muted hover:text-ink'
+                        active ? 'text-[#0B192C]' : 'text-slate-600 hover:text-[#0B192C]'
                       }`}
                     >
                       {active && <SlidingTabPill layoutId="advisorDetailTabPill" />}
@@ -3388,13 +3839,13 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                 {result.matchedCosts.map((cost) => (
                   <div
                     key={cost.id}
-                    className="border border-line rounded-xl p-4 sm:p-5 space-y-3"
+                    className="border border-slate-200 rounded-xl p-4 sm:p-5 space-y-3"
                   >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-line-soft pb-2">
-                      <h4 className="text-sm font-bold text-ink">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                      <h4 className="text-sm font-bold text-[#0B192C]">
                         {t(cost.category, lang)}
                       </h4>
-                      <span className="text-[11px] text-ink-subtle">
+                      <span className="text-[11px] text-slate-400">
                         {cost.sourceIds
                           .map((id) => RESEARCH_SOURCES[id]?.name[lang])
                           .filter(Boolean)
@@ -3402,23 +3853,23 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                       </span>
                     </div>
                     <div className="grid md:grid-cols-2 gap-4 text-xs">
-                      <div className="bg-surface-2 border border-line rounded-lg p-3 space-y-1">
-                        <p className="font-bold text-ink">SCZone</p>
-                        <p className="text-ink-muted leading-relaxed">{t(cost.sczoneRule, lang)}</p>
+                      <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-1">
+                        <p className="font-bold text-[#0B192C]">SCZone</p>
+                        <p className="text-slate-700 leading-relaxed">{t(cost.sczoneRule, lang)}</p>
                       </div>
-                      <div className="bg-surface-2 border border-line rounded-lg p-3 space-y-1">
-                        <p className="font-bold text-success-ink">JAFZA</p>
-                        <p className="text-ink-muted leading-relaxed">{t(cost.jafzaRule, lang)}</p>
+                      <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-1">
+                        <p className="font-bold text-emerald-800">JAFZA</p>
+                        <p className="text-slate-700 leading-relaxed">{t(cost.jafzaRule, lang)}</p>
                       </div>
                     </div>
-                    <p className="text-xs text-ink-muted leading-relaxed">
-                      <span className="font-semibold text-ink">
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      <span className="font-semibold text-[#0B192C]">
                         {lang === 'ar' ? 'الأثر على المستثمر: ' : 'Investor Implication: '}
                       </span>
                       {t(cost.investorImplication, lang)}
                     </p>
                     {cost.dataGapNote && (
-                      <p className="text-[11px] text-warn-ink bg-warn-soft/70 border border-warn-line rounded-lg px-3 py-2">
+                      <p className="text-[11px] text-amber-800 bg-amber-50/70 border border-amber-200 rounded-lg px-3 py-2">
                         {t(cost.dataGapNote, lang)}
                       </p>
                     )}
@@ -3432,16 +3883,16 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                 {result.matchedMarkets.map((mkt) => (
                   <div
                     key={mkt.id}
-                    className="border border-line rounded-xl p-4 sm:p-5 space-y-3"
+                    className="border border-slate-200 rounded-xl p-4 sm:p-5 space-y-3"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <Globe2 className="w-4 h-4 text-success shrink-0" />
-                        <h4 className="text-sm font-bold text-ink">
+                        <Globe2 className="w-4 h-4 text-emerald-700 shrink-0" />
+                        <h4 className="text-sm font-bold text-[#0B192C]">
                           {t(mkt.label, lang)}
                         </h4>
                       </div>
-                      <span className="text-[11px] font-semibold text-success-ink shrink-0">
+                      <span className="text-[11px] font-semibold text-emerald-800 shrink-0">
                         {mkt.advantageZone === 'sczone'
                           ? lang === 'ar'
                             ? 'أفضلية SCZone'
@@ -3455,17 +3906,17 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                               : 'Balanced'}
                       </span>
                     </div>
-                    <p className="text-xs text-ink-muted leading-relaxed">
+                    <p className="text-xs text-slate-600 leading-relaxed">
                       {t(mkt.description, lang)}
                     </p>
                     <div className="space-y-2 text-xs">
-                      <div className="bg-surface-2 border border-line rounded-lg p-2.5">
-                        <span className="font-bold text-ink">SCZone: </span>
-                        <span className="text-ink-muted">{t(mkt.sczoneAccess, lang)}</span>
+                      <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+                        <span className="font-bold text-[#0B192C]">SCZone: </span>
+                        <span className="text-slate-700">{t(mkt.sczoneAccess, lang)}</span>
                       </div>
-                      <div className="bg-surface-2 border border-line rounded-lg p-2.5">
-                        <span className="font-bold text-success-ink">JAFZA: </span>
-                        <span className="text-ink-muted">{t(mkt.jafzaAccess, lang)}</span>
+                      <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+                        <span className="font-bold text-emerald-800">JAFZA: </span>
+                        <span className="text-slate-700">{t(mkt.jafzaAccess, lang)}</span>
                       </div>
                     </div>
                   </div>
@@ -3474,16 +3925,16 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
             )}
 
             {detailTab === 'activity' && (
-              <div className="border border-line rounded-xl p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft pb-3">
+              <div className="border border-slate-200 rounded-xl p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                   <div className="flex items-center gap-2">
-                    <Building2 className="w-4 h-4 text-success" />
-                    <h4 className="text-sm font-bold text-ink">
+                    <Building2 className="w-4 h-4 text-emerald-700" />
+                    <h4 className="text-sm font-bold text-[#0B192C]">
                       {t(result.activityProfile.label, lang)}
                     </h4>
                   </div>
                   <div className="flex items-center gap-3 text-xs font-semibold">
-                    <span className="text-ink">
+                    <span className="text-[#0B192C]">
                       SCZone:{' '}
                       {result.activityProfile.sczoneStatus === 'priority'
                         ? lang === 'ar'
@@ -3494,7 +3945,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                           : 'Eligible'}
                     </span>
                     <span className="text-slate-300" aria-hidden="true">·</span>
-                    <span className="text-success-ink">
+                    <span className="text-emerald-800">
                       JAFZA:{' '}
                       {result.activityProfile.jafzaStatus === 'priority'
                         ? lang === 'ar'
@@ -3507,24 +3958,24 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                   </div>
                 </div>
 
-                <p className="text-xs sm:text-sm text-ink-muted leading-relaxed">
+                <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
                   {t(result.activityProfile.eligibilitySummary, lang)}
                 </p>
 
                 <div className="grid md:grid-cols-2 gap-4 text-xs">
-                  <div className="bg-surface-2 border border-line rounded-xl p-4 space-y-1">
-                    <p className="font-bold text-ink">
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-1">
+                    <p className="font-bold text-[#0B192C]">
                       {lang === 'ar' ? 'الموقع الصناعي/الخدمي الأنسب في SCZone' : 'Target SCZone Cluster'}
                     </p>
-                    <p className="text-ink-muted leading-relaxed">
+                    <p className="text-slate-700 leading-relaxed">
                       {t(result.activityProfile.sczoneCluster, lang)}
                     </p>
                   </div>
-                  <div className="bg-surface-2 border border-line rounded-xl p-4 space-y-1">
-                    <p className="font-bold text-success-ink">
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-1">
+                    <p className="font-bold text-emerald-800">
                       {lang === 'ar' ? 'المجمع الأنسب في JAFZA' : 'Target JAFZA Cluster'}
                     </p>
-                    <p className="text-ink-muted leading-relaxed">
+                    <p className="text-slate-700 leading-relaxed">
                       {t(result.activityProfile.jafzaCluster, lang)}
                     </p>
                   </div>
@@ -3534,28 +3985,28 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
           </section>
 
           {/* Cited Sources Registry */}
-          <section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-4">
-            <div className="flex items-center gap-2 text-ink border-b border-line-soft pb-3">
-              <FileText className="w-5 h-5 text-ink-muted" />
+          <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+            <div className="flex items-center gap-2 text-[#0B192C] border-b border-slate-100 pb-3">
+              <FileText className="w-5 h-5 text-slate-600" />
               <h3 className="text-base font-bold">
                 {lang === 'ar'
                   ? 'المصادر والتشريعات التي استند إليها التحليل والتوصية'
                   : 'Verified Sources & Statutes Supporting This Recommendation'}
               </h3>
             </div>
-            <div className="divide-y divide-line-soft">
+            <div className="divide-y divide-slate-100">
               {result.citedSources.map((src) => (
                 <div
                   key={src.id}
                   className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                 >
                   <div className="space-y-0.5">
-                    <p className="text-sm font-semibold text-ink">
+                    <p className="text-sm font-semibold text-[#0B192C]">
                       {t(src.name, lang)}
                     </p>
-                    <p className="text-xs text-ink-muted">{t(src.supports, lang)}</p>
+                    <p className="text-xs text-slate-600">{t(src.supports, lang)}</p>
                   </div>
-                  <div className="flex items-center gap-3 text-xs text-ink-subtle shrink-0">
+                  <div className="flex items-center gap-3 text-xs text-slate-500 shrink-0">
                     <span className="font-mono-num">
                       {t(UI_TEXT.common.lastVerified, lang)}: {src.lastVerified}
                     </span>
@@ -3564,7 +4015,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                         href={src.url}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-success hover:text-success-ink font-medium"
+                        className="inline-flex items-center gap-1 text-emerald-700 hover:text-emerald-800 font-medium"
                       >
                         <span>{lang === 'ar' ? 'رابط' : 'Link'}</span>
                         <ExternalLink className="w-3 h-3" />
@@ -3575,6 +4026,28 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
               ))}
             </div>
           </section>
+
+          <SmartAICopilotCard
+            lang={lang}
+            moduleContext="enterprise_advisor_advanced"
+            titleAr="المحلل الذكي للتدقيق التنظيمي والضريبي (بحث حي بالمصادر الرسمية)"
+            titleEn="Enterprise Regulatory & Tax Verification AI Copilot"
+            subtitleAr="تحقق من أحدث تعديلات قانون الاستثمار المصري وضريبة الشركات الإماراتية ورسوم المناطق الحرة مباشرة من المصادر الرسمية."
+            subtitleEn="Verify current Egypt Investment Law amendments, UAE QFZP corporate tax rules, and free zone fee schedules from official sources."
+            userInputsSummary={enterpriseInputsSummary}
+            officialLookupTopics={[
+              {
+                labelAr: 'تعديلات قانون 72/2017 والمنطقة الاقتصادية لقناة السويس',
+                labelEn: 'SCZone & Egypt Law 72/2017 Updates',
+                topic: 'SCZone Egypt official investment incentives Law 83/2002 and Law 72/2017',
+              },
+              {
+                labelAr: 'قواعد الدخل المؤهل 0% في جافزا دبي',
+                labelEn: 'JAFZA UAE 0% Qualifying Free Zone Rules',
+                topic: 'UAE Ministry of Finance Qualifying Free Zone Person 0% corporate tax JAFZA requirements',
+              },
+            ]}
+          />
         </>
       )}
     </div>

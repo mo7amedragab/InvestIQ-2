@@ -458,7 +458,54 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
           </div>
 
-          <SmartAICopilotCard lang={lang} />
+          <SmartAICopilotCard
+            lang={lang}
+            compact
+            moduleContext="landing_overview"
+            titleAr="تحقق حي بالذكاء الاصطناعي من أحدث القواعد والعوائد الرسمية"
+            titleEn="Live AI Verification Against Official Sources"
+            subtitleAr="استعلم مباشرة عن أحدث شهادات الادخار أو ضرائب المناطق الاقتصادية بدون أي أرقام افتراضية."
+            subtitleEn="Query latest official bank yields, T-bill minimums, or free-zone tax statutes with zero fabricated numbers."
+            userInputsSummary={
+              lang === 'ar'
+                ? `المستخدم يتصفح الصفحة الرئيسية — المسار المختار حاليًا: ${investorTier === 'micro_retail' ? 'مستثمر مبتدئ/صغير' : 'شركات ومصانع بالملايين'}.`
+                : `User on Landing Page — currently selected track: ${investorTier}.`
+            }
+            officialLookupTopics={[
+              {
+                labelAr: 'أحدث شهادات البنك المركزي والبنوك الحكومية',
+                labelEn: 'Latest CBE / Egyptian Bank CD Rates',
+                topic: 'أحدث أسعار فائدة شهادات الادخار في البنوك المصرية البنك الأهلي ومصر والبنك المركزي المصري 2025 2026',
+              },
+              {
+                labelAr: 'أذون الخزانة (الحد الأدنى 25 ألف وضريبة 20%)',
+                labelEn: 'Egypt T-Bills Min & 20% Tax',
+                topic: 'الحد الأدنى لشراء أذون الخزانة المصرية 25 ألف جنيه وضريبة الأرباح 20% البنك المركزي المصري',
+              },
+              {
+                labelAr: 'حافز قانون الاستثمار 72/2017 في SCZone',
+                labelEn: 'SCZone Law 72/2017 Sector A Incentive',
+                topic: 'حافز الاستثمار قطاع أ 50% قانون الاستثمار رقم 72 لسنة 2017 المنطقة الاقتصادية لقناة السويس SCZone',
+              },
+              {
+                labelAr: 'ضريبة 0% للشركات المؤهلة في جافزا JAFZA',
+                labelEn: 'JAFZA 0% Qualifying Tax Rules',
+                topic: 'UAE Corporate Tax 0% Qualifying Free Zone Person QFZP JAFZA Federal Tax Authority',
+              },
+            ]}
+            quickPrompts={[
+              {
+                ar: 'معايا 10,000 جنيه مصري، إيه القنوات الرسمية المتاحة ليا دلوقتي؟',
+                en: 'I have 10,000 EGP — which regulated channels accept my budget right now?',
+                verifyWithSearch: true,
+              },
+              {
+                ar: 'عايز أفتح مصنع تصدير بملايين الدولارات، أبدأ مقارنة SCZone وجافزا إزاي؟',
+                en: 'I want to open a multi-million-dollar export factory — how do I compare SCZone vs JAFZA?',
+                verifyWithSearch: false,
+              },
+            ]}
+          />
         </div>
       </section>
 
@@ -561,7 +608,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               {lang === 'ar' ? 'كم²' : 'km²'}
             </p>
             <p className="text-xs text-slate-600">
-              {lang === 'ar' ? '4 مناطق صناعية · 6 موانئ بحرية' : '4 industrial zones · 6 seaports'}
+              {lang === 'ar'
+                ? '4 مناطق صناعية · 6 موانئ بحرية · معهد التخطيط القومي، فبراير 2026، ص 3'
+                : '4 industrial zones · 6 seaports · National Institute of Planning, Feb 2026, p. 3'}
             </p>
           </StaggerCard>
           <StaggerCard className="space-y-1.5 p-2 rounded-xl">
@@ -573,7 +622,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               $<AnimatedNumber value={12.96} format={(v) => v.toFixed(2)} />B
             </p>
             <p className="text-xs text-slate-600">
-              {lang === 'ar' ? 'منذ 2022/2023 حتى ديسمبر 2025' : 'FY22/23 through Dec 2025'}
+              {lang === 'ar'
+                ? 'تعاقدات فعلية تراكمية من 2022/2023 إلى 14 ديسمبر 2025 (بيان مجلس الوزراء)'
+                : 'Cumulative actual contracts, FY22/23 to 14 Dec 2025 (Cabinet statement)'}
             </p>
           </StaggerCard>
           <StaggerCard className="space-y-1.5 p-2 rounded-xl">
@@ -588,22 +639,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               />
             </p>
             <p className="text-xs text-slate-600">
-              {lang === 'ar' ? 'من 150+ دولة · 130+ ألف وظيفة' : 'From 150+ countries · 130k+ jobs'}
+              {lang === 'ar'
+                ? 'من 157 دولة · نحو 160 ألف وظيفة (مجلس الأعمال الأمريكي الإماراتي، سبتمبر 2025)'
+                : 'From 157 countries · nearly 160k jobs (US-UAE Business Council, Sept 2025)'}
             </p>
           </StaggerCard>
-          <StaggerCard className="space-y-1.5 p-2 rounded-xl">
-            <MetricProgressTrack ratio={0.68} colorClass="bg-amber-500" delay={0.34} />
-            <p className="text-xs text-slate-500 pt-1">
-              {lang === 'ar' ? 'حصة جافزا من FDI دبي' : 'JAFZA Share of Dubai FDI'}
-            </p>
-            <p className="text-xl sm:text-2xl font-bold text-[#0B192C] font-mono-num">
-              <AnimatedNumber value={23.9} format={(v) => `${v.toFixed(1)}%`} />
-            </p>
-            <p className="text-xs text-slate-600">
-              {lang === 'ar' ? 'أكبر منطقة جمركية مغلقة بالمنطقة' : 'MENA largest closed customs zone'}
-            </p>
-          </StaggerCard>
-        </StaggerSection>
+          </StaggerSection>
       </section>
 
       {/* Dual Investment Corridors Showcase */}
@@ -663,8 +704,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <div className="p-5 sm:p-6 space-y-4">
                 <p className="text-sm text-slate-600 leading-relaxed">
                   {lang === 'ar'
-                    ? 'مركز صناعي ولوجستي يمتد على 455 كم² بمحاذاة قناة السويس، يضم 6 موانئ و4 مناطق صناعية مع نفاذ تفضيلي لأسواق تفوق ملياري مستهلك وخصم ضريبي يصل إلى 50% من التكلفة الاستثمارية.'
-                    : 'A 455 sq km industrial and logistics powerhouse spanning 6 seaports and 4 industrial zones along the Suez Canal, offering FTA market access to 2B+ consumers and up to 50% capex tax deductions.'}
+                    ? 'مركز صناعي ولوجستي يمتد على 455 كم² (معهد التخطيط القومي، فبراير 2026، ص 3) بمحاذاة قناة السويس، يضم 6 موانئ و4 مناطق صناعية مع نفاذ تفضيلي لأسواق تفوق ملياري مستهلك وخصم ضريبي يصل إلى 50% من التكلفة الاستثمارية.'
+                    : 'A 455 sq km (National Institute of Planning, Feb 2026, p. 3) industrial and logistics powerhouse spanning 6 seaports and 4 industrial zones along the Suez Canal, offering FTA market access to 2B+ consumers and up to 50% capex tax deductions.'}
                 </p>
 
                 <div className="grid grid-cols-3 gap-3 pt-2 border-t border-slate-100 text-xs">
@@ -736,7 +777,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <div className="p-5 sm:p-6 space-y-4">
                 <p className="text-sm text-slate-600 leading-relaxed">
                   {lang === 'ar'
-                    ? 'أكبر منطقة جمركية مغلقة في الشرق الأوسط ضمن منظومة موانئ دبي العالمية (DP World)، تضم أكثر من 11,000 شركة من 150+ دولة، مع ملكية أجنبية 100% وضريبة شركات 0% على الدخل المؤهل.'
+                    ? 'أكبر منطقة جمركية مغلقة في الشرق الأوسط ضمن منظومة موانئ دبي العالمية (DP World)، تضم أكثر من 11,000 شركة من 157 دولة (سبتمبر 2025)، مع ملكية أجنبية 100% وضريبة شركات 0% على الدخل المؤهل.'
                     : 'The largest closed customs zone in the Middle East under DP World, hosting 11,000+ companies from 150+ countries with 100% foreign ownership, Onsite Customs, and 0% tax on Qualifying Income.'}
                 </p>
 
