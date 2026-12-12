@@ -4,9 +4,41 @@ import type { SavedAssessmentRecord } from '../firebase';
 import type { InvestorPriorityKey, InvestorProjectInput } from '../types';
 
 const ACTIVE_PROFILE_KEY = 'zerronm_invest_active_profile';
+const MICRO_PROFILE_KEY = 'zerronm_invest_micro_profile';
 const LEGACY_PROFILE_KEY = 'investiq_active_profile';
 const EXT_PROFILE_PREFIX = 'zerronm_invest_ext_profile_';
 const LEGACY_EXT_PREFIX = 'investiq_ext_profile_';
+
+/**
+ * The small-investor tier. Only two inputs: the budget and its currency, which
+ * are the two things the published micro fact store can actually answer. There
+ * is no default amount: an empty profile means the visitor has not entered one.
+ */
+export type MicroProfileCurrency = 'EGP' | 'AED' | 'USD';
+
+export interface MicroProfile {
+  budgetAmount: number | null;
+  currency: MicroProfileCurrency;
+}
+
+const EMPTY_MICRO_PROFILE: MicroProfile = { budgetAmount: null, currency: 'EGP' };
+
+function readStoredMicroProfile(): MicroProfile {
+  if (typeof window === 'undefined') return EMPTY_MICRO_PROFILE;
+  try {
+    const raw = window.localStorage.getItem(MICRO_PROFILE_KEY);
+    if (!raw) return EMPTY_MICRO_PROFILE;
+    const parsed = JSON.parse(raw) as Partial<MicroProfile>;
+    const amount = typeof parsed.budgetAmount === 'number' && parsed.budgetAmount > 0 ? parsed.budgetAmount : null;
+    const currency: MicroProfileCurrency =
+      parsed.currency === 'AED' || parsed.currency === 'USD' || parsed.currency === 'EGP'
+        ? parsed.currency
+        : 'EGP';
+    return { budgetAmount: amount, currency };
+  } catch {
+    return EMPTY_MICRO_PROFILE;
+  }
+}
 
 interface ExtendedProfileFields {
   projectDescription?: string;
@@ -103,6 +135,9 @@ export function readExtendedFieldsForAssessment(assessmentId: string): ExtendedP
 
 interface InvestorProfileContextValue {
   profile: InvestorProjectInput;
+  microProfile: MicroProfile;
+  setMicroProfile: React.Dispatch<React.SetStateAction<MicroProfile>>;
+  resetMicroProfile: () => void;
   setProfile: React.Dispatch<React.SetStateAction<InvestorProjectInput>>;
   updatePriority: (key: InvestorPriorityKey, weight: number) => void;
   applyPriorityPreset: (presetId: keyof typeof PRIORITY_PRESETS) => void;
@@ -114,6 +149,7 @@ const InvestorProfileContext = createContext<InvestorProfileContextValue | null>
 
 export function InvestorProfileProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<InvestorProjectInput>(readStoredActiveProfile);
+  const [microProfile, setMicroProfile] = useState<MicroProfile>(readStoredMicroProfile);
 
   useEffect(() => {
     try {
@@ -122,6 +158,14 @@ export function InvestorProfileProvider({ children }: { children: React.ReactNod
       // Ignore storage restrictions
     }
   }, [profile]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(MICRO_PROFILE_KEY, JSON.stringify(microProfile));
+    } catch {
+      // Ignore storage restrictions
+    }
+  }, [microProfile]);
 
   const updatePriority = useCallback((key: InvestorPriorityKey, weight: number) => {
     const clamped = Math.min(5, Math.max(1, Math.round(weight)));
@@ -195,11 +239,18 @@ export function InvestorProfileProvider({ children }: { children: React.ReactNod
     setProfile(DEFAULT_INVESTOR_PROFILE);
   }, []);
 
+  const resetMicroProfile = useCallback(() => {
+    setMicroProfile(EMPTY_MICRO_PROFILE);
+  }, []);
+
   return (
     <InvestorProfileContext.Provider
       value={{
         profile,
         setProfile,
+        microProfile,
+        setMicroProfile,
+        resetMicroProfile,
         updatePriority,
         applyPriorityPreset,
         loadFromAssessment,

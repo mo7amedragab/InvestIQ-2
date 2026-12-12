@@ -5,6 +5,7 @@ import {
   MicroFigure,
   MicroMinimum,
   formatMicroMinimum,
+  formatMicroMinimumLocalized,
 } from '../data/microChannels';
 
 /**
@@ -90,12 +91,12 @@ export const evaluateMicroInvestorOptions = (
       figures: sameCurrency,
       reason: covers
         ? {
-            ar: `ميزانيتك تغطي الحد الأدنى المنشور (${formatMicroMinimum(minimum)}).`,
-            en: `Your budget covers the published minimum (${formatMicroMinimum(minimum)}).`,
+            ar: `ميزانيتك تغطي الحد الأدنى المنشور (${formatMicroMinimumLocalized(minimum, 'ar')}).`,
+            en: `Your budget covers the published minimum (${formatMicroMinimumLocalized(minimum, 'en')}).`,
           }
         : {
-            ar: `ميزانيتك أقل من الحد الأدنى المنشور (${formatMicroMinimum(minimum)}).`,
-            en: `Your budget is below the published minimum (${formatMicroMinimum(minimum)}).`,
+            ar: `ميزانيتك أقل من الحد الأدنى المنشور (${formatMicroMinimumLocalized(minimum, 'ar')}).`,
+            en: `Your budget is below the published minimum (${formatMicroMinimumLocalized(minimum, 'en')}).`,
           },
     };
   });

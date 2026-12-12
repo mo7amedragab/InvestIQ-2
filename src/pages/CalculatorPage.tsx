@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useExplainSnapshot } from '../context/ExplainContext';
 import { useInvestorProfile } from '../context/InvestorProfileContext';
+import MicroInvestorCalculator from '../components/MicroInvestorCalculator';
 import { EGYPT_JOINT_STOCK_REQUIREMENT, evaluateCapitalGate } from '../data/capitalRequirements';
 import { FX_FROM_USD, formatMoney, toUsd } from '../utils/money';
 import {
@@ -343,7 +344,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
   const [nameDirty, setNameDirty] = useState(false);
   const [sectorDirty, setSectorDirty] = useState(false);
 
-  const { profile: activeProfile } = useInvestorProfile();
+  const { profile: activeProfile, microProfile, setMicroProfile } = useInvestorProfile();
   const activeActivityLabel = (() => {
     const found = ELIGIBLE_ACTIVITIES_DATA.find((a) => a.id === activeProfile.activityId);
     return found ? t(found.label, lang) : lang === 'ar' ? 'غير محدد' : 'Not set';
@@ -901,6 +902,20 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
           <span>{lang === 'ar' ? 'طباعة / حفظ PDF' : 'Print / Save PDF'}</span>
         </MotionButton>
       </div>
+
+      {/* Small investor tier: enter a budget, see what the published products reach */}
+      <MicroInvestorCalculator
+        lang={lang}
+        budgetAmount={microProfile.budgetAmount}
+        currency={microProfile.currency}
+        onBudgetChange={(value) =>
+          setMicroProfile((prev) => ({
+            ...prev,
+            budgetAmount: typeof value === 'number' && value > 0 ? value : null,
+          }))
+        }
+        onCurrencyChange={(value) => setMicroProfile((prev) => ({ ...prev, currency: value }))}
+      />
 
       {/* Mandatory Estimate & Single-Currency Disclaimer */}
       <motion.div

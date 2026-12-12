@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { DecisionReportView } from '../components/DecisionReportView';
+import MicroInvestorCalculator from '../components/MicroInvestorCalculator';
 import { ResultGateCard } from '../components/ResultGateCard';
 
 // The chart library and the report panels are fetched and mounted after the
@@ -294,6 +295,8 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
     updatePriority,
     applyPriorityPreset,
     loadFromAssessment,
+    microProfile,
+    setMicroProfile,
   } = useInvestorProfile();
 
   // Every write records which fields the investor actually changed, so the
@@ -492,7 +495,6 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
     sczoneScore: result.sczoneTotalScore,
     jafzaScore: result.jafzaTotalScore,
     marginLevel: result.marginLevel,
-    dataCompletenessPct: result.dataCompletenessPct,
     isInconclusive: result.isInconclusive,
     topReasons: result.primaryReasons.slice(0, 3).map((r) => r.title.en),
   });
@@ -2229,6 +2231,21 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
 
       {viewMode === 'analysis' && !guidedMode && (
         <>
+          <MicroInvestorCalculator
+            lang={lang}
+            budgetAmount={microProfile.budgetAmount}
+            currency={microProfile.currency}
+            onBudgetChange={(value) =>
+              setMicroProfile((prev) => ({
+                ...prev,
+                budgetAmount: typeof value === 'number' && value > 0 ? value : null,
+              }))
+            }
+            onCurrencyChange={(value) =>
+              setMicroProfile((prev) => ({ ...prev, currency: value }))
+            }
+            compact
+          />
           <div className="grid lg:grid-cols-12 gap-6 items-start">
             {/* Left: Complete Investor Profile Form */}
             <section className="lg:col-span-5 bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-5">
@@ -2241,24 +2258,6 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
                     {lang === 'ar' ? 'الملف الاستثماري وأولوياتك التسع' : 'Investor Profile & 9 Priorities'}
                   </h3>
                 </div>
-                <span className="text-xs font-mono-num font-semibold text-success-ink">
-                  {result.dataCompletenessPct}%
-                </span>
-              </div>
-
-              {/* Completeness Bar */}
-              <div className="space-y-1">
-                <div className="w-full h-1.5 bg-surface-3 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-emerald-600 transition-all duration-300"
-                    style={{ width: `${result.dataCompletenessPct}%` }}
-                  />
-                </div>
-                <p className="text-[11px] text-ink-subtle">
-                  {lang === 'ar'
-                    ? `اكتمال بيانات الملف الاستثماري: ${result.dataCompletenessPct}%`
-                    : `Investor Profile Completeness: ${result.dataCompletenessPct}%`}
-                </p>
               </div>
 
               <div className="space-y-4">

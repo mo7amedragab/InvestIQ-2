@@ -829,8 +829,8 @@ export const ComparePage: React.FC<ComparePageProps> = ({
           </h3>
           <p className="text-xs text-ink-subtle">
             {lang === 'ar'
-              ? 'SCZone: ~121.5 ألف متوقعة من عقود 2025 · JAFZA: أكثر من 130 ألف قائمة.'
-              : 'SCZone: ~121.5k expected (Dec 2025 contracts) · JAFZA: 130,000+ active jobs.'}
+              ? 'SCZone: ~121.5 ألف متوقعة من عقود 2025 · JAFZA: نحو 160 ألف (سبتمبر 2025).'
+              : 'SCZone: ~121.5k expected (Dec 2025 contracts) · JAFZA: nearly 160,000 (Sept 2025).'}
           </p>
           <div className="h-56 w-full" dir="ltr">
             <ResponsiveContainer width="100%" height="100%">

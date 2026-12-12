@@ -147,14 +147,14 @@ export const IndicatorsPage: React.FC<IndicatorsPageProps> = ({ lang }) => {
         <StaggerCard className="bg-surface border border-line rounded-2xl p-5 space-y-1.5">
           <p className="text-xs text-ink-subtle">
             {lang === 'ar'
-              ? 'حصة JAFZA من FDI إمارة دبي'
-              : 'JAFZA Share of Dubai FDI Inflows'}
+              ? 'الوظائف المدعومة في جافزا'
+              : 'Jobs Supported in JAFZA'}
           </p>
-          <p className="text-xl font-bold text-success font-mono-num">~23.9%</p>
+          <p className="text-xl font-bold text-success font-mono-num">~160,000</p>
           <p className="text-[11px] text-ink-muted">
             {lang === 'ar'
-              ? 'أكثر من 11,000 شركة و130,000 وظيفة (جافزا)'
-              : '11,000+ companies & 130,000+ jobs (JAFZA)'}
+              ? 'مجلس الأعمال الأمريكي الإماراتي، سبتمبر 2025 · بوابة جافزا ما زالت تذكر 130,000+'
+              : 'US-UAE Business Council, Sept 2025 · JAFZA portal still carries 130,000+'}
           </p>
         </StaggerCard>
 
@@ -244,9 +244,6 @@ export const IndicatorsPage: React.FC<IndicatorsPageProps> = ({ lang }) => {
               {lang === 'ar' ? 'عدد الشركات' : 'Companies Count'}
             </option>
             <option value="jobs_count">{lang === 'ar' ? 'فرص العمل' : 'Employment'}</option>
-            <option value="fdi_share">
-              {lang === 'ar' ? 'الحصة من FDI' : 'FDI Share (%)'}
-            </option>
           </select>
 
           <select

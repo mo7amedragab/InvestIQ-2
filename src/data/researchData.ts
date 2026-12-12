@@ -66,8 +66,8 @@ export const RESEARCH_SOURCES: Record<string, SourceRef> = {
     yearOrDate: '2025',
     lastVerified: '2025-12-01',
     supports: {
-      ar: 'المساحة الحالية (455 كم²)، حركة التجارة (12%)، البنية التحتية والقطاعات الـ 21',
-      en: 'Current area (455 sq km), maritime trade share (>12%), ports, industrial zones & sectors',
+      ar: 'حركة التجارة عبر القناة (12%)، البنية التحتية، والقطاعات الـ 21 المستهدفة',
+      en: 'Canal maritime trade share (>12%), infrastructure, and the 21 target sectors',
     },
   },
   cabinet_dec_2025: {
@@ -78,10 +78,93 @@ export const RESEARCH_SOURCES: Record<string, SourceRef> = {
     },
     type: 'news_official',
     yearOrDate: '2025-12-14',
-    lastVerified: '2025-12-14',
+    url: 'https://www.maspero.eg/economy/2025/12/14/913087/',
+    lastVerified: '2026-12-12',
+    quote: {
+      text: 'موضحا أن اجمالي التعاقدات الفعلية للمشروعات الاستثمارية للأعوام المالية 2022/2023، و2023/2024، و2024/2025، والفترة من مطلع شهر يوليو من العام المالي الجاري 2025/2026 حتى الآن، وصل إلى 12.96 مليار دولار',
+      lang: 'ar',
+    },
     supports: {
-      ar: '457 شركة مؤسسة (296 منذ 2022/2023)، عقود مؤكدة 12.96 مليار دولار، 121.5 ألف فرصة عمل متوقعة',
-      en: '457 established firms (296 since FY22/23), $12.96B confirmed contracts, ~121.5k expected jobs',
+      ar: 'تعاقدات فعلية متراكمة 12.96 مليار دولار من 2022/2023 إلى 14 ديسمبر 2025 (نحو 380 مشروعًا، 121.5 ألف وظيفة)، و457 شركة مؤسسة',
+      en: 'USD 12.96bn cumulative actual contracts from FY22/23 to 14 Dec 2025 (~380 projects, ~121.5k jobs), and 457 established firms',
+    },
+  },
+  inp_2026_seminar: {
+    id: 'inp_2026_seminar',
+    name: {
+      ar: 'معهد التخطيط القومي (وزارة التخطيط والتنمية الاقتصادية) - تقرير حلقة الثلاثاء عن مشروع المنطقة الاقتصادية لقناة السويس، المتحدث وليد جمال الدين',
+      en: 'National Institute of Planning (Ministry of Planning & Economic Development) - Tuesday seminar report on the SCZone project, speaker Walid Gamal El-Din',
+    },
+    type: 'official_authority',
+    yearOrDate: '2026-02',
+    url: 'https://repository.inp.edu.eg/server/api/core/bitstreams/541412bd-e849-4f8a-8e9f-2e7ee1618936/content',
+    lastVerified: '2026-12-12',
+    quote: {
+      text: 'تعمل المنطقة الاقتصادية لقناة السويس حاليًا على مساحة 455 كم²، وتضم: أربعة مناطق صناعية رئيسية، وستة موانئ بحرية.',
+      lang: 'ar',
+      page: '3',
+    },
+    supports: {
+      ar: 'المساحة المنشورة الحالية 455 كم²، وأربع مناطق صناعية، وستة موانئ بحرية',
+      en: 'Current published area of 455 sq km, four industrial zones and six seaports',
+    },
+  },
+  sczone_about: {
+    id: 'sczone_about',
+    name: {
+      ar: 'الهيئة العامة للمنطقة الاقتصادية لقناة السويس - صفحة عن المنطقة',
+      en: 'General Authority for the Suez Canal Economic Zone - About Us page',
+    },
+    type: 'official_authority',
+    yearOrDate: 'د.ت. / undated',
+    url: 'https://sczone.eg/about-us/',
+    lastVerified: '2026-12-12',
+    quote: {
+      text: 'The 455km zone is governed by the General Authority for the Suez Canal Economic Zone: an autonomous body with executive/regulative powers.',
+      lang: 'en',
+    },
+    supports: {
+      ar: 'مساحة المنطقة 455 كم² (مصدر ثانوي للمساحة)',
+      en: 'The zone spans 455 sq km (secondary source for the area)',
+    },
+  },
+  decree_330_2015: {
+    id: 'decree_330_2015',
+    name: {
+      ar: 'قرار رئيس الجمهورية رقم 330 لسنة 2015 بإنشاء المنطقة الاقتصادية لقناة السويس - المادة (1)',
+      en: 'Presidential Decree No. 330 of 2015 establishing the SCZone - Article 1',
+    },
+    type: 'legislation',
+    yearOrDate: '2015-08-10',
+    url: 'https://dspace.id.com.eg/items/c4fea23d-3d07-475a-8124-493b3e66df88',
+    lastVerified: '2026-12-12',
+    quote: {
+      text: 'The lands located within the Suez Canal Zone at an area of 460.60 Km shall be considered a Special Economic Zone pursuant to law no. 83 of the year 2002, and amendments thereof.',
+      lang: 'en',
+    },
+    supports: {
+      ar: 'النص التأسيسي الذي خصص أراضي المنطقة بمساحة 460.60 كم² تطبيقًا للقانون 83 لسنة 2002',
+      en: 'Founding text designating the zone lands at 460.60 sq km under Law 83/2002',
+    },
+  },
+  usuaebusiness_jafza_2025: {
+    id: 'usuaebusiness_jafza_2025',
+    name: {
+      ar: 'مجلس الأعمال الأمريكي الإماراتي - Member Spotlight: Jafza (سبتمبر 2025)',
+      en: 'US-UAE Business Council - Member Spotlight: Jafza (Sept 2025)',
+    },
+    type: 'international_org',
+    yearOrDate: '2025-09',
+    url: 'https://usuaebusiness.org/wp-content/uploads/2025/09/MemberSpotlight_JAFZA_Web.pdf',
+    lastVerified: '2026-12-12',
+    quote: {
+      text: 'it now supports over 11,000 businesses from 157 countries, including 300 U.S.-owned firms and more than 100 Fortune 500 companies',
+      lang: 'en',
+      page: '2',
+    },
+    supports: {
+      ar: 'أكثر من 11,000 شركة من 157 دولة، وتوظيف نحو 160 ألف شخص',
+      en: 'Over 11,000 businesses from 157 countries, supporting nearly 160,000 people',
     },
   },
   dne_feb_2026: {
@@ -148,11 +231,15 @@ export const RESEARCH_SOURCES: Record<string, SourceRef> = {
     },
     type: 'official_authority',
     yearOrDate: 'د.ت. / 2025',
-    url: 'https://www.jafza.ae',
+    url: 'https://www.jafza.ae/about/',
     lastVerified: '2025-12-01',
+    quote: {
+      text: 'From 19 companies in 1985, we grew to 500+ businesses in 1995 and, today, over 11,000, including 100+ Fortune Global 500 companies.',
+      lang: 'en',
+    },
     supports: {
-      ar: 'أكثر من 11,000 شركة من 150+ دولة، 130,000+ وظيفة، 23.9% من FDI دبي، الملكية 100%',
-      en: '>11,000 firms from 150+ countries, >130,000 jobs, 23.9% of Dubai FDI, 100% ownership',
+      ar: 'أكثر من 11,000 شركة، الملكية الأجنبية 100%',
+      en: '>11,000 firms and 100% foreign ownership',
     },
   },
   uae_corp_tax_47_2022: {
@@ -282,8 +369,8 @@ export const ZONES_DATA: Record<'sczone' | 'jafza', ZoneProfile> = {
       en: 'A Special Economic Zone established in its current form by Presidential Decree No. 330/2015 under Law No. 83/2002 (amended by Law 27/2015), succeeding the North-West Gulf of Suez Authority (2003). Its 2030 strategy spans three phases: Preparation (2015–2020), Empowerment (2020–2025), and Localization (2025–2030).',
     },
     geography: {
-      ar: 'تقع على ضفاف الممر الملاحي لقناة السويس بمساحة حالية تبلغ نحو 455 كم² (مقابل 460.60 كم² في قرار الإنشاء). يمر عبر القناة أكثر من 12% من حركة التجارة البحرية العالمية ونحو 30 ألف سفينة سنويًا و20% من تجارة الحاويات الدولية، مع نفاذ تفضيلي إلى سوق يقارب ملياري مستهلك عبر اتفاقيات التجارة الحرة.',
-      en: 'Located along the Suez Canal maritime corridor covering ~455 sq km currently (~460.60 sq km at founding decree). Over 12% of global seaborne trade, ~30,000 vessels/year, and ~20% of international container trade pass through the canal, offering preferential FTA access to ~2 billion consumers.',
+      ar: 'تقع على ضفاف الممر الملاحي لقناة السويس بمساحة منشورة حالية تبلغ 455 كم² (معهد التخطيط القومي، فبراير 2026). يمر عبر القناة أكثر من 12% من حركة التجارة البحرية العالمية ونحو 30 ألف سفينة سنويًا و20% من تجارة الحاويات الدولية، مع نفاذ تفضيلي إلى سوق يقارب ملياري مستهلك عبر اتفاقيات التجارة الحرة.',
+      en: 'Located along the Suez Canal maritime corridor with a current published area of 455 sq km (National Institute of Planning, Feb 2026). Over 12% of global seaborne trade, ~30,000 vessels/year, and ~20% of international container trade pass through the canal, offering preferential FTA access to ~2 billion consumers.',
     },
     infrastructure: {
       ports: [
@@ -354,7 +441,7 @@ export const ZONES_DATA: Record<'sczone' | 'jafza', ZoneProfile> = {
       ar: 'ملاحظة منهجية: لم تنشر الهيئة بيانات تفصيلية لتدفقات الاستثمار الأجنبي المباشر الفعلية الداخلة، وتختلف تعريفات الأرقام المنشورة بين موافقات مبدئية وعقود مؤكدة واستثمارات مجتذبة، لذا تُعرض كل قيمة بتعريفها الدقيق دون خلط.',
       en: 'Methodological note: SCZone does not publish isolated actual FDI inflow series; reported figures vary across preliminary approvals, signed contracts, and "attracted" investments, so definitions are never merged.',
     },
-    sourceIds: ['sczone_law_83_2002', 'egypt_investment_law_72_2017', 'mped_2025', 'cabinet_dec_2025', 'dne_feb_2026'],
+    sourceIds: ['sczone_law_83_2002', 'egypt_investment_law_72_2017', 'inp_2026_seminar', 'sczone_about', 'cabinet_dec_2025', 'dne_feb_2026'],
   },
   jafza: {
     id: 'jafza',
@@ -409,23 +496,16 @@ export const ZONES_DATA: Record<'sczone' | 'jafza', ZoneProfile> = {
       {
         label: { ar: 'الشركات المستقطبة', en: 'Active Companies' },
         value: { ar: 'أكثر من 11,000 شركة', en: '11,000+ Companies' },
-        definitionNote: { ar: 'من أكثر من 150 دولة (بينها 100+ شركة Fortune Global 500)', en: 'From 150+ countries (including 100+ Fortune Global 500)' },
-        sourceId: 'jafza_official',
-        period: 'أحدث بيان رسمي منشور / Latest Official',
+        definitionNote: { ar: 'من 157 دولة (بينها 100+ شركة Fortune 500) - مجلس الأعمال الأمريكي الإماراتي، سبتمبر 2025', en: 'From 157 countries (incl. 100+ Fortune 500) - US-UAE Business Council, Sept 2025' },
+        sourceId: 'usuaebusiness_jafza_2025',
+        period: 'سبتمبر 2025 / Sept 2025',
       },
       {
         label: { ar: 'فرص العمل', en: 'Employment' },
-        value: { ar: 'أكثر من 130,000 فرصة', en: '130,000+ Jobs' },
-        definitionNote: { ar: 'فرص العمل الموفرة داخل المنطقة الحرة', en: 'Direct jobs supported across JAFZA' },
-        sourceId: 'jafza_official',
-        period: 'أحدث بيان رسمي منشور / Latest Official',
-      },
-      {
-        label: { ar: 'الحصة من FDI إمارة دبي', en: 'Share of Dubai FDI Inflows' },
-        value: { ar: 'نحو 23.9%', en: '~23.9%' },
-        definitionNote: { ar: 'نسبة مساهمة جافزا في تدفقات الاستثمار الأجنبي المباشر لدبي', en: 'JAFZA share of total Dubai FDI inflows' },
-        sourceId: 'jafza_official',
-        period: 'أحدث بيان رسمي منشور / Latest Official',
+        value: { ar: 'نحو 160,000 فرصة', en: 'Nearly 160,000 Jobs' },
+        definitionNote: { ar: 'عدد العاملين الذين تدعمهم المنطقة الحرة - مجلس الأعمال الأمريكي الإماراتي، سبتمبر 2025', en: 'People whose employment JAFZA supports - US-UAE Business Council, Sept 2025' },
+        sourceId: 'usuaebusiness_jafza_2025',
+        period: 'سبتمبر 2025 / Sept 2025',
       },
       {
         label: { ar: 'السلاسل الزمنية السنوية', en: 'Annual Time Series' },
@@ -835,8 +915,8 @@ export const INCENTIVES_DATA: IncentiveItem[] = [
       en: 'Industrial, trading, logistics, and regional HQ entities registering in JAFZA.',
     },
     beneficiaries: {
-      ar: 'المستثمرون الدوليون والشركات متعددة الجنسيات (11,000+ شركة من 150+ دولة).',
-      en: 'International investors and multinational firms (11,000+ companies from 150+ countries).',
+      ar: 'المستثمرون الدوليون والشركات متعددة الجنسيات (أكثر من 11,000 شركة من 157 دولة، سبتمبر 2025).',
+      en: 'International investors and multinational firms (11,000+ companies from 157 countries, Sept 2025).',
     },
     restrictions: {
       ar: 'الأنشطة التشغيلية محصورة داخل نطاق جافزا ما لم يتم فتح فرع أو التوزيع عبر موزع معتمد في البر الرئيسي.',
@@ -1113,15 +1193,15 @@ export const INDICATOR_OBSERVATIONS: IndicatorObservation[] = [
     zoneId: 'jafza',
     metricType: 'companies_count',
     metricLabel: { ar: 'إجمالي الشركات المستقطبة في جافزا', en: 'Total Companies in JAFZA' },
-    definition: { ar: 'الشركات العاملة في جافزا من أكثر من 150 دولة (بينها 100+ من قائمة Fortune Global 500)', en: 'Companies operating in JAFZA from 150+ countries (incl. 100+ Fortune Global 500)' },
+    definition: { ar: 'الشركات العاملة في جافزا من 157 دولة (بينها 100+ من قائمة Fortune 500)، حسب وثيقة سبتمبر 2025', en: 'Companies operating in JAFZA from 157 countries (incl. 100+ Fortune 500), per the Sept 2025 document' },
     periodBucket: 'snapshot',
     year: 2025,
-    dateLabel: { ar: 'بيان منشور', en: 'Published Statement' },
+    dateLabel: { ar: 'سبتمبر 2025', en: 'Sept 2025' },
     valueNumeric: 11000,
     unit: { ar: 'شركة (أكثر من)', en: 'Companies (+)' },
     displayValue: { ar: 'أكثر من 11,000 شركة', en: '11,000+ companies' },
-    sourceId: 'jafza_official',
-    caveat: { ar: 'رقم إجمالي مرجعي منشور على البوابة الرسمية لجافزا.', en: 'Headline reference metric published on JAFZA official portal.' },
+    sourceId: 'usuaebusiness_jafza_2025',
+    caveat: { ar: 'أكثر من 11,000 شركة من 157 دولة (مجلس الأعمال الأمريكي الإماراتي، سبتمبر 2025)؛ بوابة جافزا تذكر 150+ دولة.', en: 'Over 11,000 businesses from 157 countries (US-UAE Business Council, Sept 2025); the JAFZA portal says 150+ countries.' },
   },
   {
     id: 'jafza-snap-jobs',
@@ -1132,26 +1212,11 @@ export const INDICATOR_OBSERVATIONS: IndicatorObservation[] = [
     periodBucket: 'snapshot',
     year: 2025,
     dateLabel: { ar: 'بيان منشور', en: 'Published Statement' },
-    valueNumeric: 130000,
-    unit: { ar: 'فرصة عمل (أكثر من)', en: 'Jobs (+)' },
-    displayValue: { ar: 'أكثر من 130,000 فرصة عمل', en: '130,000+ jobs' },
-    sourceId: 'jafza_official',
-    caveat: { ar: 'بيان إجمالي مرجعي؛ السلاسل السنوية التفصيلية غير منشورة حاليًا.', en: 'Headline benchmark; standalone annual time series are not publicly disclosed.' },
-  },
-  {
-    id: 'jafza-snap-fdi-share',
-    zoneId: 'jafza',
-    metricType: 'fdi_share',
-    metricLabel: { ar: 'حصة جافزا من تدفقات FDI إمارة دبي', en: 'JAFZA Share of Dubai FDI Inflows' },
-    definition: { ar: 'نسبة استقطاب المنطقة الحرة بجبل علي من تدفقات الاستثمار الأجنبي المباشر الواردة إلى دبي', en: 'Percentage of total Dubai FDI inflows captured by JAFZA' },
-    periodBucket: 'snapshot',
-    year: 2025,
-    dateLabel: { ar: 'بيان منشور', en: 'Published Statement' },
-    valueNumeric: 23.9,
-    unit: { ar: 'نسبة مئوية (%)', en: 'Percentage (%)' },
-    displayValue: { ar: 'نحو 23.9% من FDI دبي', en: '~23.9% of Dubai FDI' },
-    sourceId: 'jafza_official',
-    caveat: { ar: 'النسبة الرسمية المعلنة من مساهمة جافزا في FDI دبي دون تفصيل سنوي منشور.', en: 'Official JAFZA share of Dubai FDI without standalone annual USD breakdown.' },
+    valueNumeric: 160000,
+    unit: { ar: 'فرصة عمل (نحو)', en: 'Jobs (~)' },
+    displayValue: { ar: 'نحو 160,000 فرصة عمل', en: 'Nearly 160,000 jobs' },
+    sourceId: 'usuaebusiness_jafza_2025',
+    caveat: { ar: 'رقم سبتمبر 2025 (مجلس الأعمال الأمريكي الإماراتي)؛ بوابة جافزا ما زالت تذكر 130,000+، وهو رقم يعود إلى يناير 2023.', en: 'September 2025 figure (US-UAE Business Council); the JAFZA portal still carries 130,000+, which traces back to January 2023.' },
   },
 ];
 
@@ -1348,8 +1413,8 @@ export const COMPARISON_ROWS: ComparisonRow[] = [
       en: '457 firms (Dec 2025), $12.96B confirmed contracts since FY22/23, ~$15B attracted (Feb 2026), ~121.5k expected jobs. Actual FDI inflows unpublished.',
     },
     jafzaValue: {
-      ar: '>11,000 شركة من 150+ دولة، >130,000 وظيفة، واستقطاب ~23.9% من FDI دبي. السلاسل الزمنية السنوية المفصولة غير منشورة حاليًا.',
-      en: '11,000+ firms from 150+ countries, 130,000+ jobs, ~23.9% of Dubai FDI. Standalone annual series currently unavailable.',
+      ar: '>11,000 شركة من 157 دولة (سبتمبر 2025)، نحو 160,000 وظيفة. حصة جافزا من FDI دبي غير منشورة في إحصاءات دبي الرسمية.',
+      en: '11,000+ firms from 157 countries (Sept 2025), nearly 160,000 jobs. No official Dubai statistic publishes a JAFZA FDI share.',
     },
     analyticalNote: {
       ar: 'فارق كبير في عدد الشركات المتراكمة لصالح جافزا نظرًا لتأسيسها عام 1985 مقابل 2015 لـ SCZone.',
@@ -1648,7 +1713,7 @@ export const ELIGIBLE_ACTIVITIES_DATA: EligibleActivityProfile[] = [
       ar: 'مشروعات البتروكيماويات والصناعات الثقيلة ذات الإنفاق الرأسمالي المرتفع تناسب مساحات SCZone (455 كم²) مع 0% جمارك على المعدات والخامات وخصم 50% ضريبي.',
       en: 'Capital-intensive manufacturing and petrochemicals fit SCZone 455 sq km industrial land scale, 0% equipment/input duties, and 50% capex tax relief.',
     },
-    sourceIds: ['mped_2025', 'sczone_law_83_2002', 'jafza_official'],
+    sourceIds: ['mped_2025', 'sczone_law_83_2002', 'jafza_official', 'inp_2026_seminar'],
   },
   {
     id: 'pharma_medical',
@@ -1686,7 +1751,7 @@ export const ELIGIBLE_ACTIVITIES_DATA: EligibleActivityProfile[] = [
       ar: 'النشاط الأساسي والأكثر نضجًا في جافزا (11,000+ شركة) مع 0% ضريبة شركات على الدخل المؤهل وخدمات جمركية داخلية فورية وحرية كاملة لتحويل الأرباح.',
       en: 'Core flagship activity in JAFZA (11,000+ companies) combining 0% tax on Qualifying Income, Onsite Customs, and frictionless profit repatriation.',
     },
-    sourceIds: ['jafza_official', 'uae_corp_tax_47_2022'],
+    sourceIds: ['jafza_official', 'uae_corp_tax_47_2022', 'usuaebusiness_jafza_2025'],
   },
   {
     id: 'logistics_sea_air',
@@ -1826,8 +1891,8 @@ export const OFFICIAL_DATA_GAPS_REGISTRY: DataGapItem[] = [
       en: 'Standalone Annual Time Series for JAFZA',
     },
     reason: {
-      ar: 'تنشر جافزا مؤشرات مرجعية إجمالية (أكثر من 11,000 شركة، >130,000 وظيفة، ~23.9% من FDI دبي)، لكن لا تتوفر سلاسل سنوية تفصيلية مفصولة عن إجماليات إمارة دبي.',
-      en: 'JAFZA publishes authoritative aggregate benchmarks (11,000+ firms, >130,000 jobs, ~23.9% of Dubai FDI) without standalone annual breakdowns separated from Dubai totals.',
+      ar: 'تنشر جافزا مؤشرات مرجعية إجمالية (أكثر من 11,000 شركة من 157 دولة، ونحو 160,000 وظيفة)، لكن لا تتوفر سلاسل سنوية تفصيلية مفصولة عن إجماليات إمارة دبي.',
+      en: 'JAFZA publishes headline aggregate benchmarks (11,000+ firms from 157 countries, nearly 160,000 jobs) without standalone annual breakdowns separated from Dubai totals.',
     },
     impactOnDecision: {
       ar: 'تعتمد المقارنة الكمية على المؤشرات الإجمالية المنشورة وتُبيّن السنوات المفصولة كبيانات غير متاحة.',

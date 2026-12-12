@@ -436,6 +436,19 @@ export const ZonesPage: React.FC<ZonesPageProps> = ({ lang, onNavigate }) => {
                     {t(src.name, lang)}
                   </p>
                   <p className="text-xs text-ink-muted">{t(src.supports, lang)}</p>
+                  {src.quote && (
+                    <p
+                      className="text-[11px] text-ink-subtle leading-relaxed border-s-2 border-line ps-2 mt-1"
+                      dir={src.quote.lang === 'en' ? 'ltr' : 'rtl'}
+                    >
+                      {src.quote.text}
+                      {src.quote.page
+                        ? lang === 'ar'
+                          ? ` (ص ${src.quote.page})`
+                          : ` (p. ${src.quote.page})`
+                        : ''}
+                    </p>
+                  )}
                 </div>
                 <div className="flex items-center gap-3 text-xs text-ink-subtle shrink-0">
                   <span className="font-mono-num">

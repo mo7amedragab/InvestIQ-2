@@ -847,10 +847,10 @@ export function analyzeProjectFit(
       primaryReasons.push({
         title: { ar: 'منظومة جافزا الرائدة لإعادة التصدير والمقار الإقليمية', en: 'JAFZA Flagship Re-Export & Regional HQ Ecosystem' },
         detail: {
-          ar: 'تضم جافزا أكثر من 11,000 شركة من 150+ دولة (بينها 100+ شركة Fortune Global 500) وتوفر جاهزية فورية ضمن منظومة DP World.',
-          en: 'JAFZA hosts 11,000+ firms from 150+ countries (incl. 100+ Fortune Global 500) with turnkey DP World port-to-warehouse integration.',
+          ar: 'تضم جافزا أكثر من 11,000 شركة من 157 دولة (بينها 100+ شركة Fortune 500، سبتمبر 2025) وتوفر جاهزية فورية ضمن منظومة DP World.',
+          en: 'JAFZA hosts 11,000+ firms from 157 countries (incl. 100+ Fortune 500, Sept 2025) with turnkey DP World port-to-warehouse integration.',
         },
-        sourceIds: ['jafza_official'],
+        sourceIds: ['jafza_official', 'usuaebusiness_jafza_2025'],
         weightKeys: ['logistics', 'market_access'],
       });
     }
@@ -957,43 +957,33 @@ export function analyzeProjectFit(
 
   // Profile completeness & inconclusive handling
   const profileGaps: BilingualText[] = [];
-  let filledChecks = 4; // activityId, primaryGoal, capexUsd, expectedJobs are pre-populated
-  const totalChecks = 10;
 
-  if (input.projectName.trim().length > 0) filledChecks += 1;
-  else {
+  if (input.projectName.trim().length > 0) {
+    // answered; nothing to record
+  } else {
     profileGaps.push({
       ar: 'لم يتم إدخال اسم محدد للمشروع في الملف الاستثماري.',
       en: 'Specific project name is not specified yet in the Investor Profile.',
     });
   }
 
-  if (input.productsServices && input.productsServices.trim().length > 0) filledChecks += 1;
-  else {
+  if (input.productsServices && input.productsServices.trim().length > 0) {
+    // answered; nothing to record
+  } else {
     profileGaps.push({
       ar: 'لم يتم تحديد وصف المنتجات أو الخدمات المستهدفة للتصنيف الدقيق للنشاط والجمارك.',
       en: 'Products/services description is blank; specifying core SKUs/services improves tariff & qualification matching.',
     });
   }
 
-  if (input.projectDescription && input.projectDescription.trim().length > 0) filledChecks += 1;
-  if (input.transportRequirements?.trim() || input.shippingRequirements?.trim() || input.portAccessNeed?.trim()) {
-    filledChecks += 1;
-  }
-
-  if (input.targetMarkets.length > 0) filledChecks += 1;
-  else {
+  if (input.targetMarkets.length > 0) {
+    // answered; nothing to record
+  } else {
     profileGaps.push({
       ar: 'لم يتم اختيار أسواق مستهدفة محددة.',
       en: 'No target geographic markets were selected.',
     });
   }
-
-  if (input.projectScale && input.infrastructureNeed) filledChecks += 1;
-
-  // A percentage of "profile completeness" was an invented measure; the report now
-  // lists the missing fields themselves instead of a score.
-  const dataCompletenessPct = 0;
 
   const missingDataGaps: DataGapItem[] = OFFICIAL_DATA_GAPS_REGISTRY.filter((gap) => {
     if (gap.id === 'gap-discretionary-grants-registry' && recommendedZone === 'jafza' && diff >= 12) {
@@ -1141,7 +1131,6 @@ export function analyzeProjectFit(
     matchedMarkets: effectiveMarkets,
     activityProfile,
     citedSources,
-    dataCompletenessPct,
     profileGaps,
     missingDataGaps,
     isInconclusive,

@@ -41,6 +41,8 @@ import { evaluateCapitalGate } from '../data/capitalRequirements';
 import { formatMoney } from '../utils/money';
 import { ResultGateCard } from './ResultGateCard';
 import { MicroChannelsComparison } from './MicroChannelsComparison';
+import MicroInvestorCalculator from './MicroInvestorCalculator';
+import { useInvestorProfile } from '../context/InvestorProfileContext';
 import { SmartAICopilotCard } from './SmartAICopilotCard';
 import { formatFirestoreUiError, saveUserReport } from '../firebase';
 import { UI_TEXT, t } from '../i18n/translations';
@@ -95,6 +97,7 @@ export const DecisionReportView: React.FC<DecisionReportViewProps> = ({
   onOpenInCalculator,
   onNavigate,
 }) => {
+  const { microProfile, setMicroProfile } = useInvestorProfile();
   const { user, profile, emailVerified, recordActivity, refreshWorkspaceData } = useAuth();
   const { sources, getIncentiveBadge } = useCatalog();
   const [saving, setSaving] = useState(false);
@@ -239,7 +242,6 @@ export const DecisionReportView: React.FC<DecisionReportViewProps> = ({
       })),
     },
     section10_missingOrUnverifiedData: {
-      profileCompletenessPct: result.dataCompletenessPct,
       profileGaps: result.profileGaps.map((g) => t(g, lang)),
       officialDataGaps: result.missingDataGaps.map((g) => ({
         title: t(g.title, lang),
@@ -553,6 +555,22 @@ export const DecisionReportView: React.FC<DecisionReportViewProps> = ({
         <div className="bg-danger-soft border border-danger-line rounded-xl p-3.5 text-xs sm:text-sm text-danger-ink no-print">
           {saveError}
         </div>
+      )}
+
+      {microProfile.budgetAmount !== null && (
+        <MicroInvestorCalculator
+          lang={lang}
+          budgetAmount={microProfile.budgetAmount}
+          currency={microProfile.currency}
+          onBudgetChange={(value) =>
+            setMicroProfile((prev) => ({
+              ...prev,
+              budgetAmount: typeof value === 'number' && value > 0 ? value : null,
+            }))
+          }
+          onCurrencyChange={(value) => setMicroProfile((prev) => ({ ...prev, currency: value }))}
+          compact
+        />
       )}
 
       {/* One-page summary */}

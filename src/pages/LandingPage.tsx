@@ -39,7 +39,6 @@ import {
   AnimatedNumber,
   CorridorFlowBackdrop,
   EASE_EXPO,
-  MetricProgressTrack,
   MotionButton,
   RevealBlock,
   RevealSection,
@@ -476,32 +475,35 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <section className="bg-surface border-b border-line">
         <StaggerSection className="max-w-[1360px] mx-auto px-4 sm:px-8 py-6 grid grid-cols-2 lg:grid-cols-4 gap-6">
           <StaggerCard className="space-y-1.5 p-2 rounded-xl">
-            <MetricProgressTrack ratio={0.85} colorClass="bg-brand" delay={0.1} />
             <p className="text-xs text-ink-subtle pt-1">
-              {lang === 'ar' ? 'نطاق قناة السويس (SCZone)' : 'SCZone Geographic Scale'}
+              {lang === 'ar' ? 'المساحة المنشورة للمنطقة (SCZone)' : 'SCZone Published Area'}
             </p>
             <p className="text-xl sm:text-2xl font-bold text-ink font-mono-num">
               <AnimatedNumber value={455} format={(v) => Math.round(v).toString()} />{' '}
               {lang === 'ar' ? 'كم²' : 'km²'}
             </p>
             <p className="text-xs text-ink-muted">
-              {lang === 'ar' ? '4 مناطق صناعية · 6 موانئ بحرية' : '4 industrial zones · 6 seaports'}
+              {lang === 'ar'
+                ? '4 مناطق صناعية · 6 موانئ · معهد التخطيط القومي، فبراير 2026'
+                : '4 industrial zones · 6 seaports · National Institute of Planning, Feb 2026'}
             </p>
           </StaggerCard>
           <StaggerCard className="space-y-1.5 p-2 rounded-xl">
-            <MetricProgressTrack ratio={0.76} colorClass="bg-emerald-600" delay={0.18} />
             <p className="text-xs text-ink-subtle pt-1">
-              {lang === 'ar' ? 'عقود SCZone المؤكدة' : 'SCZone Confirmed Contracts'}
+              {lang === 'ar'
+                ? 'التعاقدات الفعلية المتراكمة (SCZone)'
+                : 'SCZone Cumulative Actual Contracts'}
             </p>
             <p className="text-xl sm:text-2xl font-bold text-ink font-mono-num">
               $<AnimatedNumber value={12.96} format={(v) => v.toFixed(2)} />B
             </p>
             <p className="text-xs text-ink-muted">
-              {lang === 'ar' ? 'منذ 2022/2023 حتى ديسمبر 2025' : 'FY22/23 through Dec 2025'}
+              {lang === 'ar'
+                ? 'من 2022/2023 إلى 14 ديسمبر 2025 · تشمل الموانئ · بيان مجلس الوزراء'
+                : 'FY22/23 to 14 Dec 2025 · includes seaports · Cabinet statement'}
             </p>
           </StaggerCard>
           <StaggerCard className="space-y-1.5 p-2 rounded-xl">
-            <MetricProgressTrack ratio={0.94} colorClass="bg-emerald-600" delay={0.26} />
             <p className="text-xs text-ink-subtle pt-1">
               {lang === 'ar' ? 'الشركات العاملة في جبل علي' : 'JAFZA Active Companies'}
             </p>
@@ -512,19 +514,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               />
             </p>
             <p className="text-xs text-ink-muted">
-              {lang === 'ar' ? 'من 150+ دولة · 130+ ألف وظيفة' : 'From 150+ countries · 130k+ jobs'}
+              {lang === 'ar'
+                ? 'من 157 دولة · نحو 160 ألف وظيفة (سبتمبر 2025)'
+                : 'From 157 countries · nearly 160k jobs (Sept 2025)'}
             </p>
           </StaggerCard>
           <StaggerCard className="space-y-1.5 p-2 rounded-xl">
-            <MetricProgressTrack ratio={0.68} colorClass="bg-warn-soft0" delay={0.34} />
             <p className="text-xs text-ink-subtle pt-1">
-              {lang === 'ar' ? 'حصة جافزا من FDI دبي' : 'JAFZA Share of Dubai FDI'}
+              {lang === 'ar' ? 'المشروعات المتعاقد عليها (SCZone)' : 'SCZone Contracted Projects'}
             </p>
             <p className="text-xl sm:text-2xl font-bold text-ink font-mono-num">
-              <AnimatedNumber value={23.9} format={(v) => `${v.toFixed(1)}%`} />
+              ~<AnimatedNumber value={380} format={(v) => Math.round(v).toString()} />
             </p>
             <p className="text-xs text-ink-muted">
-              {lang === 'ar' ? 'أكبر منطقة جمركية مغلقة بالمنطقة' : 'MENA largest closed customs zone'}
+              {lang === 'ar'
+                ? 'نحو 121,500 وظيفة · بيان مجلس الوزراء، 14 ديسمبر 2025'
+                : '~121,500 jobs · Cabinet statement, 14 Dec 2025'}
             </p>
           </StaggerCard>
         </StaggerSection>
@@ -587,8 +592,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <div className="p-5 sm:p-6 space-y-4">
                 <p className="text-sm text-ink-muted leading-relaxed">
                   {lang === 'ar'
-                    ? 'مركز صناعي ولوجستي يمتد على 455 كم² بمحاذاة قناة السويس، يضم 6 موانئ و4 مناطق صناعية مع نفاذ تفضيلي لأسواق تفوق ملياري مستهلك وخصم ضريبي يصل إلى 50% من التكلفة الاستثمارية.'
-                    : 'A 455 sq km industrial and logistics powerhouse spanning 6 seaports and 4 industrial zones along the Suez Canal, offering FTA market access to 2B+ consumers and up to 50% capex tax deductions.'}
+                    ? 'مركز صناعي ولوجستي بمساحة منشورة 455 كم² (معهد التخطيط القومي، فبراير 2026) بمحاذاة قناة السويس، يضم 6 موانئ و4 مناطق صناعية مع نفاذ تفضيلي لأسواق تفوق ملياري مستهلك وخصم ضريبي يصل إلى 50% من التكلفة الاستثمارية.'
+                    : 'An industrial and logistics hub on a current published area of 455 sq km (National Institute of Planning, Feb 2026) along the Suez Canal, with 6 seaports and 4 industrial zones, preferential access to 2B+ consumers and up to 50% capex tax deductions.'}
                 </p>
 
                 <div className="grid grid-cols-3 gap-3 pt-2 border-t border-line-soft text-xs">
@@ -660,8 +665,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <div className="p-5 sm:p-6 space-y-4">
                 <p className="text-sm text-ink-muted leading-relaxed">
                   {lang === 'ar'
-                    ? 'أكبر منطقة جمركية مغلقة في الشرق الأوسط ضمن منظومة موانئ دبي العالمية (DP World)، تضم أكثر من 11,000 شركة من 150+ دولة، مع ملكية أجنبية 100% وضريبة شركات 0% على الدخل المؤهل.'
-                    : 'The largest closed customs zone in the Middle East under DP World, hosting 11,000+ companies from 150+ countries with 100% foreign ownership, Onsite Customs, and 0% tax on Qualifying Income.'}
+                    ? 'أكبر منطقة جمركية مغلقة في الشرق الأوسط ضمن منظومة موانئ دبي العالمية (DP World)، تضم أكثر من 11,000 شركة من 157 دولة (سبتمبر 2025)، مع ملكية أجنبية 100% وضريبة شركات 0% على الدخل المؤهل.'
+                    : 'The largest closed customs zone in the Middle East under DP World, hosting 11,000+ companies from 157 countries (Sept 2025) with 100% foreign ownership, Onsite Customs, and 0% tax on Qualifying Income.'}
                 </p>
 
                 <div className="grid grid-cols-3 gap-3 pt-2 border-t border-line-soft text-xs">
@@ -813,6 +818,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       ? 'تربط البحر الأحمر بالمتوسط على الممر الملاحي العالمي (نحو 12% من التجارة العالمية)، وتمنح نفاذًا تفضيليًا لاتفاقيات أوروبا (EU) والكوميسا وأفريقيا والوطن العربي مع خصم رأسمالي يصل إلى 50%.'
                       : 'Bridges the Red Sea and Mediterranean along the global Suez shipping lane (~12% of world trade), unlocking EU, COMESA, AfCFTA, and GAFTA duty-free access with up to 50% CAPEX tax deductions.'}
                   </p>
+                  <p className="text-[11px] text-slate-400">
+                    {lang === 'ar'
+                      ? 'المساحة: معهد التخطيط القومي، فبراير 2026، ص 3 · الهيئة العامة للمنطقة، صفحة عن المنطقة'
+                      : 'Area: National Institute of Planning, Feb 2026, p. 3 · SCZone About page'}
+                  </p>
                 </>
               )}
               {selectedMapNode === 'jafza' && (
@@ -825,6 +835,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     {lang === 'ar'
                       ? 'أكبر منطقة جمركية مغلقة في الشرق الأوسط بتكامل فوري بين ميناء جبل علي (200+ مرسى ملاحي) ومطار آل مكتوم الدولي (Sea-Air Corridor) وملكية أجنبية 100%.'
                       : 'MENA’s largest closed customs zone linking Jebel Ali Port (200+ sea lines) directly to Al Maktoum Cargo Airport via an integrated Sea-Air Multimodal Corridor with 100% foreign ownership.'}
+                  </p>
+                  <p className="text-[11px] text-slate-400">
+                    {lang === 'ar'
+                      ? 'أرقام الشركات والدول والوظائف: مجلس الأعمال الأمريكي الإماراتي، سبتمبر 2025، ص 2 · بوابة جافزا'
+                      : 'Firms, countries and jobs: US-UAE Business Council, Sept 2025, p. 2 · JAFZA portal'}
                   </p>
                 </>
               )}

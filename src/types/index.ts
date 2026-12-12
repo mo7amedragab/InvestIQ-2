@@ -70,6 +70,8 @@ export interface SourceRef {
   url?: string;
   lastVerified: string;
   supports: LocalizedText;
+  /** Verbatim sentence from the document that carries the figure, in the document's own language. */
+  quote?: { text: string; lang: 'ar' | 'en'; page?: string };
   verificationBadge?: VerificationBadge;
 }
 
@@ -327,7 +329,6 @@ export interface ZoneRecommendationResult {
   scoringCoverage?: { computed: number; total: number };
   /** True when too few dimensions carry a published fact to name a winner. */
   partialComparison?: boolean;
-  dataCompletenessPct: number;
   profileGaps: LocalizedText[];
   missingDataGaps: DataGapItem[];
   isInconclusive: boolean;

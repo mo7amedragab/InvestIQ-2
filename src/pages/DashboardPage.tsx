@@ -19,6 +19,7 @@ import {
   Trash2,
   TrendingUp,
   UserCheck,
+  Wallet,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import {
@@ -43,6 +44,7 @@ import { formatMoney } from '../utils/money';
 import { evaluateCapitalGate } from '../data/capitalRequirements';
 import { ResultGateCard } from '../components/ResultGateCard';
 import { analyzeProjectFit, DEFAULT_PRIORITIES, deriveProjectScale } from '../engine/decisionEngine';
+import { evaluateMicroInvestorOptions } from '../engine/microChannels';
 import {
   type SavedAssessmentRecord,
   type SavedComparisonRecord,
@@ -87,7 +89,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 }) => {
   const { user, profile: userProfile, projects, comparisons, assessments, simulations, reports } = useAuth();
   const { zones, incentives, scoringConfig, sources, regulations } = useCatalog();
-  const { profile } = useInvestorProfile();
+  const { profile, microProfile } = useInvestorProfile();
+  const microEvaluations =
+    microProfile.budgetAmount === null
+      ? []
+      : evaluateMicroInvestorOptions({
+          budgetAmount: microProfile.budgetAmount,
+          currency: microProfile.currency,
+        });
   const [demoProjects, setDemoProjects] = useState<DemoProjectSummary[]>(DEMO_USER_PROJECTS);
   const [simpleMode, setSimpleMode] = useState<boolean>(() => {
     try {
@@ -126,7 +135,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     recommendedZone: activeFit.recommendedZone,
     sczoneScore: activeFit.sczoneTotalScore,
     jafzaScore: activeFit.jafzaTotalScore,
-    dataCompletenessPct: activeFit.dataCompletenessPct,
   });
 
   const sczoneBillionSeries = INDICATOR_OBSERVATIONS.filter(
@@ -764,6 +772,29 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               : `Across 5 pillars · ${verifyCount} review · ${historicalCount} historical`}
           </p>
           <MetricProgressTrack ratio={0.78} colorClass="bg-emerald-600" delay={0.14} />
+        </StaggerCard>
+
+        <StaggerCard className="bg-surface border border-line rounded-2xl p-5 space-y-2">
+          <div className="flex items-center justify-between text-xs text-ink-subtle">
+            <span>{lang === 'ar' ? 'ميزانية المستثمر الصغير' : 'Small Investor Budget'}</span>
+            <AnimatedIconBadge className="w-8 h-8 rounded-lg bg-warn-soft text-warn-ink">
+              <Wallet className="w-4 h-4" />
+            </AnimatedIconBadge>
+          </div>
+          <p className="text-2xl font-bold text-ink font-mono-num" dir="ltr">
+            {microProfile.budgetAmount === null
+              ? '—'
+              : new Intl.NumberFormat('en-US').format(microProfile.budgetAmount)}
+          </p>
+          <p className="text-xs text-ink-muted">
+            {microProfile.budgetAmount === null
+              ? lang === 'ar'
+                ? 'لم تُدخل ميزانية بعد؛ أدخلها في حاسبة المستثمر الصغير'
+                : 'No budget entered yet; add it in the small investor calculator'
+              : lang === 'ar'
+                ? `${microProfile.currency} · ${microEvaluations.filter((item) => item.eligibleForBudget === true).length} قناة تغطيها ميزانيتك`
+                : `${microProfile.currency} · ${microEvaluations.filter((item) => item.eligibleForBudget === true).length} channels your budget reaches`}
+          </p>
         </StaggerCard>
 
         <StaggerCard className="bg-surface border border-line rounded-2xl p-5 space-y-2">

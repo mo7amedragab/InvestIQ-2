@@ -213,6 +213,10 @@ export const formatMicroMinimum = (min: MicroMinimum): string =>
 export const formatMicroReturn = (ret: MicroReturnFigure): string =>
   `${formatMicroNumber(ret.value)} ${ret.unit}`;
 
+/** The published minimum with its unit in the reader's language. */
+export const formatMicroMinimumLocalized = (min: MicroMinimum, lang: 'ar' | 'en'): string =>
+  `${formatMicroNumber(min.value)} ${unitText(min.unit, lang)}`;
+
 /* ------------------------------------------------------------------ *
  * Display text for a stored figure, in one place.
  * No component formats a number or names a product on its own.
