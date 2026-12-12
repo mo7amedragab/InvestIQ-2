@@ -34,7 +34,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
 }) => {
   const { user, reports, refreshWorkspaceData } = useAuth();
   const { incentives, scoringConfig, sources } = useCatalog();
-  const { profile } = useInvestorProfile();
+  const { investorTier, profile } = useInvestorProfile();
 
   const [busyId, setBusyId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -65,12 +65,12 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
   return (
     <div className="space-y-6">
       {errorMsg && (
-        <div className="bg-danger-soft border border-danger-line rounded-xl p-3.5 text-xs sm:text-sm text-danger-ink no-print">
+        <div className="bg-red-50 border border-red-200 rounded-xl p-3.5 text-xs sm:text-sm text-red-900 no-print">
           {errorMsg}
         </div>
       )}
 
-      {/* Active 11-Section Decision Report */}
+      {/* Active Decision Report (Small Retail or 11-Section Enterprise) */}
       <DecisionReportView
         lang={lang}
         input={profile}
@@ -80,22 +80,26 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
       />
 
       {/* Saved Reports Archive */}
-      <section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 space-y-4 no-print">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line-soft pb-4">
+      <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4 no-print">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div className="flex items-center gap-2.5">
-            <AnimatedIconBadge className="w-9 h-9 rounded-xl bg-brand text-amber-300">
+            <AnimatedIconBadge className="w-9 h-9 rounded-xl bg-[#0B192C] text-amber-300">
               <Archive className="w-4 h-4" />
             </AnimatedIconBadge>
             <div>
-              <h3 className="text-base font-bold text-ink">
+              <h3 className="text-base font-bold text-[#0B192C]">
                 {lang === 'ar'
                   ? 'أرشيف التقارير الاستثمارية المحفوظة'
                   : 'Saved Decision Reports Archive'}
               </h3>
-              <p className="text-xs text-ink-subtle">
-                {lang === 'ar'
-                  ? 'يمكنك حفظ لقطة من التقرير أعلاه ومراجعتها أو طباعتها في أي وقت.'
-                  : 'Save snapshots from the 11-section report above to review or print anytime.'}
+              <p className="text-xs text-slate-500">
+                {investorTier === 'micro_retail'
+                  ? lang === 'ar'
+                    ? 'يمكنك حفظ لقطة من تقرير المستثمر الصغير ومراجعتها أو طباعتها في أي وقت.'
+                    : 'Archive snapshots of your Small Investor Decision Report for review or printing.'
+                  : lang === 'ar'
+                    ? 'يمكنك حفظ لقطة من التقرير أعلاه ومراجعتها أو طباعتها في أي وقت.'
+                    : 'Save snapshots from the 11-section report above to review or print anytime.'}
               </p>
             </div>
           </div>
@@ -104,7 +108,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
             <MotionButton
               type="button"
               onClick={() => onNavigate('account')}
-              className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand text-white text-xs font-semibold cursor-pointer"
+              className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0B192C] text-white text-xs font-semibold cursor-pointer"
             >
               <FileText className="w-3.5 h-3.5 text-amber-300" />
               <span>{t(UI_TEXT.common.signIn, lang)}</span>
@@ -113,13 +117,13 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
         </div>
 
         {!user ? (
-          <p className="text-xs sm:text-sm text-ink-muted py-4">
+          <p className="text-xs sm:text-sm text-slate-600 py-4">
             {lang === 'ar'
-              ? 'سجّل الدخول لحفظ نسخ التقارير المكونة من 11 قسمًا في حسابك واستعراض سجل قراراتك.'
-              : 'Sign in to archive 11-section investment decision reports in your account.'}
+              ? 'سجّل الدخول لحفظ نسخ تقاريرك الاستثمارية في حسابك واستعراض سجل قراراتك.'
+              : 'Sign in to archive your investment decision reports in your account.'}
           </p>
         ) : reports.length === 0 ? (
-          <p className="text-xs sm:text-sm text-ink-muted py-4">
+          <p className="text-xs sm:text-sm text-slate-600 py-4">
             {lang === 'ar'
               ? 'لا توجد تقارير محفوظة في أرشيفك بعد. اضغط «حفظ التقرير في الحساب» في الأعلى لإضافة أول تقرير.'
               : 'No archived reports yet. Click "Save Report" above to archive your first decision report.'}
@@ -129,11 +133,11 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
             {reports.map((rep) => (
               <div
                 key={rep.id}
-                className="border border-line rounded-xl p-4 space-y-3 bg-surface-2/50 flex flex-col justify-between"
+                className="border border-slate-200 rounded-xl p-4 space-y-3 bg-slate-50/50 flex flex-col justify-between"
               >
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-bold text-success-ink bg-success-soft border border-success-line px-2 py-0.5 rounded">
+                    <span className="font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
                       {rep.recommendedZone === 'sczone'
                         ? 'SCZone'
                         : rep.recommendedZone === 'jafza'
@@ -142,24 +146,24 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
                             ? 'توازن مزدوج'
                             : 'Dual Fit'}
                     </span>
-                    <span className="font-mono-num text-ink-subtle">
+                    <span className="font-mono-num text-slate-500">
                       {new Date(rep.createdAtMs).toLocaleDateString(
                         lang === 'ar' ? 'ar-EG' : 'en-US'
                       )}
                     </span>
                   </div>
-                  <h4 className="text-sm font-bold text-ink">{rep.title}</h4>
-                  <p className="text-xs text-ink-muted line-clamp-2">{rep.summaryHeadline}</p>
-                  <p className="text-[11px] font-mono-num text-ink-subtle">
+                  <h4 className="text-sm font-bold text-[#0B192C]">{rep.title}</h4>
+                  <p className="text-xs text-slate-600 line-clamp-2">{rep.summaryHeadline}</p>
+                  <p className="text-[11px] font-mono-num text-slate-500">
                     SCZone {rep.sczoneScore}/100 · JAFZA {rep.jafzaScore}/100
                   </p>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-line/80">
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/80">
                   <MotionButton
                     type="button"
                     onClick={() => setInspectingReport(rep)}
-                    className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand text-white text-xs font-semibold cursor-pointer"
+                    className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B192C] text-white text-xs font-semibold cursor-pointer"
                   >
                     <Eye className="w-3.5 h-3.5 text-amber-300" />
                     <span>{t(UI_TEXT.common.viewDetails, lang)}</span>
@@ -169,7 +173,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
                     type="button"
                     disabled={busyId === rep.id}
                     onClick={() => void handleDeleteReport(rep.id)}
-                    className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-danger hover:bg-danger-soft cursor-pointer disabled:opacity-50"
+                    className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-red-700 hover:bg-red-50 cursor-pointer disabled:opacity-50"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>{t(UI_TEXT.common.deleteAction, lang)}</span>
@@ -188,19 +192,19 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-surface border border-line rounded-2xl max-w-3xl w-full max-h-[85vh] overflow-y-auto p-6 space-y-5 shadow-2xl">
-            <div className="flex items-start justify-between gap-3 border-b border-line-soft pb-3">
+          <div className="bg-white border border-slate-200 rounded-2xl max-w-3xl w-full max-h-[85vh] overflow-y-auto p-6 space-y-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
               <div>
-                <p className="text-xs font-semibold text-success">
+                <p className="text-xs font-semibold text-emerald-700">
                   {UI_TEXT.brand.name} · {lang === 'ar' ? 'نسخة تقرير محفوظة' : 'Archived Report Snapshot'}
                 </p>
-                <h3 className="text-lg font-bold text-ink mt-0.5">{inspectingReport.title}</h3>
+                <h3 className="text-lg font-bold text-[#0B192C] mt-0.5">{inspectingReport.title}</h3>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="p-2 rounded-lg border border-line hover:bg-surface-2 text-ink cursor-pointer"
+                  className="p-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-[#0B192C] cursor-pointer"
                   aria-label="Print"
                 >
                   <Printer className="w-4 h-4" />
@@ -208,7 +212,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
                 <button
                   type="button"
                   onClick={() => setInspectingReport(null)}
-                  className="p-2 rounded-lg hover:bg-surface-3 text-ink-muted cursor-pointer"
+                  className="p-2 rounded-lg hover:bg-slate-100 text-slate-600 cursor-pointer"
                   aria-label="Close"
                 >
                   <X className="w-4 h-4" />
@@ -216,9 +220,9 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
               </div>
             </div>
 
-            <div className="bg-brand text-white rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="bg-[#0B192C] text-white rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
               <div>
-                <p className="text-ink-subtle">{lang === 'ar' ? 'الملخص التنفيذي' : 'Headline'}</p>
+                <p className="text-slate-400">{lang === 'ar' ? 'الملخص التنفيذي' : 'Headline'}</p>
                 <p className="font-bold text-sm text-white mt-0.5">{inspectingReport.summaryHeadline}</p>
               </div>
               <div className="font-mono-num text-amber-300 font-bold">
@@ -232,11 +236,11 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
                   return null;
                 }
                 return (
-                  <div key={sectionKey} className="bg-surface-2 border border-line rounded-xl p-3.5 space-y-1.5">
-                    <p className="font-bold text-ink uppercase tracking-wide text-[11px]">
+                  <div key={sectionKey} className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1.5">
+                    <p className="font-bold text-[#0B192C] uppercase tracking-wide text-[11px]">
                       {sectionKey.replace(/_/g, ' ')}
                     </p>
-                    <pre className="whitespace-pre-wrap break-words text-[11px] text-ink-muted font-sans leading-relaxed">
+                    <pre className="whitespace-pre-wrap break-words text-[11px] text-slate-700 font-sans leading-relaxed">
                       {JSON.stringify(sectionVal, null, 2)}
                     </pre>
                   </div>

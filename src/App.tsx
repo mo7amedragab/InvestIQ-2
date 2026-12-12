@@ -3,14 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MotionConfig } from 'motion/react';
-import CoverPage from './pages/CoverPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
 import { PageTransition } from './components/MotionPrimitives';
-import { PageSkeleton } from './components/PageSkeleton';
-import { isHeroSheetArmed } from './utils/heroEntrance';
 import { AIChatProvider } from './context/AIChatContext';
 import { AuthProvider } from './context/AuthContext';
 import { ExplainProvider } from './context/ExplainContext';
@@ -22,38 +19,22 @@ import {
   type SavedComparisonRecord,
   type SavedProjectRecord,
 } from './firebase';
-
-
-
-
-
-
-
-
-
-
+import { AccountPage } from './pages/AccountPage';
+import { AdminPage } from './pages/AdminPage';
+import { AdvisorPage } from './pages/AdvisorPage';
+import { AssistantPage } from './pages/AssistantPage';
+import { BeginnerGuidePage } from './pages/BeginnerGuidePage';
+import { CalculatorPage } from './pages/CalculatorPage';
+import { ComparePage } from './pages/ComparePage';
+import { DashboardPage } from './pages/DashboardPage';
+import { IncentivesPage } from './pages/IncentivesPage';
+import { IndicatorsPage } from './pages/IndicatorsPage';
 import { LandingPage } from './pages/LandingPage';
-
-
-
+import { ReportsPage } from './pages/ReportsPage';
+import { SettingsPage } from './pages/SettingsPage';
+import { ZonesPage } from './pages/ZonesPage';
 import { UI_TEXT } from './i18n/translations';
 import { CalculatorSeedConfig, Language, PageId } from './types';
-
-// Every route except the landing page is split out, so the first paint of the app
-// never waits for a chart library it does not need yet.
-const AccountPage = lazy(() => import('./pages/AccountPage').then((m) => ({ default: m.AccountPage })));
-const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
-const AdvisorPage = lazy(() => import('./pages/AdvisorPage').then((m) => ({ default: m.AdvisorPage })));
-const AssistantPage = lazy(() => import('./pages/AssistantPage').then((m) => ({ default: m.AssistantPage })));
-const BeginnerGuidePage = lazy(() => import('./pages/BeginnerGuidePage').then((m) => ({ default: m.BeginnerGuidePage })));
-const CalculatorPage = lazy(() => import('./pages/CalculatorPage').then((m) => ({ default: m.CalculatorPage })));
-const ComparePage = lazy(() => import('./pages/ComparePage').then((m) => ({ default: m.ComparePage })));
-const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
-const IncentivesPage = lazy(() => import('./pages/IncentivesPage').then((m) => ({ default: m.IncentivesPage })));
-const IndicatorsPage = lazy(() => import('./pages/IndicatorsPage').then((m) => ({ default: m.IndicatorsPage })));
-const ReportsPage = lazy(() => import('./pages/ReportsPage').then((m) => ({ default: m.ReportsPage })));
-const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
-const ZonesPage = lazy(() => import('./pages/ZonesPage').then((m) => ({ default: m.ZonesPage })));
 
 const VALID_PAGES = new Set<PageId>([
   'landing',
@@ -67,29 +48,16 @@ const VALID_PAGES = new Set<PageId>([
   'indicators',
   'calculator',
   'assistant',
-  'account',
   'glossary',
+  'account',
   'settings',
   'admin',
 ]);
 
 function readPageFromHash(): PageId {
   if (typeof window === 'undefined') return 'landing';
-  const raw = window.location.hash.replace(/^#\/?/, '').trim();
-  // '#home' is his homepage. Every page id keeps working as before.
-  if (raw === 'home' || raw === '') return 'landing';
-  return VALID_PAGES.has(raw as PageId) ? (raw as PageId) : 'landing';
-}
-
-/**
- * The cover is its own route: the bare origin ('' or '#/') shows it, and every
- * other hash shows the app. It is never a page id, so no nav item can land on it
- * by accident, and the only way off it is the button, which goes to '#home'.
- */
-function isCoverHash(): boolean {
-  if (typeof window === 'undefined') return false;
-  const raw = window.location.hash.replace(/^#\/?/, '').trim();
-  return raw === '';
+  const raw = window.location.hash.replace(/^#\/?/, '').trim() as PageId;
+  return VALID_PAGES.has(raw) ? raw : 'landing';
 }
 
 function readInitialLang(): Language {
@@ -107,7 +75,6 @@ function readInitialLang(): Language {
 function AppShell() {
   const [lang, setLang] = useState<Language>(readInitialLang);
   const [activePage, setActivePage] = useState<PageId>(readPageFromHash);
-  const [showCover, setShowCover] = useState<boolean>(isCoverHash);
   const [loadedProject, setLoadedProject] = useState<SavedProjectRecord | null>(null);
   const [loadedComparison, setLoadedComparison] = useState<SavedComparisonRecord | null>(null);
   const [loadedAssessment, setLoadedAssessment] = useState<SavedAssessmentRecord | null>(null);
@@ -141,7 +108,6 @@ function AppShell() {
 
   useEffect(() => {
     const handleHashChange = () => {
-      setShowCover(isCoverHash());
       const next = readPageFromHash();
       setActivePage(next);
     };
@@ -159,7 +125,7 @@ function AppShell() {
     }
     setActivePage(page);
     if (typeof window !== 'undefined') {
-      const targetHash = page === 'landing' ? '#home' : `#${page}`;
+      const targetHash = `#${page}`;
       if (window.location.hash !== targetHash) {
         window.location.hash = targetHash;
       }
@@ -291,19 +257,20 @@ function AppShell() {
             onNavigate={handleNavigate}
           />
         );
-      case 'glossary':
-        return (
-          <BeginnerGuidePage
-            lang={lang}
-            onNavigate={handleNavigate}
-          />
-        );
       case 'assistant':
         return (
           <AssistantPage
             lang={lang}
             initialPromptSeed={assistantSeed}
             onNavigate={handleNavigate}
+          />
+        );
+      case 'glossary':
+        return (
+          <BeginnerGuidePage
+            lang={lang}
+            onNavigate={handleNavigate}
+            onAskAssistant={handleOpenPromptInAssistant}
           />
         );
       case 'account':
@@ -329,22 +296,6 @@ function AppShell() {
     }
   };
 
-  if (showCover) {
-    return (
-      <CoverPage
-        lang={lang}
-        onEnter={() => {
-          setShowCover(false);
-          setActivePage('landing');
-          if (typeof window !== 'undefined') {
-            window.location.hash = '#home';
-            window.scrollTo(0, 0);
-          }
-        }}
-      />
-    );
-  }
-
   return (
     <AuthProvider lang={lang}>
       <ExplainProvider>
@@ -357,9 +308,7 @@ function AppShell() {
               activePage={activePage}
               onNavigate={handleNavigate}
             >
-              <Suspense fallback={isHeroSheetArmed() ? null : <PageSkeleton lang={lang} />}>
-                <PageTransition pageKey={activePage}>{renderPage()}</PageTransition>
-              </Suspense>
+              <PageTransition pageKey={activePage}>{renderPage()}</PageTransition>
             </Layout>
           </AIChatProvider>
         </InvestorProfileProvider>
@@ -372,11 +321,11 @@ function AppShell() {
 export default function App() {
   return (
     <ErrorBoundary>
-      <ThemeProvider>
-        <MotionConfig reducedMotion="user">
+      <MotionConfig reducedMotion="user">
+        <ThemeProvider>
           <AppShell />
-        </MotionConfig>
-      </ThemeProvider>
+        </ThemeProvider>
+      </MotionConfig>
     </ErrorBoundary>
   );
 }

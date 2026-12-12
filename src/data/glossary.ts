@@ -147,11 +147,9 @@ export const TERMS_BY_ID: Record<string, PlainTerm> = Object.fromEntries(
 );
 
 /** Short plain-language introduction shown at the top of each working screen. */
-export const PAGE_PLAIN_INTROS: Partial<
-  Record<
-    PageId,
-    { title: { ar: string; en: string }; body: { ar: string; en: string }; first: { ar: string; en: string } }
-  >
+export const PAGE_PLAIN_INTROS: Record<
+  PageId,
+  { title: { ar: string; en: string }; body: { ar: string; en: string }; first: { ar: string; en: string } }
 > = {
   landing: {
     title: { ar: 'ابدأ من هنا', en: 'Start here' },
@@ -289,6 +287,5 @@ export const JOURNEY_STEPS: JourneyStep[] = [
 
 export function plainPageIntro(page: PageId, lang: Language) {
   const intro = PAGE_PLAIN_INTROS[page];
-  if (!intro) return null;
   return { title: intro.title[lang], body: intro.body[lang], first: intro.first[lang] };
 }

@@ -363,7 +363,7 @@ function parseGeminiJson<T>(rawText: string): T | null {
   }
 }
 
-export function createApiApp() {
+function buildApp(): express.Express {
   const app = express();
   app.disable('x-powered-by');
   app.use((_req: Request, res: Response, next: express.NextFunction) => {
@@ -388,6 +388,10 @@ export function createApiApp() {
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({ ok: true, model: 'gemini-4-hydrogen' });
+  });
+
+  app.get('/api/ai/status', (_req: Request, res: Response) => {
+    res.json({ geminiConfigured: Boolean(process.env.GEMINI_API_KEY) });
   });
 
   app.post('/api/ai/chat', async (req: Request, res: Response) => {
@@ -1215,8 +1219,13 @@ export function createApiApp() {
   return app;
 }
 
+// Serverless entry point: the same Express app, without listening or serving the SPA.
+export function createApiApp(): express.Express {
+  return buildApp();
+}
+
 async function createAppServer() {
-  const app = createApiApp();
+  const app = buildApp();
 
   const httpServer = http.createServer(app);
 
@@ -1322,13 +1331,12 @@ export class ErrorOverlay {}
   });
 }
 
-const startedAsScript = (() => {
-  const entry = process.argv[1];
-  if (!entry) return true;
-  return path.resolve(entry) === path.resolve(fileURLToPath(import.meta.url));
-})();
+// Only listen when this file is the process entry point. The serverless entry
+// imports createApiApp from here, and must not start a listener as a side effect.
+const isDirectRun =
+  process.argv[1] !== undefined && path.resolve(process.argv[1]) === path.resolve(__filename);
 
-if (!process.env.VERCEL && startedAsScript) {
+if (isDirectRun) {
   createAppServer().catch((err) => {
     console.error('Failed to start ZERRONM Invest server:', err);
     process.exit(1);
