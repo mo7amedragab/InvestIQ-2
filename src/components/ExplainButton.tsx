@@ -74,17 +74,35 @@ export const ExplainButton: React.FC<{ lang: Language; page: PageId; userName?: 
         const body = (await res.json()) as ExplainResponse & { message?: string };
         if (!res.ok) {
           const message =
-            res.status === 503
+            res.status === 401
               ? lang === 'ar'
-                ? 'خدمة الشرح مش مفعّلة على السيرفر حاليًا.'
-                : 'The explanation service is not enabled on the server.'
-              : res.status === 429
+                ? 'سجّل الدخول الأول علشان تقدر تستخدم «اشرح لي».'
+                : 'Please sign in to use Explain this.'
+              : res.status === 403
                 ? lang === 'ar'
-                  ? 'الخدمة مشغولة دلوقتي (حد الاستخدام). جرّب بعد شوية.'
-                  : 'The service is busy right now (usage limit). Try again shortly.'
-                : lang === 'ar'
-                  ? 'مش قادر أجهّز الشرح دلوقتي. جرّب تاني.'
-                  : 'Could not prepare the explanation. Try again.';
+                  ? 'فعّل بريدك الإلكتروني علشان تستخدم «اشرح لي».'
+                  : 'Verify your email to use Explain this.'
+                : res.status === 429
+                  ? lang === 'ar'
+                    ? body.error === 'AI_DAILY_QUOTA_EXCEEDED'
+                      ? `استهلكت رصيدك اليومي (${body.quota?.limit ?? ''} رسالة). هيتجدد الساعة 12 منتصف الليل بتوقيت مصر.`
+                      : 'وصلت لحد الاستخدام المسموح. جرّب تاني لاحقًا.'
+                    : body.error === 'AI_DAILY_QUOTA_EXCEEDED'
+                      ? `You used your daily allowance (${body.quota?.limit ?? ''} messages). It resets at Egypt midnight.`
+                      : 'The usage limit has been reached. Please try again later.'
+                  : res.status === 503
+                    ? lang === 'ar'
+                      ? body.error === 'AI_QUOTA_SERVICE_UNAVAILABLE'
+                        ? 'حماية الاستخدام مش جاهزة حاليًا؛ طلبك ما اتبعتش للذكاء الاصطناعي. حاول لاحقًا.'
+                        : 'خدمة الشرح مش متاحة حاليًا. حاول بعد شوية.'
+                      : body.error === 'AI_QUOTA_SERVICE_UNAVAILABLE'
+                        ? 'Usage protection is not configured; your request was not sent to AI. Please try later.'
+                        : 'The explanation service is temporarily unavailable.'
+                    : typeof body.message === 'string'
+                      ? body.message
+                      : lang === 'ar'
+                        ? 'مش قادر أجهّز الشرح دلوقتي. جرّب تاني.'
+                        : 'Could not prepare the explanation. Try again.';
           setError(message);
           return;
         }
@@ -94,11 +112,16 @@ export const ExplainButton: React.FC<{ lang: Language; page: PageId; userName?: 
         } catch {
           // ignore storage limits
         }
-      } catch {
+      } catch (requestError) {
+        const authRequired = requestError instanceof Error && requestError.message === 'AUTH_REQUIRED';
         setError(
-          lang === 'ar'
-            ? 'الشرح اتأخر أو النت قطع. جرّب تاني.'
-            : 'The explanation timed out or the connection dropped. Try again.'
+          authRequired
+            ? lang === 'ar'
+              ? 'سجّل الدخول الأول علشان تقدر تستخدم «اشرح لي».'
+              : 'Please sign in to use Explain this.'
+            : lang === 'ar'
+              ? 'الشرح اتأخر أو الاتصال بالسيرفر فشل. جرّب تاني.'
+              : 'The explanation timed out or the server connection failed. Try again.'
         );
       } finally {
         clearTimeout(timer);
