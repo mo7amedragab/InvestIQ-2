@@ -5,6 +5,7 @@ import { UI_TEXT } from '../i18n/translations';
 import { FactSplitPayload, InvestorPriorityKey, Language, PageId, WebSourceLink } from '../types';
 import { useAuth } from './AuthContext';
 import { useInvestorProfile } from './InvestorProfileContext';
+import { aiFetch } from '../lib/aiFetch';
 
 export type FocusModeId =
   | 'general'
@@ -231,7 +232,7 @@ export const AIChatProvider: React.FC<{
       const userName = signedInName.trim().split(' ')[0] || '';
 
       try {
-        const response = await fetch('/api/ai/chat', {
+        const response = await aiFetch('/api/ai/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
