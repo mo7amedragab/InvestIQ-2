@@ -208,7 +208,7 @@ function firestoreInteger(document: Record<string, unknown> | null, field: strin
   return Number(fields[field]?.integerValue || 0);
 }
 
-async function reserveDailyMessage(uid: string, premium: boolean): Promise<{
+async function reserveDailyMessage(uid: string, premiumClaim: boolean): Promise<{
   allowed: boolean;
   limit: number;
   used: number;
@@ -216,6 +216,23 @@ async function reserveDailyMessage(uid: string, premium: boolean): Promise<{
 }> {
   const account = readServiceAccount();
   const accessToken = await getGoogleAccessToken(account);
+  // Premium entitlement is server-owned. A client profile or localStorage flag
+  // is never trusted. Firebase custom claims may grant premium; otherwise the
+  // server checks the admin-managed premiumUsers/{uid} document.
+  let premium = premiumClaim;
+  if (!premium) {
+    const entitlement = await firestoreJson(
+      `${firestoreBaseUrl()}/premiumUsers/${encodeURIComponent(uid)}`,
+      accessToken,
+      'GET'
+    );
+    if (entitlement.status === 200) {
+      const fields = (entitlement.data.fields || {}) as Record<string, { booleanValue?: boolean; stringValue?: string }>;
+      premium = fields.active?.booleanValue === true && fields.status?.stringValue === 'active';
+    } else if (entitlement.status !== 404) {
+      throw new Error('Unable to verify premium entitlement.');
+    }
+  }
   const limit = premium ? PREMIUM_DAILY_LIMIT : FREE_DAILY_LIMIT;
   const dayKey = egyptDayKey();
   const documentName = `projects/${FIREBASE_PROJECT_ID}/databases/${FIRESTORE_DATABASE_ID}/documents/aiUsage/${uid}`;
