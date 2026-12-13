@@ -21,7 +21,6 @@ type FirebaseClaims = {
   iat?: number;
   email?: string;
   email_verified?: boolean;
-  premium?: boolean;
 };
 
 type ServiceAccount = {
@@ -208,7 +207,7 @@ function firestoreInteger(document: Record<string, unknown> | null, field: strin
   return Number(fields[field]?.integerValue || 0);
 }
 
-async function reserveDailyMessage(uid: string, premiumClaim: boolean): Promise<{
+async function reserveDailyMessage(uid: string): Promise<{
   allowed: boolean;
   limit: number;
   used: number;
@@ -216,22 +215,19 @@ async function reserveDailyMessage(uid: string, premiumClaim: boolean): Promise<
 }> {
   const account = readServiceAccount();
   const accessToken = await getGoogleAccessToken(account);
-  // Premium entitlement is server-owned. A client profile or localStorage flag
-  // is never trusted. Firebase custom claims may grant premium; otherwise the
-  // server checks the admin-managed premiumUsers/{uid} document.
-  let premium = premiumClaim;
-  if (!premium) {
-    const entitlement = await firestoreJson(
-      `${firestoreBaseUrl()}/premiumUsers/${encodeURIComponent(uid)}`,
-      accessToken,
-      'GET'
-    );
-    if (entitlement.status === 200) {
-      const fields = (entitlement.data.fields || {}) as Record<string, { booleanValue?: boolean; stringValue?: string }>;
-      premium = fields.active?.booleanValue === true && fields.status?.stringValue === 'active';
-    } else if (entitlement.status !== 404) {
-      throw new Error('Unable to verify premium entitlement.');
-    }
+  // Premium entitlement is determined only by an admin-managed Firestore
+  // document. No client-supplied tier or cached custom claim can grant access.
+  const entitlement = await firestoreJson(
+    `${firestoreBaseUrl()}/premiumUsers/${encodeURIComponent(uid)}`,
+    accessToken,
+    'GET'
+  );
+  let premium = false;
+  if (entitlement.status === 200) {
+    const fields = (entitlement.data.fields || {}) as Record<string, { booleanValue?: boolean; stringValue?: string }>;
+    premium = fields.active?.booleanValue === true && fields.status?.stringValue === 'active';
+  } else if (entitlement.status !== 404) {
+    throw new Error('Unable to verify premium entitlement.');
   }
   const limit = premium ? PREMIUM_DAILY_LIMIT : FREE_DAILY_LIMIT;
   const dayKey = egyptDayKey();
@@ -336,7 +332,7 @@ export const aiQuotaMiddleware: RequestHandler = async (req, res, next) => {
   }
 
   try {
-    const usage = await reserveDailyMessage(claims.sub as string, claims.premium === true);
+    const usage = await reserveDailyMessage(claims.sub as string);
     if (!usage.allowed) {
       res.status(429).json({
         error: 'AI_DAILY_QUOTA_EXCEEDED',
