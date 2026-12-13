@@ -80,8 +80,8 @@ import {
   type SavedAssessmentRecord,
 } from '../firebase';
 import { UI_TEXT, t } from '../i18n/translations';
-import {
 import { aiFetch } from '../lib/aiFetch';
+import {
   ActivityId,
   CalculatorSeedConfig,
   CurrencyCode,
