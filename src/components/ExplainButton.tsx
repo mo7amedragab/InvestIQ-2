@@ -5,6 +5,7 @@ import { AlertCircle, ArrowLeft, ArrowRight, RotateCcw, Sparkles, X } from 'luci
 import { useExplainContext } from '../context/ExplainContext';
 import type { Language, PageId } from '../types';
 import { EASE_EXPO, MotionButton, SPRING_SILK } from './MotionPrimitives';
+import { aiFetch } from '../lib/aiFetch';
 
 interface ExplainResponse {
   title?: string;
@@ -63,7 +64,7 @@ export const ExplainButton: React.FC<{ lang: Language; page: PageId; userName?: 
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 40000);
       try {
-        const res = await fetch('/api/ai/explain', {
+        const res = await aiFetch('/api/ai/explain', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           signal: controller.signal,
