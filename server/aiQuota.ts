@@ -245,6 +245,8 @@ async function reserveDailyMessage(uid: string, premium: boolean): Promise<{
     const previousDay = firestoreString(existing, 'dayKey');
     const usedBefore = previousDay === dayKey ? firestoreInteger(existing, 'count') : 0;
     if (usedBefore >= limit) {
+      // Close the read-only transaction explicitly; no quota write is committed.
+      await firestoreJson(`${baseUrl}:rollback`, accessToken, 'POST', { transaction });
       return { allowed: false, limit, used: usedBefore, resetsAt: nextEgyptMidnight() };
     }
 
