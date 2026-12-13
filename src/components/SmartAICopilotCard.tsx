@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useInvestorProfile } from '../context/InvestorProfileContext';
 import type { Language, WebSourceLink } from '../types';
+import { aiFetch } from '../lib/aiFetch';
 
 const SESSION_LOOKUP_CACHE = new Map<string, OfficialLookupResult>();
 
@@ -83,7 +84,7 @@ export const SmartAICopilotCard: React.FC<SmartAICopilotCardProps> = ({
     setLastFailedAction(null);
     setLoading(true);
     try {
-      const resp = await fetch('/api/ai/copilot-insight', {
+      const resp = await aiFetch('/api/ai/copilot-insight', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -134,7 +135,7 @@ export const SmartAICopilotCard: React.FC<SmartAICopilotCardProps> = ({
     }
     setLookupLoading(topic);
     try {
-      const resp = await fetch('/api/ai/official-lookup', {
+      const resp = await aiFetch('/api/ai/official-lookup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ lang, topic, forceRefresh }),

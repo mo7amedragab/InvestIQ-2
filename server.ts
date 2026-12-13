@@ -5,6 +5,7 @@ import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { aiQuotaMiddleware } from './server/aiQuota.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -394,7 +395,7 @@ function buildApp(): express.Express {
     res.json({ geminiConfigured: Boolean(process.env.GEMINI_API_KEY) });
   });
 
-  app.post('/api/ai/chat', async (req: Request, res: Response) => {
+  app.post('/api/ai/chat', aiQuotaMiddleware, async (req: Request, res: Response) => {
     const lang = req.body?.lang === 'en' ? 'en' : 'ar';
     try {
       const apiKey = process.env.GEMINI_API_KEY;
@@ -856,7 +857,7 @@ function buildApp(): express.Express {
     }
   });
 
-  app.post('/api/ai/explain', async (req: Request, res: Response) => {
+  app.post('/api/ai/explain', aiQuotaMiddleware, async (req: Request, res: Response) => {
     const lang = req.body?.lang === 'en' ? 'en' : 'ar';
     try {
       const apiKey = process.env.GEMINI_API_KEY;
@@ -981,7 +982,7 @@ Strict rules:
     }
   });
 
-  app.post('/api/ai/recommend', async (req: Request, res: Response) => {
+  app.post('/api/ai/recommend', aiQuotaMiddleware, async (req: Request, res: Response) => {
     const lang = req.body?.lang === 'en' ? 'en' : 'ar';
     try {
       const apiKey = process.env.GEMINI_API_KEY;
@@ -1176,7 +1177,7 @@ Strict rules:
     }
   });
 
-  app.post('/api/ai/official-lookup', async (req: Request, res: Response) => {
+  app.post('/api/ai/official-lookup', aiQuotaMiddleware, async (req: Request, res: Response) => {
     const lang = req.body?.lang === 'en' ? 'en' : 'ar';
     try {
       const apiKey = process.env.GEMINI_API_KEY;
@@ -1324,7 +1325,7 @@ Strict rules:
     }
   });
 
-  app.post('/api/ai/copilot-insight', async (req: Request, res: Response) => {
+  app.post('/api/ai/copilot-insight', aiQuotaMiddleware, async (req: Request, res: Response) => {
     const lang = req.body?.lang === 'en' ? 'en' : 'ar';
     try {
       const apiKey = process.env.GEMINI_API_KEY;

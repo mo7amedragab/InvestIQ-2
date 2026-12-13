@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import type { Language } from '../types';
+import { aiFetch } from '../lib/aiFetch';
 
 export interface AiProjectionScenario {
   label: string;
@@ -95,7 +96,7 @@ export const AiInPlatformPanel: React.FC<AiInPlatformPanelProps> = ({
     // so the model still sees them if a deployment ignores the extra field.
     const question = `${lang === 'ar' ? requestAr : requestEn}\n\n${lang === 'ar' ? 'الأرقام اللي على الشاشة' : 'Figures on screen'}: ${figuresJson}`;
     try {
-      const response = await fetch('/api/ai/chat', {
+      const response = await aiFetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

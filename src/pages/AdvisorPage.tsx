@@ -80,6 +80,7 @@ import {
   type SavedAssessmentRecord,
 } from '../firebase';
 import { UI_TEXT, t } from '../i18n/translations';
+import { aiFetch } from '../lib/aiFetch';
 import {
   ActivityId,
   CalculatorSeedConfig,
@@ -675,7 +676,7 @@ export const AdvisorPage: React.FC<AdvisorPageProps> = ({
     setAiLoading(true);
     setAiError(null);
     try {
-      const response = await fetch('/api/ai/recommend', {
+      const response = await aiFetch('/api/ai/recommend', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
